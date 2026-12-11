@@ -1,0 +1,141 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## Project overview
+
+MailDesk ("MailDesk for Gmail") is an unofficial macOS app around the real Gmail website. Every
+account in its sidebar keeps its own isolated web session. On top of Gmail it adds a Mail-style
+sidebar (accounts, plus Gmail's folders and labels moved out of the page), unread counts in the
+sidebar and Dock, macOS notifications, a reading pane control, `mailto:` handling, attachment
+downloads and a sign-in window with a read-only address bar.
+
+It is not affiliated with Google. Don't use Gmail's logo or make the app look like a Google
+product; "Gmail" appears only as a description ("for Gmail").
+
+Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 26+, Apple silicon only.
+
+## Build and run
+
+```sh
+./build-app.sh            # release build → build/MailDesk.app and MailDesk.zip
+./install.sh              # builds, quits the running app, replaces /Applications/MailDesk.app, reopens it
+./install.sh --user       # same, into ~/Applications (--skip-build installs the existing build)
+open build/MailDesk.app
+swift build               # compile check only
+```
+
+- `swift build` alone does **not** give a working app: notifications, `mailto:` and the sandbox
+  need the signed bundle `build-app.sh` assembles (Resources/Info.plist, AppIcon.icns, ad-hoc
+  signature with Resources/MailDesk.entitlements).
+- macOS 26 and arm64 only. `Package.swift` (string form `.macOS("26.0")`, so tools 5.10 and the
+  Swift 5 language mode stay), `LSMinimumSystemVersion`, README and `build-app.sh` must agree.
+- No Xcode project and no test target. Verify by building and running the app.
+- Bundle id `io.github.brannpark.MailDesk`; UserDefaults and website data live in its sandbox
+  container (`~/Library/Containers/io.github.brannpark.MailDesk`).
+- App icon: `swift Scripts/make-icon.swift` (from the repo root) draws the icon set and writes
+  `Resources/AppIcon.icns`.
+
+## Release
+
+`.github/workflows/release.yml` runs on tags `v*` and fails unless the tag is `v` +
+`CFBundleShortVersionString` from Resources/Info.plist. Bump that (and `CFBundleVersion`) first.
+It builds, checks signature, architecture and zip, then runs `gh release create` with `MailDesk.zip`.
+Builds are ad-hoc signed, not notarized (the README explains the first-launch warning).
+
+## Architecture (`Sources/MailDesk/`)
+
+- **`MailDeskApp.swift`**: the `@main` app with one `Window` (id `main`) and `Settings`.
+  `AppDelegate` takes `mailto:` Apple Events, starts `Notifier` and `AppModel`, and maps a mouse's
+  back/forward buttons over the page to `goBack`/`goForward` (WKWebView ignores them).
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order). `SettingsView` uses `Prefs`.
+- **`Account.swift`**: `Account` (id, optional `customName`, detected `email`) and `AccountStorage`
+  (JSON in UserDefaults). The account id also names its `WKWebsiteDataStore`: that is the isolation.
+- **`AppModel.swift`**: `@MainActor` singleton owning accounts, pages, counts and theme.
+  - Memory: only the `livePages = 3` most recently selected accounts keep a `WebSession` (a Gmail
+    page costs 0.5–1.5 GB); others are torn down and checked every 60 s through `UnreadFeed`.
+  - Unread counts come from Gmail's page title (`GmailTitle`), which also fills `Account.email`.
+    `UnreadCounts`, `WindowTheme` and `GmailNavStore` are separate observable objects so frequent
+    page updates don't re-render the window or rebuild menus.
+  - Fallback notification when a count rises, unless Gmail's own arrived within 20 s; the first
+    count of an account is only a baseline.
+  - The window follows the selected account's **Gmail theme**, not the system (Gmail's dark mode
+    is an account setting that ignores `prefers-color-scheme`). `WebSession` reads
+    `underPageBackgroundColor` on `mail.google.com` only, after loading and 0.5 s without change.
+    Themes are remembered per account (`ThemeMemory`); unknown keeps the current theme; changes
+    cross-fade the window. `NSWindow.appearance` has no effect on the SwiftUI window.
+  - Sign-out clears the store; remove deletes it (1 s later, once no web view uses it). Stores
+    that belong to no account are deleted at launch, found by their folder names under
+    Library/WebKit/WebsiteDataStore: `WKWebsiteDataStore.allDataStoreIdentifiers` crashes inside
+    WebKit while the process hasn't opened a store yet (no accounts), so don't use it.
+- **`GmailPage.swift`**: `GmailTitle` (parses `"Inbox (12) - me@x.com - Gmail"`) and `GmailLinks`
+  (inbox URL; `mailto:` to/cc/bcc/subject/body → Gmail's `?view=cm&fs=1&tf=1` compose page).
+- **`UnreadFeed.swift`**: Gmail's Atom feed for unloaded accounts: ephemeral `URLSession`, that
+  store's mail.google.com cookies attached by hand, redirects refused, `XMLParser`.
+- **`WebSession.swift`**: one `WKWebView` and its setup. Roles `.main`, `.compose`, `.popup`, `.signIn`.
+  Safari user agent (Google sign-in refuses WKWebView's). `isInspectable = false`. The notification
+  shim's messages are accepted only from the main frame of `https://mail.google.com`. `WebHistory`
+  publishes back/forward state for the toolbar.
+- **`WebSession+Navigation.swift`**: navigation and UI delegates.
+  - `mailto:` → compose; other non-web schemes open only from a click, never `file:`; clicked links
+    outside Google (`LinkPolicy.staysInApp`) go to the browser (or Chrome), redirects and form
+    posts stay (sign-in, SSO). Attachments become `WKDownload`s.
+  - **One Google account per sidebar entry**: Google's "Add another account" opens Add Account,
+    `/mail/u/1+` is refused (`LinkPolicy.accountSwitch`). Keep this; it keeps sign-outs separate.
+  - Popups stay hidden until their first commit, so links that go to the browser don't flash a window.
+- **`LinkPolicy.swift`**: which hosts stay in the app; opening outside (unwraps `google.com/url?q=`).
+- **`PageScripts.swift`**: `Scripts.notificationShim` (Gmail's web notifications → macOS).
+- **`SignIn.swift`**: Add Account signs in in its own window under a read-only address bar
+  (`AddressBarContainer`: host bold, path dimmed, no query, lock only for verified HTTPS with all
+  content secure, click for the certificate; popups from it get the bar too) so the user sees who
+  asks for the password. A fresh store; the account is created when Google hands over to
+  `mail.google.com` signed in (that navigation is cancelled; the main window loads Gmail).
+- **`GmailNav.swift`** and **`WebSession+GmailNav.swift`**: Gmail's left menu in the sidebar
+  (pref `gmailMenuInSidebar`, on by default). `Scripts.gmailNav` runs at document start in
+  `WKContentWorld.gmailNav`, invisible to Gmail.
+  - Nothing changes unless a probe confirms the layout. The menu column is found by structure, not
+    class names: climb from the `#inbox`/`#sent`/`#drafts` links until the parent holds
+    `[role="main"]`. Workspace accounts also have a Mail/Chat/Meet `role="navigation"` rail, hidden
+    too; in personal accounts the column itself is `role="navigation"`.
+  - A `:has()` rule with the same structure hides the menu from the first frame; once the probe
+    agrees it is swapped for a `data-maildesk-hidden` attribute rule (`:has()` is costly on Gmail's
+    DOM). On disagreement, or if the mail list doesn't widen, the menu comes back (`unavailable`).
+  - A `MutationObserver` reports folders, labels and counts; a 3 s check restores Gmail's menu if the
+    column goes or loses the required links. Folders folded under "More" aren't in the page, so
+    `MailboxEntry` lists the system folders itself, named in Gmail's page language (en/ko/ru).
+  - Gmail's menu button (`[data-ogmb]`, left of the on-screen logo; a second logo link is off-screen)
+    is hidden with the menu.
+  - **Reading pane** (toolbar): the quick settings panel's radios
+    `input[data-reading-pane-mode=nosplit|vertical|horizontal]` (same in every language) apply at
+    once, but only if the account's "Show reading pane" is on; otherwise Gmail asks to reload and
+    still shows no pane, so the prompt is declined (a JS dialog during the change is recognized by
+    timing; an in-page dialog by appearing right after the click) and the user is sent to
+    `#settings/inbox` at that checkbox (radios `spsm`). The radios exist only while the panel is
+    open: it is opened transparent, read or clicked and closed, at load and per change, queued.
+  - **Quick settings** (gear): presses Gmail's quick settings button (the only header menu button
+    without `aria-controls`) and scrolls to the reading pane options.
+  - Navigation sets `location.hash`. The sidebar is one flat `List` (a DisclosureGroup coming and
+    going inside it lays out badly); selection changes count only from a click or key press,
+    because the List moves its selection by itself when rows change.
+- **`AuxWindows.swift`**: New Message and popup windows, each keeping its session until it closes.
+- **`Notifications.swift`**: `Notifier` (clicking selects the account; reminds at launch when
+  notifications are off and opens System Settings at MailDesk's page).
+- **`Downloads.swift`**: saves to ~/Downloads as `name (n).ext` when taken, then shows it in Finder.
+- **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar` (avatars, unread badges, Gmail
+  folders under the selected account, context menu, Add Account), an empty state without accounts,
+  `WebViewHost` (moves the selected account's long-lived web view in, never recreates it), and the
+  toolbar (back/forward, reading pane, quick settings, New Message).
+
+## Conventions and constraints
+
+- Privacy and security are features (README "Privacy and security"). No analytics, no extra network
+  requests, no Web Inspector. The page is read in one place only, Gmail's menu (folder and label names,
+  unread numbers) for the sidebar, in its own content world, and nothing leaves the Mac. Keep the
+  sandbox entitlements minimal (network client, user-selected read-only files, Downloads); a new
+  entitlement needs a clear reason.
+- UI and model code is `@MainActor`; WebKit/AppKit callbacks hop back with
+  `MainActor.assumeIsolated` or `Task { @MainActor in … }`.
+- Comments explain *why*, usually a Gmail, Google or WebKit quirk. Keep them when refactoring.
+- Code, comments, commit messages and UI strings are in English.
+- Gmail and Google sign-in change without notice; title parsing (`GmailTitle`), host lists
+  (`LinkPolicy`), the user agent and the `GmailNav` probe are where things usually need updating.

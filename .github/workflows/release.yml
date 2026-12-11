@@ -1,0 +1,38 @@
+name: Release
+
+# Pushing a tag such as v0.1 builds the app and publishes it as a GitHub release.
+# The tag has to match CFBundleShortVersionString in Resources/Info.plist.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Tag matches the app version
+        run: |
+          plist_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          if [ "v$plist_version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match Info.plist version $plist_version" >&2
+            exit 1
+          fi
+
+      - name: Build
+        run: ./build-app.sh
+
+      - name: Check the bundle
+        run: |
+          codesign --verify --deep --strict build/MailDesk.app
+          test "$(lipo -archs build/MailDesk.app/Contents/MacOS/MailDesk)" = arm64
+          unzip -tqq MailDesk.zip
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" MailDesk.zip --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes

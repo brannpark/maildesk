@@ -1,0 +1,6 @@
+# SwiftPM and app build output
+.build/
+build/
+*.zip
+
+.DS_Store
