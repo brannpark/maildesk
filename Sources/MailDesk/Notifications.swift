@@ -14,7 +14,13 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
             // Asks on first launch; afterwards it only reports the user's choice.
             _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
             if Self.isOff(await center.notificationSettings()) { remindToAllow() }
+            await AppModel.shared.notificationSetup.refreshSystem()
         }
+    }
+
+    /// Whether macOS keeps MailDesk's notifications from showing.
+    func systemBlocks() async -> Bool {
+        Self.isOff(await center.notificationSettings())
     }
 
     func post(title: String, body: String, accountID: UUID) {

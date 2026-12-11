@@ -56,6 +56,24 @@ extension WebSession {
         webView.window?.makeFirstResponder(webView)
     }
 
+    /// Goes to Gmail's settings, General tab, at "Desktop notifications", once the page is ready.
+    func showNotificationSetting() {
+        guard role == .main else { return }
+        Task { @MainActor [weak self] in
+            for _ in 0..<30 {
+                guard let self else { return }
+                let done = try? await webView.callAsyncJavaScript(
+                    "if (!window.__mailDeskNav) return false; await window.__mailDeskNav.showNotificationSetting(); return true;",
+                    arguments: [:], in: nil, contentWorld: .gmailNav)
+                if (done as? Bool) == true {
+                    webView.window?.makeFirstResponder(webView)
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
     /// Answers Gmail's reload prompt during a reading pane change (see `paneChangeUntil`).
     func answersPaneChangePrompt(_ frame: WKFrameInfo) -> Bool {
         guard frame.isMainFrame, let until = paneChangeUntil, Date() < until else { return false }
@@ -75,6 +93,13 @@ extension WebSession {
         guard source === webView, frame.isMainFrame, frame.securityOrigin.protocol == "https",
               frame.securityOrigin.host == "mail.google.com",
               let dict = body as? [String: Any], let type = dict["type"] as? String else { return }
+        let wasInSettings = AppModel.shared.gmailNav.values[accountID]?.current.hasPrefix("#settings") == true
+        defer {
+            // Leaving Gmail's settings (usually Save Changes): its notification setting may have changed.
+            if wasInSettings, AppModel.shared.gmailNav.values[accountID]?.current.hasPrefix("#settings") == false {
+                AppModel.shared.notificationSetup.settingsLeft(accountID)
+            }
+        }
         AppModel.shared.updateGmailNav(for: accountID) { snapshot in
             switch type {
             case "status":

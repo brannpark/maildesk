@@ -10,6 +10,8 @@ enum Prefs {
     static let gmailMenuInSidebar = "gmailMenuInSidebar"
     /// The user asked not to be reminded that notifications are off.
     static let skipNotificationReminder = "skipNotificationReminder"
+    /// The user asked not to be told at launch that Gmail's desktop notifications are off.
+    static let skipGmailNotificationReminder = "skipGmailNotificationReminder"
 
     static func flag(_ key: String, default value: Bool) -> Bool {
         UserDefaults.standard.object(forKey: key) as? Bool ?? value

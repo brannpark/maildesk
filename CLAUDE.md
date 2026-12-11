@@ -72,6 +72,8 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
   (inbox URL; `mailto:` to/cc/bcc/subject/body → Gmail's `?view=cm&fs=1&tf=1` compose page).
 - **`UnreadFeed.swift`**: Gmail's Atom feed for unloaded accounts: ephemeral `URLSession`, that
   store's mail.google.com cookies attached by hand, redirects refused, `XMLParser`.
+  Cookies come from `savedCookies()`: before a web view has used a store since launch,
+  `allCookies()` returns none, so its data records are listed first to make WebKit open it.
 - **`WebSession.swift`**: one `WKWebView` and its setup. Roles `.main`, `.compose`, `.popup`, `.signIn`.
   Safari user agent (Google sign-in refuses WKWebView's). `isInspectable = false`. The notification
   shim's messages are accepted only from the main frame of `https://mail.google.com`. `WebHistory`
@@ -120,22 +122,34 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
 - **`AuxWindows.swift`**: New Message and popup windows, each keeping its session until it closes.
 - **`Notifications.swift`**: `Notifier` (clicking selects the account; reminds at launch when
   notifications are off and opens System Settings at MailDesk's page).
+- **`NotificationSetup.swift`**: whether new mail notifications are fully set up: macOS allows
+  MailDesk's, and each account's Gmail "Desktop notifications" is on (without it MailDesk can only
+  say "New message"). `GmailNotificationSetting` loads `#settings/general` in a hidden web view
+  and reads the checked `sx_ten` radio (`""` is off); read only, never changed (a redirect to
+  accounts.google.com counts as signed out). Accounts found on
+  are saved (`gmailNotificationsOn`) and not read again. Checks are queued, one page at a time:
+  8 s after launch (then one alert, unless `skipGmailNotificationReminder`), 10 s after selecting
+  an account not yet read this run, and after leaving Gmail's settings. A yellow toolbar "!"
+  explains what is off and opens System Settings or Gmail's settings at the row
+  (`__mailDeskNav.showNotificationSetting()`). Outcomes go to `os.Logger` (category
+  `notifications`), with the sidebar position instead of the account.
 - **`Downloads.swift`**: saves to ~/Downloads as `name (n).ext` when taken, then shows it in Finder.
 - **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar` (avatars, unread badges, Gmail
   folders under the selected account, context menu, Add Account), an empty state without accounts,
   `WebViewHost` (moves the selected account's long-lived web view in, never recreates it), and the
-  toolbar (back/forward, reading pane, quick settings, New Message).
+  toolbar (back/forward, notification setup "!", reading pane, quick settings, New Message).
 
 ## Conventions and constraints
 
 - Privacy and security are features (README "Privacy and security"). No analytics, no extra network
-  requests, no Web Inspector. The page is read in one place only, Gmail's menu (folder and label names,
-  unread numbers) for the sidebar, in its own content world, and nothing leaves the Mac. Keep the
-  sandbox entitlements minimal (network client, user-selected read-only files, Downloads); a new
-  entitlement needs a clear reason.
+  requests, no Web Inspector. Gmail is read in two places only, Gmail's menu (folder and label names,
+  unread numbers) for the sidebar and the Desktop notifications setting, each in its own content
+  world, and nothing leaves the Mac. Keep the sandbox entitlements minimal (network client,
+  user-selected read-only files, Downloads); a new entitlement needs a clear reason.
 - UI and model code is `@MainActor`; WebKit/AppKit callbacks hop back with
   `MainActor.assumeIsolated` or `Task { @MainActor in … }`.
 - Comments explain *why*, usually a Gmail, Google or WebKit quirk. Keep them when refactoring.
 - Code, comments, commit messages and UI strings are in English.
 - Gmail and Google sign-in change without notice; title parsing (`GmailTitle`), host lists
-  (`LinkPolicy`), the user agent and the `GmailNav` probe are where things usually need updating.
+  (`LinkPolicy`), the user agent, the `GmailNav` probe and the `sx_ten` radios are where things
+  usually need updating.

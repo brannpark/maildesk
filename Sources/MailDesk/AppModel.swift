@@ -15,7 +15,10 @@ final class AppModel: ObservableObject {
     @Published var selectedID: UUID? {
         didSet {
             AccountStorage.lastSelection = selectedID
-            if launched, let selectedID { show(selectedID) }
+            if launched, let selectedID {
+                show(selectedID)
+                notificationSetup.accountSelected(selectedID)
+            }
         }
     }
 
@@ -24,6 +27,7 @@ final class AppModel: ObservableObject {
     let unreadCounts = UnreadCounts()
     let windowTheme = WindowTheme()
     let gmailNav = GmailNavStore()
+    let notificationSetup = NotificationSetup()
 
     private var pages: [UUID: WebSession] = [:]
     /// Most recently selected first.
@@ -55,6 +59,20 @@ final class AppModel: ObservableObject {
             }
         }
         Task { await deleteOrphanedStores() }
+        Task { [weak self] in
+            // After the selected page has had time to load: the check loads Gmail once more.
+            try? await Task.sleep(for: .seconds(8))
+            guard let setup = self?.notificationSetup else { return }
+            await setup.refreshSystem()
+            await setup.checkGmail()
+            setup.remindAboutGmail()
+        }
+        // Back from System Settings: show whether notifications are allowed now.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+        ) { _ in
+            Task { @MainActor in await AppModel.shared.notificationSetup.refreshSystem() }
+        }
     }
 
     func account(_ id: UUID) -> Account? { accounts.first { $0.id == id } }
@@ -102,6 +120,7 @@ final class AppModel: ObservableObject {
         guard account(id) == nil else { return }
         accounts.append(Account(id: id))
         AccountStorage.save(accounts)
+        // Selecting it also reads its Gmail notification setting once the page has loaded.
         selectedID = id
     }
 
@@ -148,7 +167,7 @@ final class AppModel: ObservableObject {
 
     /// Whether the account's store holds a Google sign-in.
     func isSignedIn(_ id: UUID) async -> Bool {
-        let cookies = await dataStore(for: id).httpCookieStore.allCookies()
+        let cookies = await dataStore(for: id).savedCookies()
         return cookies.contains { $0.name == "SID" && $0.domain.lowercased().hasSuffix("google.com") }
     }
 
@@ -166,6 +185,7 @@ final class AppModel: ObservableObject {
     func signOut(_ id: UUID) {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else { return }
         forgetPage(of: id)
+        notificationSetup.forget(id)
         if accounts[index].email != nil {
             accounts[index].email = nil
             AccountStorage.save(accounts)
@@ -193,6 +213,7 @@ final class AppModel: ObservableObject {
 
     func remove(_ id: UUID) {
         forgetPage(of: id)
+        notificationSetup.forget(id)
         stores[id] = nil
         recentlySelected.removeAll { $0 == id }
         accounts.removeAll { $0.id == id }
@@ -304,9 +325,9 @@ final class AppModel: ObservableObject {
     }
 
     private func checkUnloadedAccounts() async {
-        for account in accounts where pages[account.id] == nil {
+        for (index, account) in accounts.enumerated() where pages[account.id] == nil {
             let id = account.id
-            guard let summary = await UnreadFeed.check(dataStore(for: id)),
+            guard let summary = await UnreadFeed.check(dataStore(for: id), position: index + 1),
                   self.account(id) != nil, pages[id] == nil else { continue }
             countChanged(summary.unread, for: id, newest: summary.newest)
         }
@@ -399,5 +420,16 @@ private struct ThemeMemory {
 enum MainWindow {
     static var current: NSWindow? {
         NSApp.windows.first { $0.identifier?.rawValue.contains("main") == true }
+    }
+}
+
+extension WKWebsiteDataStore {
+    /// The store's cookies, also before any web view has used it since launch: WebKit then
+    /// returns none from `allCookies()` although they are on disk, until something makes it
+    /// open the store. Listing its data records does that without loading a page.
+    @MainActor
+    func savedCookies() async -> [HTTPCookie] {
+        _ = await dataRecords(ofTypes: [WKWebsiteDataTypeCookies])
+        return await httpCookieStore.allCookies()
     }
 }

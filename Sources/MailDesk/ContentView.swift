@@ -43,6 +43,9 @@ struct ContentView: View {
             }
         }
         ToolbarItem(placement: .primaryAction) {
+            NotificationSetupButton(setup: model.notificationSetup)
+        }
+        ToolbarItem(placement: .primaryAction) {
             ReadingPaneControl(nav: model.gmailNav)
         }
         ToolbarItem(placement: .primaryAction) {

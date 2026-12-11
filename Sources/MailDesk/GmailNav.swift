@@ -520,6 +520,32 @@ extension Scripts {
             return 'opened';
           }
 
+          // Scrolls the setting's row into view, focuses it and flashes it so the eye lands on it.
+          function revealRow(row, target) {
+            row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            target.focus({ preventScroll: true });
+            const before = row.style.backgroundColor, transition = row.style.transition;
+            row.style.transition = 'background-color 0.6s ease';
+            row.style.backgroundColor = 'rgba(66, 133, 244, 0.18)';
+            setTimeout(() => { row.style.backgroundColor = before; }, 1600);
+            setTimeout(() => { row.style.transition = transition; }, 2400);
+          }
+
+          // "Desktop notifications" on the General tab: radios named sx_ten in every language,
+          // "^u,^i" is new mail notifications on, "" off. Gmail may take a while to build the tab.
+          async function showNotificationSetting() {
+            if (!location.hash.startsWith('#settings/general')) location.hash = '#settings/general';
+            let radios = null;
+            for (const end = Date.now() + 20000; Date.now() < end && !radios; await new Promise(r => setTimeout(r, 200))) {
+              const found = [...document.querySelectorAll('[role="main"] input[type="radio"][name="sx_ten"]')];
+              if (found.length >= 2 && found.some(r => r.value === '') && found[0].getBoundingClientRect().height > 0) radios = found;
+            }
+            if (!radios) return 'not found';
+            const target = radios.find(r => r.value === '^u,^i') || radios.find(r => r.value !== '') || radios[0];
+            revealRow(target.closest('tr') || target.parentElement, target);
+            return 'ok';
+          }
+
           async function showReadingPaneSetting() {
             if (!location.hash.startsWith('#settings/inbox')) location.hash = '#settings/inbox';
             let radios = null;
@@ -535,14 +561,7 @@ extension Scripts {
             // checkbox gets the focus while it is off.
             const toggle = row.querySelector('input[type="checkbox"]');
             const target = toggle && !toggle.checked ? toggle : checked;
-            row.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            target.focus({ preventScroll: true });
-            // A short highlight so the eye lands on the right row.
-            const before = row.style.backgroundColor, transition = row.style.transition;
-            row.style.transition = 'background-color 0.6s ease';
-            row.style.backgroundColor = 'rgba(66, 133, 244, 0.18)';
-            setTimeout(() => { row.style.backgroundColor = before; }, 1600);
-            setTimeout(() => { row.style.transition = transition; }, 2400);
+            revealRow(row, target);
             return 'ok';
           }
 
@@ -553,6 +572,7 @@ extension Scripts {
           window.__mailDeskNav = {
             showQuickSettings,
             showReadingPaneSetting,
+            showNotificationSetting,
             setReadingPane,
             setEnabled(value) {
               enabled = value;

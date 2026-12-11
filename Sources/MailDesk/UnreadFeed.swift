@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import WebKit
 
 /// Unread mail for an account whose page isn't loaded, read from Gmail's Atom feed.
@@ -14,6 +15,8 @@ enum UnreadFeed {
     }
 
     private static let feedURL = URL(string: "https://mail.google.com/mail/u/0/feed/atom")!
+    /// Only the outcome; the account appears as its sidebar position.
+    private static let log = Logger(subsystem: "io.github.brannpark.MailDesk", category: "unreadFeed")
 
     private static let session: URLSession = {
         let configuration = URLSessionConfiguration.ephemeral
@@ -27,23 +30,42 @@ enum UnreadFeed {
     }()
 
     @MainActor
-    static func check(_ store: WKWebsiteDataStore) async -> Summary? {
+    static func check(_ store: WKWebsiteDataStore, position: Int) async -> Summary? {
         let host = feedURL.host()!
-        let cookies = await store.httpCookieStore.allCookies().filter { cookie in
+        let all = await store.savedCookies()
+        let cookies = all.filter { cookie in
             // ".google.com" and "mail.google.com" both apply to mail.google.com.
             let domain = cookie.domain.lowercased().trimmingPrefix(".")
             return host == domain || host.hasSuffix("." + domain)
         }
-        guard !cookies.isEmpty else { return nil }
+        let hasSID = cookies.contains { $0.name == "SID" }
+        guard !cookies.isEmpty else {
+            log.info("Account \(position): no cookies for mail.google.com (\(all.count) in store)")
+            return nil
+        }
 
         var request = URLRequest(url: feedURL)
         HTTPCookie.requestHeaderFields(with: cookies).forEach { request.setValue($1, forHTTPHeaderField: $0) }
         request.setValue(WebSession.userAgent, forHTTPHeaderField: "User-Agent")
 
         guard let (data, response) = try? await session.data(for: request),
-              let http = response as? HTTPURLResponse, http.statusCode == 200, http.url?.host() == host
-        else { return nil }
-        return FeedReader.read(data)
+              let http = response as? HTTPURLResponse
+        else {
+            log.info("Account \(position): feed request failed (\(cookies.count) cookies, SID \(hasSID))")
+            return nil
+        }
+        guard http.statusCode == 200, http.url?.host() == host else {
+            log.info("Account \(position): feed status \(http.statusCode) (\(cookies.count) cookies, SID \(hasSID))")
+            return nil
+        }
+        let summary = FeedReader.read(data)
+        // Every minute per account: success only at debug level.
+        if summary == nil {
+            log.info("Account \(position): feed unparsable (\(cookies.count) cookies, SID \(hasSID))")
+        } else {
+            log.debug("Account \(position): feed read (\(cookies.count) cookies, SID \(hasSID))")
+        }
+        return summary
     }
 }
 

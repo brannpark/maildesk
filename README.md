@@ -46,8 +46,10 @@ choose **Open Anyway** for MailDesk.
   feed for accounts that aren't open. There are no analytics, no tracking and no other servers.
 - Each account's cookies and data live in a separate WebKit store inside MailDesk's sandbox.
   Removing an account deletes its store.
-- MailDesk reads one thing from the Gmail page: the left menu (folder and label names and their
-  unread numbers), to show it in the sidebar. It stays on your Mac. Your messages aren't read.
+- MailDesk reads two things from Gmail: the left menu (folder and label names and their unread
+  numbers), to show it in the sidebar, and whether Gmail's Desktop notifications setting is on,
+  to tell you when it's off. Both stay on your Mac. Your messages aren't read, and MailDesk never
+  changes your Gmail settings.
 - Links in messages open in your browser, not inside the app.
 - The app runs in the macOS App Sandbox with network access, read access to files you choose to
   attach, and write access to Downloads.
