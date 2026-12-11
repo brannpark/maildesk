@@ -42,7 +42,8 @@ never touches the others.
 
 ### New mail
 
-- **Notifications** in Notification Center. Click one to go to its account.
+- **Notifications** in Notification Center, each naming the account the mail came to. Click one
+  to go to that account.
 - With Gmail's **Desktop notifications** turned on for an account, notifications show the sender
   and subject; without it, MailDesk still notices new mail from the unread count.
 - **Setup check.** If macOS blocks MailDesk's notifications, or an account has Gmail's desktop

@@ -27,9 +27,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         Self.isOff(await center.notificationSettings())
     }
 
-    func post(title: String, body: String, accountID: UUID) {
+    /// `subtitle` names the account the mail came to: Gmail's own notification says only who
+    /// sent it and the subject.
+    func post(title: String, subtitle: String, body: String, accountID: UUID) {
         let content = UNMutableNotificationContent()
         content.title = title
+        content.subtitle = subtitle
         content.body = body
         content.sound = .default
         content.threadIdentifier = accountID.uuidString // grouped per account

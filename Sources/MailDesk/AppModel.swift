@@ -340,7 +340,8 @@ final class AppModel: ObservableObject {
     /// Gmail raised its own desktop notification (forwarded by the page shim).
     func pageNotification(title: String, body: String, accountID: UUID) {
         lastGmailNotification[accountID] = .now
-        Notifier.shared.post(title: title, body: body, accountID: accountID)
+        Notifier.shared.post(title: title, subtitle: account(accountID)?.displayName ?? "", body: body,
+                             accountID: accountID)
     }
 
     private func checkUnloadedAccounts() async {
@@ -367,7 +368,8 @@ final class AppModel: ObservableObject {
             Notifier.log.info("Account \(position): \(arrived) new, no Gmail notification; posting MailDesk's own")
             Notifier.shared.post(
                 title: arrived == 1 ? (newest ?? "New message") : "\(arrived) new messages",
-                body: account(id)?.displayName ?? "MailDesk",
+                subtitle: account(id)?.displayName ?? "MailDesk",
+                body: "",
                 accountID: id)
         }
     }
