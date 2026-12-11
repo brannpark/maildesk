@@ -1,7 +1,9 @@
 // Records one MailDesk window, without the cursor or anything else on screen, for the README and
-// the project page. Run from the repo root:
-//   swift Scripts/record-window.swift <bundle id> <seconds> <output.mov> [--still output.png]
-// e.g. swift Scripts/record-window.swift io.github.brannpark.MailDesk.demo 8 build/media/switch.mov
+// the project page. Compile it first (`swift` running it as a script crashes the compiler),
+// from the repo root:
+//   swiftc -O -o build/record-window Scripts/record-window.swift
+//   build/record-window <bundle id> <seconds> <output.mov> [--still output.png]
+// e.g. build/record-window io.github.brannpark.MailDesk.demo 8 build/media/switch.mov
 //
 // Records only demo accounts (Scripts/demo-app.sh): the window is captured as it is, mail and all.
 // It waits 8 seconds first: click the window so it is the key window (coloured buttons).
