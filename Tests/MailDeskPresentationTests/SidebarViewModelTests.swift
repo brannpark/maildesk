@@ -1,0 +1,559 @@
+import Combine
+import Foundation
+import MailDeskDomain
+import Testing
+@testable import MailDeskPresentation
+
+private let a = UUID()
+private let b = UUID()
+private let c = UUID()
+
+/// The system folders' keys, in Gmail's order: the rows below the selected account.
+private let systemKeys = SystemFolder.allCases.map(\.rawValue)
+
+private func item(_ key: String, hash: String? = nil, name: String = "", count: Int = 0) -> GmailMenuSnapshot.Item {
+    GmailMenuSnapshot.Item(hash: hash ?? key, key: key, name: name, count: count)!
+}
+
+@MainActor
+struct SidebarViewModelTests {
+    private func make(_ accounts: [Account] = [Account(id: a, customName: "Work", email: "me@work.com"),
+                                               Account(id: b, email: "me@home.com"), Account(id: c)],
+                      last: UUID? = nil) -> (SidebarViewModel, World) {
+        let world = World(accounts: accounts, lastSelection: last)
+        return (SidebarViewModel(coordinator: world.coordinator), world)
+    }
+
+    private func accountRows(_ model: SidebarViewModel) -> [SidebarViewModel.AccountRow] {
+        model.rows.compactMap { if case .account(let row) = $0 { row } else { nil } }
+    }
+
+    private func mailboxRows(_ model: SidebarViewModel) -> [SidebarViewModel.MailboxRow] {
+        model.rows.compactMap { if case .mailbox(let row) = $0 { row } else { nil } }
+    }
+
+    /// The selected account `a` with its page and Gmail's menu in the sidebar.
+    private func withFolders(_ items: [GmailMenuSnapshot.Item] = [], current: String = "#inbox")
+        -> (SidebarViewModel, World, FakePage) {
+        let (model, world) = make()
+        let page = world.showSelected()!
+        world.menuActive(a, items: items, current: current)
+        return (model, world, page)
+    }
+
+    // MARK: Account rows
+
+    @Test func noAccountsNoRows() {
+        let (model, _) = make([])
+        #expect(model.rows.isEmpty)
+        #expect(model.totalUnread == nil)
+        #expect(model.selection == nil)
+    }
+
+    @Test func accountRowsDescribeEachAccount() {
+        let (model, _) = make()
+        let rows = accountRows(model)
+        #expect(rows.map(\.id) == [a, b, c])
+        #expect(rows.map(\.name) == ["Work", "me", Account.unnamed])
+        #expect(rows.map(\.detail) == ["me@work.com", "me@home.com", "Not signed in"])
+        #expect(rows.map(\.help) == ["me@work.com", "me@home.com", Account.unnamed])
+        #expect(rows.map(\.initial) == ["W", "M", "N"])
+        #expect(rows.map(\.colorIndex) == [a, b, c].map { AvatarStyle.colorIndex(for: $0) })
+        #expect(rows.map(\.unread) == [nil, nil, nil])
+        #expect(rows.map(\.isBold) == [false, false, false])
+        #expect(rows.map(\.isAwaitingAddress) == [false, false, false])
+        #expect(rows.map(\.menuUnavailableReason) == [nil, nil, nil])
+        #expect(rows.map(\.hasFolders) == [false, false, false])
+        #expect(rows.map(\.foldersCollapsed) == [false, false, false])
+        #expect(rows.map(\.canMoveUp) == [false, true, true])
+        #expect(rows.map(\.canMoveDown) == [true, true, false])
+    }
+
+    @Test func aSingleAccountCannotMove() {
+        let (model, _) = make([Account(id: a)])
+        let row = accountRows(model)[0]
+        #expect(!row.canMoveUp)
+        #expect(!row.canMoveDown)
+    }
+
+    @Test func aNewAccountShowsAPlaceholderUntilItsAddress() async {
+        let (model, world) = make([Account(id: a)])
+        world.coordinator.signInCompleted(b)
+        #expect(accountRows(model).map(\.isAwaitingAddress) == [false, true])
+        world.accounts.recordAddress("new@example.com", for: b)
+        #expect(accountRows(model).map(\.isAwaitingAddress) == [false, false])
+        #expect(accountRows(model)[1].name == "new")
+    }
+
+    @Test func rowIdsAndItems() {
+        let (model, _, _) = withFolders()
+        let rows = model.rows
+        #expect(rows.first?.id == "account-\(a)")
+        #expect(rows.first?.item == .account(a))
+        #expect(rows[1].id == "mailbox-\(a)-#inbox")
+        #expect(rows[1].item == .mailbox("#inbox"))
+        // Ids are unique, as the List needs.
+        #expect(Set(rows.map(\.id)).count == rows.count)
+    }
+
+    // MARK: Unread counts
+
+    @Test func unreadCountsAreBadgedAndBold() async {
+        let (model, world) = make()
+        await world.feedUnread([a: 3, b: 0, c: 12_345])
+        let rows = accountRows(model)
+        #expect(rows.map(\.unread) == ["3", nil, "9999+"])
+        #expect(rows.map(\.isBold) == [true, false, true])
+        #expect(model.totalUnread == "12348 unread")
+    }
+
+    @Test func negativeCountsShowNothing() async {
+        let (model, world) = make()
+        await world.feedUnread([a: -4, b: Int.min])
+        #expect(accountRows(model).map(\.unread) == [nil, nil, nil])
+        #expect(accountRows(model).map(\.isBold) == [false, false, false])
+        #expect(model.totalUnread == nil)
+    }
+
+    @Test func hugeCountsDontOverflowTheTotal() async {
+        let (model, world) = make()
+        await world.feedUnread([a: .max, b: .max, c: 1])
+        #expect(accountRows(model).map(\.unread) == ["9999+", "9999+", "1"])
+        #expect(model.totalUnread == "\(Int.max) unread")
+    }
+
+    // MARK: Folders
+
+    @Test func selectedAccountUnfoldsIntoGmailsFolders() {
+        let (model, _, _) = withFolders([
+            item("#inbox", name: "Inbox", count: 4), item("#category/social", name: "Social", count: 20_000),
+            item("#label/Work", count: 1), item("#label/Work/Old", hash: "#label/Work%2FOld"),
+        ])
+        let rows = model.rows
+        let folders = mailboxRows(model)
+        #expect(rows.count == 3 + folders.count)
+        #expect(rows[0].item == .account(a))
+        #expect(folders.map(\.key) == systemKeys + ["#category/social", "#label/Work", "#label/Work/Old"])
+        #expect(folders.allSatisfy { $0.account == a })
+        // Right below the selected account, before the others.
+        #expect(rows[folders.count + 1].item == .account(b))
+        let byKey = Dictionary(uniqueKeysWithValues: folders.map { ($0.key, $0) })
+        #expect(byKey["#inbox"]?.unread == "4")
+        #expect(byKey["#inbox"]?.icon == "tray")
+        #expect(byKey["#starred"]?.name == "Starred")
+        #expect(byKey["#starred"]?.unread == nil)
+        #expect(byKey["#category/social"]?.unread == "9999+")
+        #expect(byKey["#label/Work"]?.depth == 0)
+        #expect(byKey["#label/Work/Old"]?.depth == 1)
+        #expect(byKey["#label/Work/Old"]?.name == "Old")
+        #expect(byKey["#label/Work/Old"]?.id == "\(a)-#label/Work/Old")
+        let row = accountRows(model)[0]
+        #expect(row.hasFolders)
+        #expect(!row.foldersCollapsed)
+    }
+
+    @Test(arguments: [GmailMenuSnapshot.Status.pending, .disabled, .unavailable("no menu")])
+    func foldersOnlyWhileGmailsMenuIsInTheSidebar(status: GmailMenuSnapshot.Status) {
+        let (model, world) = make()
+        world.showSelected()
+        world.coordinator.menuChanged(for: a) {
+            $0.apply(items: [item("#inbox")], current: "#inbox", language: "en")
+            $0.apply(status: status)
+        }
+        #expect(mailboxRows(model).isEmpty)
+        #expect(!accountRows(model)[0].hasFolders)
+        #expect(model.selection == .account(a))
+    }
+
+    @Test func noFoldersWithoutAPage() {
+        let (model, world) = make()
+        // A menu reported for an account without a page is dropped.
+        world.menuActive(a)
+        #expect(mailboxRows(model).isEmpty)
+    }
+
+    @Test func otherAccountsNeverUnfold() {
+        let (model, world, _) = withFolders()
+        world.pages.openPage(for: b)
+        world.menuActive(b)
+        #expect(Set(mailboxRows(model).map(\.account)) == [a])
+        #expect(accountRows(model).map(\.hasFolders) == [true, false, false])
+        // b selected: its folders, not a's.
+        world.accounts.select(b)
+        #expect(Set(mailboxRows(model).map(\.account)) == [b])
+        #expect(accountRows(model).map(\.hasFolders) == [false, true, false])
+    }
+
+    @Test func unavailableReasonOnlyForTheSelectedAccount() {
+        let (model, world) = make()
+        world.showSelected()
+        world.pages.openPage(for: b)
+        world.coordinator.menuChanged(for: a) { $0.apply(status: .unavailable("layout changed")) }
+        world.coordinator.menuChanged(for: b) { $0.apply(status: .unavailable("other")) }
+        #expect(accountRows(model).map(\.menuUnavailableReason) == ["layout changed", nil, nil])
+        world.accounts.select(b)
+        #expect(accountRows(model).map(\.menuUnavailableReason) == [nil, "other", nil])
+    }
+
+    @Test func foldersCollapseAndExpand() {
+        let (model, _, _) = withFolders()
+        model.toggleFolders(of: a)
+        #expect(model.collapsed == [a])
+        #expect(mailboxRows(model).isEmpty)
+        #expect(accountRows(model)[0].hasFolders)
+        #expect(accountRows(model)[0].foldersCollapsed)
+        model.toggleFolders(of: a)
+        #expect(model.collapsed.isEmpty)
+        #expect(mailboxRows(model).count == systemKeys.count)
+    }
+
+    @Test func collapsingAnAccountWithoutFoldersShowsNoChevron() {
+        let (model, _, _) = withFolders()
+        model.toggleFolders(of: b)
+        model.toggleFolders(of: UUID())
+        #expect(mailboxRows(model).count == systemKeys.count)
+        // The fold is remembered for when b's menu is in the sidebar; until then no chevron.
+        #expect(!accountRows(model)[1].hasFolders)
+        #expect(accountRows(model)[1].foldersCollapsed)
+    }
+
+    // MARK: Selection
+
+    @Test func selectionIsTheFolderOnScreen() {
+        let (model, world, _) = withFolders([item("#label/A"), item("#label/A/B")], current: "#inbox/FMfcgz")
+        #expect(model.selection == .mailbox("#inbox"))
+        world.menuActive(a, items: [item("#label/A"), item("#label/A/B")], current: "#label/A/B/msg")
+        #expect(model.selection == .mailbox("#label/A/B"))
+        // Search and settings aren't folders: the account is highlighted.
+        world.menuActive(a, current: "#search/hello")
+        #expect(model.selection == .account(a))
+        world.menuActive(a, current: "#settings/general")
+        #expect(model.selection == .account(a))
+    }
+
+    @Test func selectionIsTheAccountWithoutFolders() {
+        let (model, world) = make(last: b)
+        #expect(model.selection == .account(b))
+        world.showSelected()
+        #expect(model.selection == .account(b))
+    }
+
+    @Test func selectionChangesNotByTheUserAreIgnored() {
+        let (model, world, page) = withFolders()
+        model.select(.account(b), byUser: false)
+        model.select(.mailbox("#sent"), byUser: false)
+        model.select(nil, byUser: false)
+        #expect(world.accounts.selectedID == a)
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+    }
+
+    @Test func clearingTheSelectionKeepsTheAccount() {
+        let (model, world, page) = withFolders()
+        model.select(nil, byUser: true)
+        #expect(world.accounts.selectedID == a)
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+    }
+
+    @Test func clickingAnotherAccountSelectsIt() {
+        let (model, world) = make()
+        model.select(.account(c), byUser: true)
+        #expect(world.accounts.selectedID == c)
+        #expect(world.accountStore.lastSelection == c)
+    }
+
+    @Test func clickingAnUnknownAccountChangesNothing() {
+        let (model, world) = make(last: b)
+        model.select(.account(UUID()), byUser: true)
+        #expect(world.accounts.selectedID == b)
+    }
+
+    @Test func clickingTheSelectedAccountGoesToItsInbox() {
+        let (model, _, page) = withFolders(current: "#starred")
+        model.select(.account(a), byUser: true)
+        #expect(page.calls.last == .openMailbox("#inbox"))
+    }
+
+    @Test func clickingTheSelectedAccountWithoutFoldersDoesNothing() {
+        let (model, world) = make()
+        let page = world.showSelected()!
+        model.select(.account(a), byUser: true)
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+        // Nor without a page at all.
+        world.pages.forget(a)
+        model.select(.account(a), byUser: true)
+        #expect(world.accounts.selectedID == a)
+    }
+
+    @Test func clickingAFolderOpensItsLink() {
+        let (model, _, page) = withFolders([item("#label/My Label", hash: "#label/My+Label")])
+        model.select(.mailbox("#label/My Label"), byUser: true)
+        model.select(.mailbox("#trash"), byUser: true)
+        #expect(page.calls.suffix(2) == [.openMailbox("#label/My+Label"), .openMailbox("#trash")])
+    }
+
+    @Test func clickingAnUnknownFolderDoesNothing() {
+        let (model, _, page) = withFolders()
+        model.select(.mailbox("#label/Gone"), byUser: true)
+        model.select(.mailbox(""), byUser: true)
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+    }
+
+    @Test func clickingAFolderWithoutGmailsMenuDoesNothing() {
+        let (model, world) = make()
+        let page = world.showSelected()!
+        model.select(.mailbox("#inbox"), byUser: true)
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+    }
+
+    @Test func clickingAFolderWithoutAccountsDoesNothing() {
+        let (model, world) = make([])
+        model.select(.mailbox("#inbox"), byUser: true)
+        model.select(.account(a), byUser: true)
+        #expect(world.accounts.selectedID == nil)
+        #expect(world.factory.made.isEmpty)
+    }
+
+    // MARK: Dragging
+
+    @Test func dragMovesAccounts() {
+        let (model, world) = make()
+        model.moveRows(from: [0], to: 3)
+        #expect(world.accounts.list.ids == [b, c, a])
+        model.moveRows(from: [2], to: 0)
+        #expect(world.accounts.list.ids == [a, b, c])
+        model.moveRows(from: [0, 2], to: 2)
+        #expect(world.accounts.list.ids == [b, a, c])
+    }
+
+    @Test func dragCountsAccountsNotFolderRows() {
+        // Rows: a, its 10 folders, b, c.
+        let (model, world, _) = withFolders()
+        let bRow = systemKeys.count + 1
+        #expect(model.rows[bRow].item == .account(b))
+        model.moveRows(from: [bRow], to: 0)
+        #expect(world.accounts.list.ids == [b, a, c])
+    }
+
+    @Test func dragOfTheUnfoldedAccountPastItsFolders() {
+        let (model, world, _) = withFolders()
+        model.moveRows(from: [0], to: model.rows.count)
+        #expect(world.accounts.list.ids == [b, c, a])
+    }
+
+    @Test func dropAmongFoldersLandsAfterTheirAccount() {
+        let (model, world, _) = withFolders()
+        let cRow = systemKeys.count + 2
+        model.moveRows(from: [cRow], to: 4)
+        #expect(world.accounts.list.ids == [a, c, b])
+    }
+
+    @Test func draggingFolderRowsDoesNothing() {
+        let (model, world, _) = withFolders()
+        model.moveRows(from: [1, 2, 3], to: 0)
+        model.moveRows(from: IndexSet(1...systemKeys.count), to: model.rows.count)
+        #expect(world.accounts.list.ids == [a, b, c])
+        #expect(world.accountStore.saves.isEmpty)
+    }
+
+    @Test func draggingFoldersAlongWithAnAccountMovesOnlyTheAccount() {
+        let (model, world, _) = withFolders()
+        let cRow = systemKeys.count + 2
+        model.moveRows(from: [1, 2, cRow], to: 0)
+        #expect(world.accounts.list.ids == [c, a, b])
+    }
+
+    // IndexSet holds 0...Int.max - 1 only (it traps on others), so those are the extremes.
+    @Test(arguments: [IndexSet(), [3], [99], [Int.max - 1], [5, 40]] as [IndexSet])
+    func draggingRowsOutsideTheListDoesNothing(source: IndexSet) {
+        let (model, world) = make()
+        model.moveRows(from: source, to: 0)
+        model.moveRows(from: source, to: 3)
+        #expect(world.accounts.list.ids == [a, b, c])
+        #expect(world.accountStore.saves.isEmpty)
+    }
+
+    @Test(arguments: [(-1, [c, a, b]), (Int.min, [c, a, b]), (99, [a, b, c]), (Int.max, [a, b, c])] as [(Int, [UUID])])
+    func dropOutsideTheListIsClamped(destination: Int, expected: [UUID]) {
+        let (model, world) = make()
+        model.moveRows(from: [2], to: destination)
+        #expect(world.accounts.list.ids == expected)
+    }
+
+    @Test func dragWithoutAccountsDoesNothing() {
+        let (model, world) = make([])
+        model.moveRows(from: [0], to: 0)
+        #expect(world.accountStore.saves.isEmpty)
+    }
+
+    @Test func dropOntoItsOwnPlaceSavesNothing() {
+        let (model, world) = make()
+        model.moveRows(from: [1], to: 1)
+        model.moveRows(from: [1], to: 2)
+        #expect(world.accounts.list.ids == [a, b, c])
+        #expect(world.accountStore.saves.isEmpty)
+    }
+
+    // MARK: Context menu
+
+    @Test func moveUpAndDownStopAtTheEnds() {
+        let (model, world) = make()
+        model.moveUp(a)
+        model.moveDown(c)
+        model.moveUp(UUID())
+        model.moveDown(UUID())
+        #expect(world.accountStore.saves.isEmpty)
+        model.moveDown(a)
+        #expect(world.accounts.list.ids == [b, a, c])
+        model.moveUp(c)
+        #expect(world.accounts.list.ids == [b, c, a])
+    }
+
+    @Test func signOutAndRemoveAskFirst() {
+        let (model, world) = make()
+        world.dialogs.confirmSignOutAnswer = false
+        world.dialogs.confirmRemoveAnswer = false
+        model.signOut(b)
+        model.remove(c)
+        #expect(world.dialogs.signOutAsked == ["me@home.com"])
+        #expect(world.dialogs.removeAsked == [Account.unnamed])
+        #expect(world.accounts.list.ids == [a, b, c])
+        #expect(world.accounts.account(b)?.email == "me@home.com")
+    }
+
+    @Test func signOutAndRemoveOfUnknownAccountsAskNothing() {
+        let (model, world) = make()
+        model.signOut(UUID())
+        model.remove(UUID())
+        #expect(world.dialogs.signOutAsked.isEmpty)
+        #expect(world.dialogs.removeAsked.isEmpty)
+    }
+
+    @Test func removeConfirmed() {
+        let (model, world) = make()
+        model.remove(b)
+        #expect(world.accounts.list.ids == [a, c])
+        #expect(accountRows(model).map(\.id) == [a, c])
+        world.coordinator.tasks.forEach { $0.cancel() }
+    }
+
+    @Test func addAccountOpensSignIn() {
+        let (model, world) = make([])
+        model.addAccount()
+        #expect(world.windows.signIns == 1)
+    }
+
+    // MARK: Rename
+
+    @Test func beginRenameFillsTheSheet() {
+        let (model, _) = make()
+        model.beginRename(a)
+        #expect(model.renaming == .init(id: a, initialText: "Work", placeholder: "me@work.com"))
+        model.beginRename(b)
+        #expect(model.renaming == .init(id: b, initialText: "", placeholder: "me@home.com"))
+        model.beginRename(c)
+        #expect(model.renaming == .init(id: c, initialText: "", placeholder: "Name"))
+        #expect(model.renaming?.id == c)
+    }
+
+    @Test func beginRenameOfAnUnknownAccountShowsNothing() {
+        let (model, _) = make()
+        model.beginRename(UUID())
+        #expect(model.renaming == nil)
+        // And leaves an open sheet as it is.
+        model.beginRename(a)
+        model.beginRename(UUID())
+        #expect(model.renaming?.id == a)
+    }
+
+    @Test func commitRenameNamesTheAccount() {
+        let (model, world) = make()
+        model.beginRename(b)
+        model.commitRename("  Home  ")
+        #expect(model.renaming == nil)
+        #expect(world.accounts.account(b)?.customName == "Home")
+        #expect(accountRows(model)[1].name == "Home")
+    }
+
+    @Test(arguments: ["", "   ", "\n\t", "me@work.com", " me@work.com\n"])
+    func blankNameOrTheAddressShowsTheAddress(text: String) {
+        let (model, world) = make()
+        model.beginRename(a)
+        model.commitRename(text)
+        #expect(model.renaming == nil)
+        #expect(world.accounts.account(a)?.customName == nil)
+        #expect(accountRows(model)[0].name == "me")
+    }
+
+    @Test func multiLineNamesBecomeOneLine() {
+        let (model, world) = make()
+        model.beginRename(c)
+        model.commitRename("Side\n\nProject\r\n")
+        #expect(world.accounts.account(c)?.customName == "Side Project")
+    }
+
+    @Test func commitWithoutASheetDoesNothing() {
+        let (model, world) = make()
+        model.commitRename("Anything")
+        #expect(world.accountStore.saves.isEmpty)
+        #expect(world.accounts.accounts.map(\.customName) == ["Work", nil, nil])
+        // Nor after the sheet was committed or cancelled.
+        model.beginRename(b)
+        model.cancelRename()
+        model.commitRename("Late")
+        model.beginRename(b)
+        model.commitRename("Home")
+        model.commitRename("Twice")
+        #expect(world.accounts.account(b)?.customName == "Home")
+    }
+
+    @Test func renameOfAnAccountRemovedMeanwhileDoesNothing() {
+        let (model, world) = make()
+        model.beginRename(b)
+        world.coordinator.remove(b)
+        let saves = world.accountStore.saves.count
+        model.commitRename("Ghost")
+        #expect(model.renaming == nil)
+        #expect(world.accountStore.saves.count == saves)
+        #expect(world.accounts.list.ids == [a, c])
+        world.coordinator.tasks.forEach { $0.cancel() }
+    }
+
+    @Test func cancelRenameKeepsTheName() {
+        let (model, world) = make()
+        model.beginRename(a)
+        model.cancelRename()
+        model.cancelRename()
+        #expect(model.renaming == nil)
+        #expect(world.accounts.account(a)?.customName == "Work")
+    }
+
+    // MARK: Updates
+
+    @Test func forwardsAccountUnreadAndMenuChanges() async {
+        let (model, world) = make()
+        world.showSelected()
+        let changes = Counter(model.objectWillChange)
+        world.accounts.rename(b, to: "Home")
+        #expect(changes.count == 1)
+        await world.feedUnread([c: 2])
+        #expect(changes.count == 2)
+        world.menuActive(a)
+        #expect(changes.count == 3)
+        model.toggleFolders(of: a)
+        #expect(changes.count == 4)
+        model.beginRename(a)
+        #expect(changes.count == 5)
+    }
+
+    @Test func stopsForwardingOnceReleased() async {
+        let world = World(accounts: [Account(id: a), Account(id: b)])
+        var model: SidebarViewModel? = SidebarViewModel(coordinator: world.coordinator)
+        weak var weakModel = model
+        model = nil
+        #expect(weakModel == nil)
+        world.accounts.select(b)
+        await world.feedUnread([a: 1])
+        world.showSelected()
+        world.menuActive(b)
+    }
+}

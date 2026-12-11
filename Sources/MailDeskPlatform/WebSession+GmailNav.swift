@@ -1,0 +1,70 @@
+import AppKit
+import MailDeskData
+import MailDeskDomain
+import WebKit
+
+// Gmail's menu in the sidebar and the reading pane control (see GmailNav.swift).
+extension WebSession {
+    /// Shows a Gmail folder or label, e.g. "#sent" or "#label/Work".
+    public func openMailbox(_ hash: String) {
+        webView.callAsyncJavaScript(
+            "location.hash = hash", arguments: ["hash": hash], in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
+    /// Opens Gmail's quick settings panel with its reading pane options in view (or, if Gmail's
+    /// header isn't recognized, Inbox settings). Changing settings is left to the user.
+    public func showQuickSettings() {
+        guard role == .main else { return }
+        webView.callAsyncJavaScript(
+            "if (window.__mailDeskNav) { await window.__mailDeskNav.showQuickSettings(); } else { location.hash = '#settings/inbox'; }",
+            arguments: [:], in: nil, in: .gmailNav, completionHandler: nil)
+        webView.window?.makeFirstResponder(webView)
+    }
+
+    /// Opens Gmail's quick settings panel where the user sees it and picks the layout there.
+    /// Returns nil when it worked, otherwise why not.
+    public func setReadingPane(_ pane: ReadingPane) async -> String? {
+        guard role == .main else { return "No Gmail page" }
+        let result = try? await webView.callAsyncJavaScript(
+            "return window.__mailDeskNav ? await window.__mailDeskNav.setReadingPane(mode) : 'Gmail is not loaded'",
+            arguments: ["mode": pane.rawValue], in: nil, contentWorld: .gmailNav) as? String
+        return result == "ok" ? nil : (result ?? "Gmail didn't respond")
+    }
+
+    /// Goes to Gmail's settings, General tab, at "Desktop notifications", once the page is ready.
+    public func showNotificationSetting() {
+        guard role == .main else { return }
+        Task { @MainActor [weak self] in
+            for _ in 0..<30 {
+                guard let self else { return }
+                let done = try? await webView.callAsyncJavaScript(
+                    "if (!window.__mailDeskNav) return false; await window.__mailDeskNav.showNotificationSetting(); return true;",
+                    arguments: [:], in: nil, contentWorld: .gmailNav)
+                if (done as? Bool) == true {
+                    webView.window?.makeFirstResponder(webView)
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    public func setGmailMenuInSidebar(_ enabled: Bool) {
+        guard role == .main else { return }
+        webView.callAsyncJavaScript(
+            "window.__mailDeskNav && window.__mailDeskNav.setEnabled(enabled)", arguments: ["enabled": enabled],
+            in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
+    func handleGmailNav(_ body: Any, from frame: WKFrameInfo, in source: WKWebView?) {
+        // Popups share this configuration; only this session's own page describes its menu.
+        guard source === webView, Self.isGmailMainFrame(frame),
+              let message = GmailMenuMessage.parse(body) else { return }
+        if case .status(let status) = message {
+            // The probe has seen the mail list (or given up on the layout). A second more lets
+            // Gmail finish drawing it. "disabled" comes at document start, so it says nothing.
+            if status.pageIsDrawn { loading.finish(after: PageLoading.afterDrawn) }
+        }
+        platform.coordinator?.menuChanged(for: accountID) { message.apply(to: &$0) }
+    }
+}

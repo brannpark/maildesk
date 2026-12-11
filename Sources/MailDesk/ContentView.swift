@@ -1,41 +1,61 @@
 import AppKit
+import MailDeskDomain
+import MailDeskPlatform
+import MailDeskPresentation
 import SwiftUI
 import WebKit
+
+/// The views the window is made of, and the selected account's page.
+@MainActor
+struct WindowModels {
+    let window: MainWindowViewModel
+    let sidebar: SidebarViewModel
+    let readingPane: ReadingPaneViewModel
+    let setup: NotificationSetupViewModel
+}
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
 /// selected account's Gmail page on the right.
 struct ContentView: View {
-    @EnvironmentObject private var model: AppModel
+    let models: WindowModels
+    @ObservedObject private var model: MainWindowViewModel
     @State private var columns = NavigationSplitViewVisibility.all
+
+    init(models: WindowModels) {
+        self.models = models
+        model = models.window
+    }
+
+    private var session: WebSession? { model.selectedPage as? WebSession }
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            AccountSidebar(unread: model.unreadCounts, nav: model.gmailNav)
+            AccountSidebar(model: models.sidebar)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } detail: {
             detail
-                .navigationTitle(model.selectedID.flatMap { id in
-                    model.awaitingAddress.contains(id) ? nil : model.account(id)?.displayName
-                } ?? "MailDesk")
+                .navigationTitle(model.title)
                 .toolbar { toolbar }
         }
         // An empty sidebar only repeats the welcome screen's Add Account: fold it away until
         // there is an account, then bring it back.
-        .onAppear { if model.accounts.isEmpty { columns = .detailOnly } }
-        .onChange(of: model.accounts.isEmpty) { _, isEmpty in
-            withAnimation { columns = isEmpty ? .detailOnly : .all }
+        .onAppear { if !model.hasAccounts { columns = .detailOnly } }
+        .onChange(of: model.hasAccounts) { _, hasAccounts in
+            withAnimation { columns = hasAccounts ? .all : .detailOnly }
         }
     }
 
     @ViewBuilder
     private var detail: some View {
-        if model.accounts.isEmpty {
+        if !model.hasAccounts {
             WelcomeView { model.addAccount() }
         } else {
-            let session = model.selectedSession
             WebViewHost(session: session)
                 .overlay {
-                    if let session { PageLoadingCover(loading: session.loading) }
+                    if let session {
+                        PageLoadingCover(model: LoadingCoverViewModel(loading: session.loading))
+                            .id(session.accountID)
+                    }
                 }
         }
     }
@@ -43,26 +63,26 @@ struct ContentView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            if let session = model.selectedSession {
-                HistoryButtons(session: session, history: session.history)
+            if let session {
+                HistoryButtons(model: model, history: session.history)
             }
         }
         // Without accounts these have nothing to act on; the welcome screen says what to do.
-        if !model.accounts.isEmpty {
+        if model.hasAccounts {
             ToolbarItem(placement: .primaryAction) {
-                NotificationSetupButton(setup: model.notificationSetup)
+                NotificationSetupButton(setup: models.setup)
             }
             ToolbarItem(placement: .primaryAction) {
-                ReadingPaneControl(nav: model.gmailNav)
+                ReadingPaneControl(model: models.readingPane)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    model.selectedSession?.showQuickSettings()
+                    model.showQuickSettings()
                 } label: {
                     Label("Gmail Quick Settings", systemImage: "gearshape")
                 }
                 .help("Gmail Quick Settings (density, inbox type, reading pane)")
-                .disabled(model.selectedSession == nil)
+                .disabled(!model.hasSelectedPage)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -71,7 +91,7 @@ struct ContentView: View {
                     Label("New Message", systemImage: "square.and.pencil")
                 }
                 .help("New Message (⌘N)")
-                .disabled(model.selectedSession == nil)
+                .disabled(!model.hasSelectedPage)
             }
         }
     }
@@ -79,20 +99,20 @@ struct ContentView: View {
 
 /// Back and forward for the selected account's page, like Safari's.
 struct HistoryButtons: View {
-    let session: WebSession
-    @ObservedObject var history: WebHistory
+    let model: MainWindowViewModel
+    @ObservedObject var history: PageHistory
 
     var body: some View {
         ControlGroup {
             Button {
-                session.webView.goBack()
+                model.goBack()
             } label: {
                 Label("Back", systemImage: "chevron.backward")
             }
             .help("Back (⌘[)")
             .disabled(!history.canGoBack)
             Button {
-                session.webView.goForward()
+                model.goForward()
             } label: {
                 Label("Forward", systemImage: "chevron.forward")
             }
@@ -103,74 +123,45 @@ struct HistoryButtons: View {
     }
 }
 
-/// Picks Gmail's reading pane layout in Gmail's quick settings, in view of the user.
-/// The selection follows Gmail: what the panel last showed, none before it has been open.
+/// Gmail's reading pane layout, picked in Gmail's quick settings in view of the user.
 struct ReadingPaneControl: View {
-    @EnvironmentObject private var model: AppModel
-    @ObservedObject var nav: GmailNavStore
-    @State private var pending: ReadingPane?
-
-    private var current: ReadingPane? {
-        pending ?? model.selectedID.flatMap { nav.values[$0]?.readingPane }
-    }
+    @ObservedObject var model: ReadingPaneViewModel
 
     var body: some View {
         Picker("Reading Pane", selection: Binding(
-            get: { current },
-            set: { pane in if let pane { apply(pane) } }
+            get: { model.current },
+            set: { pane in if let pane { Task { await model.apply(pane) } } }
         )) {
-            ForEach(ReadingPane.allCases) { pane in
+            ForEach(ReadingPane.allCases, id: \.self) { pane in
                 Label(pane.title, systemImage: pane.icon).tag(Optional(pane))
             }
         }
         .pickerStyle(.segmented)
         .labelStyle(.iconOnly)
         .help("Reading Pane")
-        .disabled(pending != nil || model.selectedSession == nil)
-    }
-
-    private func apply(_ pane: ReadingPane) {
-        guard pane != current, let session = model.selectedSession else { return }
-        pending = pane
-        Task {
-            // Without the panel's options there is nothing to press for the user: show the panel.
-            if await session.setReadingPane(pane) != nil { session.showQuickSettings() }
-            pending = nil
-        }
+        .disabled(!model.isEnabled)
     }
 }
 
-/// A row in the sidebar: an account, or one of the selected account's Gmail folders.
-enum SidebarItem: Hashable {
-    case account(UUID)
-    case mailbox(String)
-}
-
-/// Mail-style sidebar: every account with its unread count, plus add, rename, sign out
-/// and remove. The selected account unfolds into Gmail's folders and labels when Gmail's
-/// own menu could be moved here. Unread counts and the menu are observed here only, so
-/// page updates don't re-render the web view column.
+/// Mail-style sidebar (see `SidebarViewModel`). Unread counts and the menu are observed here
+/// only, so page updates don't re-render the web view column.
 struct AccountSidebar: View {
-    @EnvironmentObject private var model: AppModel
-    @ObservedObject var unread: UnreadCounts
-    @ObservedObject var nav: GmailNavStore
-    @State private var renaming: Account?
+    @ObservedObject var model: SidebarViewModel
     @State private var newName = ""
-    @State private var collapsed: Set<UUID> = []
 
     var body: some View {
         List(selection: selection) {
             Section {
-                ForEach(rows) { row in
+                ForEach(model.rows) { row in
                     rowView(row)
                 }
-                .onMove { moveRows(from: $0, to: $1) }
+                .onMove { model.moveRows(from: $0, to: $1) }
             } header: {
                 HStack {
                     Text("Accounts")
                     Spacer()
-                    if totalUnread > 0 {
-                        Text("\(totalUnread) unread").monospacedDigit()
+                    if let total = model.totalUnread {
+                        Text(total).monospacedDigit()
                     }
                 }
                 // Sidebar section headers get a leading inset but almost none on the trailing side.
@@ -193,123 +184,61 @@ struct AccountSidebar: View {
             .padding(.vertical, 8)
         }
         .alert("Rename Account", isPresented: Binding(
-            get: { renaming != nil },
-            set: { shown in if !shown { renaming = nil } }
-        ), presenting: renaming) { account in
-            TextField(account.email ?? "Name", text: $newName)
-            Button("Rename") { model.rename(account.id, to: newName) }
-            Button("Cancel", role: .cancel) {}
+            get: { model.renaming != nil },
+            set: { shown in if !shown { model.cancelRename() } }
+        ), presenting: model.renaming) { rename in
+            TextField(rename.placeholder, text: $newName)
+            Button("Rename") { model.commitRename(newName) }
+            Button("Cancel", role: .cancel) { model.cancelRename() }
         } message: { _ in
             Text("Leave it empty to show the address.")
         }
+        .onChange(of: model.renaming) { _, rename in
+            if let rename { newName = rename.initialText }
+        }
     }
 
-    /// The selected account's folders, when Gmail's menu has been moved into the sidebar.
-    private func mailboxes(for id: UUID) -> [MailboxEntry]? {
-        guard id == model.selectedID, let snapshot = nav.values[id], snapshot.status == .active else { return nil }
-        return MailboxEntry.entries(from: snapshot.items, language: snapshot.language)
-    }
-
-    /// The Gmail folder on screen is highlighted; otherwise (a search, settings) the account is.
-    /// Clicking empty space in a List clears its selection; that is ignored so an account stays on screen.
+    /// Only a click or a key press counts as the user's choice; the List also moves its
+    /// selection by itself when rows change.
     private var selection: Binding<SidebarItem?> {
-        Binding(get: {
-            guard let id = model.selectedID else { return nil }
-            if let entries = mailboxes(for: id), let current = nav.values[id]?.current,
-               let entry = MailboxEntry.match(current, in: entries) {
-                return .mailbox(entry.key)
-            }
-            return .account(id)
-        }, set: { item in
-            // Rows appear and disappear as Gmail's menu updates, and the list then moves its
-            // selection by itself; only a click or a key press may switch accounts or folders.
-            guard let event = NSApp.currentEvent,
-                  [.leftMouseDown, .leftMouseUp, .keyDown].contains(event.type) else { return }
-            switch item {
-            case .account(let id) where id == model.selectedID:
-                // Like Mail, clicking the account goes back to its inbox.
-                if mailboxes(for: id) != nil { model.selectedSession?.openMailbox("#inbox") }
-            case .account(let id):
-                model.selectedID = id
-            case .mailbox(let key):
-                guard let id = model.selectedID,
-                      let entry = mailboxes(for: id)?.first(where: { $0.key == key }) else { return }
-                model.selectedSession?.openMailbox(entry.hash)
-            case nil:
-                break
-            }
+        Binding(get: { model.selection }, set: { item in
+            let event = NSApp.currentEvent
+            let byUser = event.map { [.leftMouseDown, .leftMouseUp, .keyDown].contains($0.type) } ?? false
+            model.select(item, byUser: byUser)
         })
-    }
-
-    /// One flat list: each account, with the selected account's folders right below it.
-    /// (A DisclosureGroup that appears and disappears inside a sidebar List lays out badly.)
-    private enum Row: Identifiable {
-        case account(Account)
-        case mailbox(UUID, MailboxEntry)
-
-        var id: String {
-            switch self {
-            case .account(let account): "account-\(account.id)"
-            case .mailbox(let id, let entry): "mailbox-\(id)-\(entry.key)"
-            }
-        }
-    }
-
-    private var rows: [Row] {
-        model.accounts.flatMap { account -> [Row] in
-            guard let entries = mailboxes(for: account.id), !collapsed.contains(account.id) else {
-                return [.account(account)]
-            }
-            return [.account(account)] + entries.map { .mailbox(account.id, $0) }
-        }
-    }
-
-    /// Drags only move accounts; turns list positions into account positions.
-    private func moveRows(from source: IndexSet, to destination: Int) {
-        let rows = rows
-        let accountsBefore = { (index: Int) in
-            rows[..<min(index, rows.count)].filter { if case .account = $0 { true } else { false } }.count
-        }
-        let accounts = IndexSet(source.compactMap { index -> Int? in
-            if case .account = rows[index] { accountsBefore(index) } else { nil }
-        })
-        guard !accounts.isEmpty else { return }
-        model.moveAccounts(from: accounts, to: accountsBefore(destination))
     }
 
     @ViewBuilder
-    private func rowView(_ row: Row) -> some View {
+    private func rowView(_ row: SidebarViewModel.Row) -> some View {
         switch row {
         case .account(let account):
-            self.row(account)
-                .tag(SidebarItem.account(account.id))
+            accountRow(account)
+                .tag(row.item)
                 .contextMenu { menu(for: account) }
-        case .mailbox(_, let entry):
-            mailboxRow(entry)
-                .tag(SidebarItem.mailbox(entry.key))
+        case .mailbox(let mailbox):
+            mailboxRow(mailbox)
+                .tag(row.item)
                 .moveDisabled(true)
         }
     }
 
-    private func mailboxRow(_ entry: MailboxEntry) -> some View {
+    private func mailboxRow(_ row: SidebarViewModel.MailboxRow) -> some View {
         HStack(spacing: 6) {
-            Label(entry.name, systemImage: entry.icon)
+            Label(row.name, systemImage: row.icon)
                 .lineLimit(1)
                 // Indented under the account's name; nested labels step in further.
-                .padding(.leading, 22 + CGFloat(entry.depth) * 14)
+                .padding(.leading, 22 + CGFloat(row.depth) * 14)
             Spacer(minLength: 4)
-            UnreadBadge(count: entry.count)
+            UnreadBadge(text: row.unread)
         }
     }
 
-    private var totalUnread: Int { unread.values.values.reduce(0, +) }
-
     @ViewBuilder
-    private func row(_ account: Account) -> some View {
-        if model.awaitingAddress.contains(account.id) {
+    private func accountRow(_ row: SidebarViewModel.AccountRow) -> some View {
+        if row.isAwaitingAddress {
             awaitingRow
         } else {
-            signedInRow(account)
+            signedInRow(row)
         }
     }
 
@@ -334,22 +263,20 @@ struct AccountSidebar: View {
         .accessibilityLabel("New account, loading")
     }
 
-    private func signedInRow(_ account: Account) -> some View {
-        let count = unread.values[account.id] ?? 0
-        let hasMailboxes = mailboxes(for: account.id) != nil
-        return HStack(spacing: 6) {
-            AccountAvatar(account: account, size: 30)
+    private func signedInRow(_ row: SidebarViewModel.AccountRow) -> some View {
+        HStack(spacing: 6) {
+            AccountAvatar(initial: row.initial, colorIndex: row.colorIndex, label: row.name, size: 30)
                 .padding(.trailing, 4)
             VStack(alignment: .leading, spacing: 1) {
-                Text(account.shortName)
-                    .fontWeight(count > 0 ? .semibold : .regular)
+                Text(row.name)
+                    .fontWeight(row.isBold ? .semibold : .regular)
                     .lineLimit(1)
-                Text(account.email ?? "Not signed in")
+                Text(row.detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                if account.id == model.selectedID, case .unavailable(let reason) = nav.values[account.id]?.status {
+                if let reason = row.menuUnavailableReason {
                     Text("Gmail menu shown in page")
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
@@ -357,40 +284,37 @@ struct AccountSidebar: View {
                 }
             }
             Spacer(minLength: 4)
-            if hasMailboxes {
-                let isCollapsed = collapsed.contains(account.id)
+            if row.hasFolders {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.2)) {
-                        if isCollapsed { collapsed.remove(account.id) } else { collapsed.insert(account.id) }
-                    }
+                    withAnimation(.easeInOut(duration: 0.2)) { model.toggleFolders(of: row.id) }
                 } label: {
                     Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(isCollapsed ? -90 : 0))
+                        .rotationEffect(.degrees(row.foldersCollapsed ? -90 : 0))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 18, height: 18)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(isCollapsed ? "Show Folders" : "Hide Folders")
+                .help(row.foldersCollapsed ? "Show Folders" : "Hide Folders")
             }
-            UnreadBadge(count: count)
+            UnreadBadge(text: row.unread)
         }
         .padding(.vertical, 3)
-        .help(account.email ?? account.displayName)
+        .help(row.help)
     }
 
     @ViewBuilder
-    private func menu(for account: Account) -> some View {
-        Button("Rename…") { newName = account.customName ?? ""; renaming = account }
-        Button("Sign Out…") { model.confirmSignOut(account.id) }
+    private func menu(for row: SidebarViewModel.AccountRow) -> some View {
+        Button("Rename…") { model.beginRename(row.id) }
+        Button("Sign Out…") { model.signOut(row.id) }
         Divider()
-        Button("Move Up") { model.moveAccount(account.id, by: -1) }
-            .disabled(model.accounts.first?.id == account.id)
-        Button("Move Down") { model.moveAccount(account.id, by: 1) }
-            .disabled(model.accounts.last?.id == account.id)
+        Button("Move Up") { model.moveUp(row.id) }
+            .disabled(!row.canMoveUp)
+        Button("Move Down") { model.moveDown(row.id) }
+            .disabled(!row.canMoveDown)
         Divider()
-        Button("Remove Account…", role: .destructive) { model.confirmRemove(account.id) }
+        Button("Remove Account…", role: .destructive) { model.remove(row.id) }
     }
 }
 
@@ -398,11 +322,11 @@ struct AccountSidebar: View {
 /// account row also has the folders chevron, and a `.badge` leaves no way to know its width and
 /// put the chevron beside it. Folder rows use it too, so all counts line up and look the same.
 struct UnreadBadge: View {
-    let count: Int
+    let text: String?
 
     var body: some View {
-        if count > 0 {
-            Text(count > 9999 ? "9999+" : "\(count)")
+        if let text {
+            Text(text)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -411,30 +335,24 @@ struct UnreadBadge: View {
     }
 }
 
-/// The account's initial on a coloured disc. The colour comes from the account's id, so it
-/// stays the same across launches and renames.
+/// The account's initial on a coloured disc (`AvatarStyle`).
 struct AccountAvatar: View {
-    let account: Account
+    let initial: String
+    let colorIndex: Int
+    let label: String
     let size: CGFloat
 
     private static let palette: [Color] = [.red, .orange, .green, .teal, .blue, .indigo, .purple, .pink, .brown, .cyan]
 
     var body: some View {
-        let label = account.displayName
         ZStack {
-            Circle().fill(color)
-            Text(label.prefix(1).uppercased())
+            Circle().fill(Self.palette[colorIndex % Self.palette.count])
+            Text(initial)
                 .font(.system(size: size * 0.45, weight: .medium))
                 .foregroundStyle(.white)
         }
         .frame(width: size, height: size)
         .accessibilityLabel(label)
-    }
-
-    /// Not `hashValue`, which is seeded differently on every launch.
-    private var color: Color {
-        let sum = account.id.uuidString.unicodeScalars.reduce(0) { ($0 &* 33) ^ Int($1.value) }
-        return Self.palette[abs(sum) % Self.palette.count]
     }
 }
 

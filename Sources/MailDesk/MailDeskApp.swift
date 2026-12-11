@@ -1,26 +1,54 @@
 import AppKit
+import MailDeskDI
+import MailDeskDomain
+import MailDeskPlatform
+import MailDeskPresentation
 import SwiftUI
+
+/// Everything the app's scenes use, put together once at launch by `CompositionRoot`.
+@MainActor
+final class AppServices {
+    static let shared = AppServices()
+
+    let container: Container
+    let coordinator: AppCoordinator
+    let windowModels: WindowModels
+    let settings: SettingsViewModel
+
+    private init() {
+        do {
+            container = try CompositionRoot.makeContainer()
+            coordinator = try container.resolve()
+            windowModels = WindowModels(
+                window: try container.resolve(), sidebar: try container.resolve(),
+                readingPane: try container.resolve(), setup: try container.resolve())
+            settings = try container.resolve()
+        } catch {
+            // A missing or circular registration is a programming error: fail loudly at launch.
+            fatalError("MailDesk could not be put together: \(error)")
+        }
+    }
+}
 
 @main
 struct MailDeskApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    @StateObject private var model = AppModel.shared
+    private let services = AppServices.shared
 
     var body: some Scene {
         Window("MailDesk", id: "main") {
-            ContentView()
-                .environmentObject(model)
-                .modifier(GmailThemedWindow(theme: model.windowTheme))
+            ContentView(models: services.windowModels)
+                .modifier(GmailThemedWindow(model: services.windowModels.window))
                 .frame(minWidth: 800, minHeight: 500)
         }
         .defaultSize(width: 1280, height: 820)
         .commands {
             SidebarCommands()
-            MenuCommands(model: model)
+            MenuCommands(model: services.windowModels.window)
         }
 
         Settings {
-            SettingsView()
+            SettingsView(model: services.settings)
         }
     }
 }
@@ -34,17 +62,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        MainActor.assumeIsolated {
-            Notifier.shared.start()
-            AppModel.shared.start()
-        }
+        MainActor.assumeIsolated { AppServices.shared.coordinator.start() }
         installMouseHistoryButtons()
+    }
+
+    /// Back from System Settings: whether notifications are allowed now.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            Task { await AppServices.shared.coordinator.appBecameActive() }
+        }
     }
 
     @objc private func openURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URL(string: text), url.scheme?.lowercased() == "mailto" else { return }
-        MainActor.assumeIsolated { AppModel.shared.compose(mailto: url) }
+        MainActor.assumeIsolated { AppServices.shared.coordinator.compose(mailto: url) }
     }
 
     /// WKWebView ignores a mouse's back and forward (thumb) buttons; over the main page they
@@ -57,7 +89,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let point = event.locationInWindow
             // Local monitors run on the main thread.
             let handled = MainActor.assumeIsolated { () -> Bool in
-                guard let webView = AppModel.shared.selectedSession?.webView,
+                guard let webView = (AppServices.shared.windowModels.window.selectedPage as? WebSession)?.webView,
                       let window = webView.window, window.windowNumber == windowNumber,
                       let hit = window.contentView?.hitTest(point),
                       hit === webView || hit.isDescendant(of: webView) else { return false }
@@ -70,7 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 struct MenuCommands: Commands {
-    @ObservedObject var model: AppModel
+    @ObservedObject var model: MainWindowViewModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -81,81 +113,73 @@ struct MenuCommands: Commands {
         }
 
         CommandGroup(after: .toolbar) {
-            Button("Reload Page") { model.selectedSession?.reload() }
+            Button("Reload Page") { model.reload() }
                 .keyboardShortcut("r")
-            Button("Back") { model.selectedSession?.webView.goBack() }
+            Button("Back") { model.goBack() }
                 .keyboardShortcut("[")
-            Button("Forward") { model.selectedSession?.webView.goForward() }
+            Button("Forward") { model.goForward() }
                 .keyboardShortcut("]")
-            Button("Go to Inbox") { model.selectedSession?.load(GmailLinks.inbox) }
+            Button("Go to Inbox") { model.goToInbox() }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
             Divider()
         }
 
         CommandMenu("Account") {
-            Button("Next Account") { model.selectAdjacent(1) }
+            Button("Next Account") { model.selectNext() }
                 .keyboardShortcut(.tab, modifiers: .control)
-            Button("Previous Account") { model.selectAdjacent(-1) }
+            Button("Previous Account") { model.selectPrevious() }
                 .keyboardShortcut(.tab, modifiers: [.control, .shift])
             Divider()
             // ⌘1…⌘9 for the first nine, in sidebar order; the rest are listed without a key.
-            ForEach(Array(model.accounts.enumerated()), id: \.element.id) { index, account in
-                let button = Button(account.displayName) { model.select(index: index) }
-                if index < 9 {
-                    button.keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+            ForEach(model.accountMenu) { item in
+                let button = Button(item.title) { model.select(index: item.index) }
+                if let shortcut = item.shortcut {
+                    button.keyboardShortcut(KeyEquivalent(shortcut))
                 } else {
                     button
                 }
             }
             Divider()
-            Button("Sign Out of This Account…") {
-                if let id = model.selectedID { model.confirmSignOut(id) }
-            }
-            .disabled(model.selectedID == nil)
-            Button("Remove This Account…") {
-                if let id = model.selectedID { model.confirmRemove(id) }
-            }
-            .disabled(model.selectedID == nil)
+            Button("Sign Out of This Account…") { model.signOutSelected() }
+                .disabled(model.selectedAccountID == nil)
+            Button("Remove This Account…") { model.removeSelected() }
+                .disabled(model.selectedAccountID == nil)
         }
     }
 }
 
 /// The window takes the selected account's Gmail theme (light or dark).
 struct GmailThemedWindow: ViewModifier {
-    @ObservedObject var theme: WindowTheme
+    @ObservedObject var model: MainWindowViewModel
 
     func body(content: Content) -> some View {
-        content.preferredColorScheme(theme.scheme)
+        content.preferredColorScheme(model.appearance.map { $0 == .dark ? .dark : .light })
     }
 }
 
 struct SettingsView: View {
-    @AppStorage(Prefs.composeInWindow) private var composeInWindow = true
-    @AppStorage(Prefs.openLinksInChrome) private var openLinksInChrome = false
-    @AppStorage(Prefs.gmailMenuInSidebar) private var gmailMenuInSidebar = true
-    @State private var defaultAppResult: String?
+    @ObservedObject var model: SettingsViewModel
 
     var body: some View {
         Form {
             Section("Windows") {
-                Toggle("Open new messages and email links in their own window", isOn: $composeInWindow)
-                Toggle("Open links from messages in Google Chrome", isOn: $openLinksInChrome)
+                Toggle("Open new messages and email links in their own window", isOn: $model.composeInWindow)
+                Toggle("Open links from messages in Google Chrome", isOn: $model.openLinksInChrome)
             }
             Section {
-                Toggle("Show Gmail's folders and labels in the sidebar", isOn: $gmailMenuInSidebar)
-                    .onChange(of: gmailMenuInSidebar) { _, enabled in
-                        AppModel.shared.setGmailMenuInSidebar(enabled)
-                    }
+                Toggle("Show Gmail's folders and labels in the sidebar", isOn: $model.gmailMenuInSidebar)
             } footer: {
                 Text("Gmail's own menu is hidden. If Gmail's layout isn't recognized, its menu stays on the page.")
                     .foregroundStyle(.secondary)
             }
             Section {
                 LabeledContent("Email links") {
-                    Button("Make MailDesk the Default Email App") { makeDefaultEmailApp() }
+                    Button("Make MailDesk the Default Email App") {
+                        Task { await model.makeDefaultEmailApp() }
+                    }
                 }
-                if let defaultAppResult {
-                    Text(defaultAppResult).foregroundStyle(.secondary)
+                if let result = model.defaultAppResult {
+                    Text(result).foregroundStyle(.secondary)
                 }
             } footer: {
                 Text("For notifications with sender and subject, turn on Desktop notifications in each account's Gmail settings (General).")
@@ -164,17 +188,5 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 520)
-    }
-
-    private func makeDefaultEmailApp() {
-        Task {
-            do {
-                try await NSWorkspace.shared.setDefaultApplication(
-                    at: Bundle.main.bundleURL, toOpenURLsWithScheme: "mailto")
-                defaultAppResult = "Email links now open in MailDesk."
-            } catch {
-                defaultAppResult = error.localizedDescription
-            }
-        }
     }
 }

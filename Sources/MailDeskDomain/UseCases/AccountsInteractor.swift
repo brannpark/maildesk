@@ -114,7 +114,9 @@ public final class AccountsInteractor: ObservableObject {
 
     private func stopWaiting(for id: UUID) {
         waits.removeValue(forKey: id)?.cancel()
-        awaitingAddress.remove(id)
+        // Called for every Gmail title: publish only when something changes, or every unread
+        // count would re-render the window.
+        if awaitingAddress.contains(id) { awaitingAddress.remove(id) }
     }
 
     private func save() {

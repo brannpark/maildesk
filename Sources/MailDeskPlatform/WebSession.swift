@@ -1,34 +1,32 @@
 import AppKit
+import MailDeskData
+import MailDeskDomain
 import WebKit
 
 /// A WKWebView for one account, with its delegates.
 ///
-/// - `main`: the account's Gmail page in the main window.
+/// - `main`: the account's Gmail page in the main window (the `GmailPage` the use cases see).
 /// - `compose`: a New Message window.
 /// - `popup`: a window Gmail opens itself (a printed or popped-out message, …).
-/// - `signIn`: the Add Account window (see SignInWindow).
+/// - `signIn`: the Add Account window (see `WebPlatform.openSignIn`).
+///
+/// What the page reports goes to the coordinator; what it may load is `NavigationPolicy`'s call.
 @MainActor
-final class WebSession: NSObject {
-    enum Role { case main, compose, popup, signIn }
-
-    /// Google's sign-in turns away WKWebView's own user agent but accepts Safari's.
-    /// UnreadFeed sends the same one.
-    static let userAgent =
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15"
-
-    let accountID: UUID
-    let role: Role
-    let webView: WKWebView
+public final class WebSession: NSObject, GmailPage {
+    public let accountID: UUID
+    let role: PageRole
+    public let webView: WKWebView
     /// The window a compose, popup or sign-in session owns.
     var window: NSWindow?
     /// The sign-in window, and popups opened from it, show the page's address.
     var showsAddressBar: Bool
     /// Back and forward for the toolbar. Gmail's views are hash changes, so each folder or
     /// message opened is an entry.
-    let history = WebHistory()
+    public let history = PageHistory()
     /// A main page on its way to Gmail's inbox, covered meanwhile.
-    let loading = PageLoading()
+    public let loading: PageLoading
 
+    let platform: WebPlatform
     private var observations: [NSKeyValueObservation] = []
     private var themeCheck: Task<Void, Never>?
     private var titleCheck: Task<Void, Never>?
@@ -36,12 +34,16 @@ final class WebSession: NSObject {
     /// Popups get WebKit's configuration from their opener and must leave its handlers alone.
     private let ownsConfiguration: Bool
 
-    init(accountID: UUID, role: Role, configuration: WKWebViewConfiguration? = nil) {
+    init(accountID: UUID, role: PageRole, platform: WebPlatform, configuration: WKWebViewConfiguration? = nil) {
         self.accountID = accountID
         self.role = role
+        self.platform = platform
+        loading = PageLoading(clock: platform.clock)
         ownsConfiguration = configuration == nil
         showsAddressBar = role == .signIn
-        let configuration = configuration ?? Self.configuration(accountID: accountID, role: role)
+        let configuration = configuration ?? Self.configuration(
+            store: platform.stores.store(for: accountID), role: role,
+            gmailMenu: platform.preferences.gmailMenuInSidebar)
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 
@@ -51,7 +53,7 @@ final class WebSession: NSObject {
             scripts.add(relay, name: Scripts.notifyHandler)
             if role == .main { scripts.add(relay, contentWorld: .gmailNav, name: Scripts.gmailNavHandler) }
         }
-        webView.customUserAgent = Self.userAgent
+        webView.customUserAgent = ClientIdentity.userAgent
         webView.isInspectable = false // signed-in pages stay closed to Web Inspector
         webView.allowsBackForwardNavigationGestures = true
         webView.navigationDelegate = self
@@ -60,9 +62,10 @@ final class WebSession: NSObject {
         observe()
     }
 
-    private static func configuration(accountID: UUID, role: Role) -> WKWebViewConfiguration {
+    private static func configuration(store: WKWebsiteDataStore, role: PageRole,
+                                      gmailMenu: Bool) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = AppModel.shared.dataStore(for: accountID)
+        configuration.websiteDataStore = store
         let preferences = configuration.preferences
         preferences.javaScriptCanOpenWindowsAutomatically = true
         preferences.isElementFullscreenEnabled = true
@@ -74,30 +77,35 @@ final class WebSession: NSObject {
         scripts.addUserScript(WKUserScript(
             source: Scripts.notificationShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if role == .main {
-            let enabled = Prefs.flag(Prefs.gmailMenuInSidebar, default: true)
             scripts.addUserScript(WKUserScript(
-                source: Scripts.gmailNav(enabled: enabled), injectionTime: .atDocumentStart,
+                source: Scripts.gmailNav(enabled: gmailMenu), injectionTime: .atDocumentStart,
                 forMainFrameOnly: true, in: .gmailNav))
         }
         return configuration
     }
 
-    func load(_ url: URL) {
+    // MARK: GmailPage
+
+    public func load(_ url: URL) {
         if role == .main { loading.start() }
         webView.load(URLRequest(url: url))
     }
 
-    func reload() {
+    public func reload() {
         if role == .main { loading.start() }
         webView.reload()
     }
 
+    public func goBack() { webView.goBack() }
+    public func goForward() { webView.goForward() }
+
     /// Stops the page and releases it; the session can't be used afterwards.
-    func tearDown() {
+    public func tearDown() {
         loading.finish()
         observations.removeAll()
         history.stop()
         themeCheck?.cancel()
+        titleCheck?.cancel()
         if ownsConfiguration {
             let scripts = webView.configuration.userContentController
             scripts.removeScriptMessageHandler(forName: Scripts.notifyHandler)
@@ -135,14 +143,15 @@ final class WebSession: NSObject {
         case .main:
             // A title with the address comes a little before the mail list is drawn. The Gmail
             // menu probe says when it is; without the probe (turned off), this has to do.
-            if GmailTitle(title)?.email != nil { loading.finish(after: 3) }
+            if GmailTitleParser.parse(title)?.email != nil { loading.finish(after: PageLoading.afterTitle) }
             // Gmail changes the hash and the title one after the other; read both once settled.
             titleCheck?.cancel()
             titleCheck = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(400))
                 guard let self, !Task.isCancelled else { return }
-                AppModel.shared.titleChanged(webView.title ?? title, view: webView.url?.fragment(percentEncoded: false) ?? "",
-                                             for: accountID)
+                platform.coordinator?.titleChanged(
+                    GmailTitleParser.parse(webView.title ?? title),
+                    view: webView.url?.fragment(percentEncoded: false) ?? "", for: accountID)
             }
         case .compose, .popup:
             if !title.isEmpty { window?.title = title }
@@ -153,14 +162,13 @@ final class WebSession: NSObject {
 
     // MARK: Theme
 
-    /// Whether Gmail shows a dark theme; nil while loading and on any page but Gmail (sign-in
-    /// pages follow the system themselves, and following them back would loop).
-    private var gmailIsDark: Bool? {
-        guard !webView.isLoading, webView.url?.host()?.lowercased() == "mail.google.com",
-              let color = webView.underPageBackgroundColor.usingColorSpace(.sRGB),
-              color.alphaComponent > 0.5 else { return nil }
-        let luminance = 0.2126 * color.redComponent + 0.7152 * color.greenComponent + 0.0722 * color.blueComponent
-        return luminance < 0.5
+    /// Gmail's theme; nil while loading and on any page but Gmail (sign-in pages follow the
+    /// system themselves, and following them back would loop).
+    private var gmailAppearance: Appearance? {
+        guard !webView.isLoading, LinkPolicy.isGmail(webView.url),
+              let color = webView.underPageBackgroundColor.usingColorSpace(.sRGB) else { return nil }
+        return Appearance.of(red: color.redComponent, green: color.greenComponent,
+                             blue: color.blueComponent, alpha: color.alphaComponent)
     }
 
     /// While Gmail loads, WebKit briefly reports a default background; a colour counts only
@@ -169,8 +177,8 @@ final class WebSession: NSObject {
         themeCheck?.cancel()
         themeCheck = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, let self, let isDark = self.gmailIsDark else { return }
-            AppModel.shared.pageAppearanceChanged(isDark, for: self.accountID)
+            guard !Task.isCancelled, let self, let appearance = gmailAppearance else { return }
+            platform.coordinator?.appearanceChanged(appearance, for: accountID)
         }
     }
 
@@ -187,15 +195,15 @@ final class WebSession: NSObject {
         }
     }
 
+    /// Whether a message comes from Gmail's own top-level page.
+    static func isGmailMainFrame(_ frame: WKFrameInfo) -> Bool {
+        frame.isMainFrame && frame.securityOrigin.protocol == "https" && frame.securityOrigin.host == "mail.google.com"
+    }
+
     /// Only Gmail's own top-level page may raise notifications.
     private func handleNotification(_ body: Any, from frame: WKFrameInfo) {
-        let origin = frame.securityOrigin
-        guard frame.isMainFrame, origin.protocol == "https", origin.host == "mail.google.com",
-              let note = body as? [String: Any] else { return }
-        AppModel.shared.pageNotification(
-            title: note["title"] as? String ?? "Gmail",
-            body: note["body"] as? String ?? "",
-            accountID: accountID)
+        guard Self.isGmailMainFrame(frame), let note = GmailNotificationMessage.parse(body) else { return }
+        platform.coordinator?.gmailNotification(title: note.title, body: note.body, for: accountID)
     }
 
     /// Popups stay hidden until their first page commits, so a link that turns out to belong
@@ -218,9 +226,9 @@ private final class ScriptRelay: NSObject, WKScriptMessageHandler {
 
 /// Whether a web view can go back or forward, published for SwiftUI.
 @MainActor
-final class WebHistory: ObservableObject {
-    @Published private(set) var canGoBack = false
-    @Published private(set) var canGoForward = false
+public final class PageHistory: ObservableObject {
+    @Published public private(set) var canGoBack = false
+    @Published public private(set) var canGoForward = false
     private var observations: [NSKeyValueObservation] = []
 
     func observe(_ webView: WKWebView) {

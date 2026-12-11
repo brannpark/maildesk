@@ -1,0 +1,150 @@
+import AppKit
+import WebKit
+import MailDeskDomain
+
+// MARK: - Navigation
+
+extension WebSession: WKNavigationDelegate {
+    public func webView(_ webView: WKWebView,
+                        decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        let request = NavigationRequest(
+            url: action.request.url, role: role, isDownload: action.shouldPerformDownload,
+            isLinkClick: action.navigationType == .linkActivated,
+            isMainFrame: action.targetFrame?.isMainFrame ?? true,
+            popupHidden: role == .popup && window?.isVisible == false)
+        let decision = await NavigationPolicy.decide(request) { [weak self] in
+            guard let self, let coordinator = platform.coordinator else { return false }
+            return await coordinator.isSignedIn(accountID)
+        }
+        return carryOut(decision)
+    }
+
+    /// Does what the decision asks besides allowing or cancelling the navigation.
+    func carryOut(_ decision: NavigationDecision) -> WKNavigationActionPolicy {
+        let coordinator = platform.coordinator
+        switch decision {
+        case .allow:
+            return .allow
+        case .cancel:
+            return .cancel
+        case .download:
+            return .download
+        case .compose(let url):
+            coordinator?.compose(mailto: url)
+        case .openInOtherApp(let url):
+            coordinator?.openInOtherApp(url)
+        case .openInBrowser(let url, let closeWindow):
+            coordinator?.openInBrowser(url)
+            if closeWindow { window?.close() }
+        case .completeSignIn:
+            // Sign-in ends when Google hands over to Gmail. The main window then loads Gmail
+            // with this store, so the sign-in window doesn't load it as well.
+            platform.signInCompleted(self)
+        case .addAccount:
+            coordinator?.addAccount()
+        case .refuseAccountSwitch(let reloadInbox):
+            coordinator?.refuseAccountSwitch(reloadInboxOf: reloadInbox ? accountID : nil)
+        }
+        return .cancel
+    }
+
+    public func webView(_ webView: WKWebView,
+                 decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        if !response.canShowMIMEType { return .download }
+        let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")
+        if disposition?.lowercased().hasPrefix("attachment") == true { return .download }
+        return .allow
+    }
+
+    public func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+        revealPopupWindow()
+        // Somewhere other than Gmail (Google's sign-in when signed out): nothing to wait for.
+        if role == .main, !LinkPolicy.isGmail(webView.url) { loading.finish() }
+    }
+
+    public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        loading.finish()
+    }
+
+    public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                 withError error: Error) {
+        loading.finish()
+    }
+
+    public func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = platform.downloads
+    }
+
+    public func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = platform.downloads
+    }
+
+    /// The page's process ended (memory pressure, a crash): bring it back.
+    public func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        reload()
+    }
+}
+
+// MARK: - Windows, file picker and JavaScript dialogs
+
+extension WebSession: WKUIDelegate {
+    public func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        switch NavigationPolicy.newWindow(for: action.request.url) {
+        case .accountSwitch(let url):
+            Task { [weak self] in
+                guard let self else { return }
+                let decision = await NavigationPolicy.accountSwitch(url, role: role) { [weak self] in
+                    guard let self, let coordinator = platform.coordinator else { return false }
+                    return await coordinator.isSignedIn(accountID)
+                }
+                if let decision { _ = carryOut(decision) }
+            }
+            return nil
+        case .openInBrowser(let url):
+            platform.coordinator?.openInBrowser(url)
+            return nil
+        case .popup:
+            // Gmail often opens about:blank and only then sets the address, so the window
+            // stays hidden until it commits a page (revealPopupWindow).
+            let popup = WebSession(accountID: accountID, role: .popup, platform: platform, configuration: configuration)
+            popup.showsAddressBar = showsAddressBar
+            platform.adopt(popup, title: "MailDesk", addressBar: showsAddressBar, show: false)
+            return popup.webView
+        }
+    }
+
+    public func webViewDidClose(_ webView: WKWebView) {
+        if role != .main { window?.close() }
+    }
+
+    public func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        let response = if let window = webView.window {
+            await panel.beginSheetModal(for: window)
+        } else {
+            panel.runModal()
+        }
+        return response == .OK ? panel.urls : nil
+    }
+
+    public func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo) async {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.runModal()
+    }
+
+    public func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                 initiatedByFrame frame: WKFrameInfo) async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: "OK")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+}

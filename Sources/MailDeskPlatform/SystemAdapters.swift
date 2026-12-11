@@ -1,0 +1,228 @@
+import AppKit
+import MailDeskData
+import MailDeskDomain
+import MailDeskPresentation
+import OSLog
+import UserNotifications
+
+/// The real clock.
+@MainActor
+public final class SystemClock: MailDeskDomain.Clock {
+    public init() {}
+    public var now: Date { Date() }
+
+    public func sleep(for seconds: TimeInterval) async throws {
+        try await Task.sleep(for: .seconds(max(seconds, 0)))
+    }
+}
+
+/// The unified log. Accounts appear only as their sidebar position; read with
+/// `log show --predicate 'subsystem == "io.github.brannpark.MailDesk"'`.
+@MainActor
+public final class OSEventLog: EventLog {
+    public static let subsystem = "io.github.brannpark.MailDesk"
+    private let logger: Logger
+
+    public init(category: String) {
+        logger = Logger(subsystem: Self.subsystem, category: category)
+    }
+
+    public func note(_ message: String) {
+        logger.info("\(message, privacy: .public)")
+    }
+}
+
+/// The feed request: an ephemeral session that keeps no cookies or cache of its own and refuses
+/// redirects, so the cookies attached by hand can't travel further.
+public final class URLSessionHTTP: HTTPFetching {
+    private let session: URLSession
+
+    public init() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieAcceptPolicy = .never
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalAndRemoteCacheData
+        configuration.timeoutIntervalForRequest = 20
+        session = URLSession(configuration: configuration, delegate: RefuseRedirects(), delegateQueue: nil)
+    }
+
+    public func fetch(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, http)
+    }
+}
+
+private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        nil
+    }
+}
+
+/// macOS notifications for new mail. Clicking one brings up its account.
+@MainActor
+public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotificationCenterDelegate {
+    /// A notification was clicked; the account it belongs to, if it names one.
+    public var clicked: ((UUID?) -> Void)?
+
+    private var center: UNUserNotificationCenter { .current() }
+
+    public override init() {
+        super.init()
+        center.delegate = self
+    }
+
+    public func requestAuthorization() async {
+        _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge])
+    }
+
+    /// The subtitle names the account the mail came to: Gmail's own notification says only who
+    /// sent it and the subject.
+    public func post(_ notice: MailNotice) {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.subtitle = notice.subtitle
+        content.body = notice.body
+        content.sound = .default
+        content.threadIdentifier = notice.accountID.uuidString // grouped per account
+        content.userInfo = ["account": notice.accountID.uuidString]
+        center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
+    /// Off when denied, or allowed but shown neither on screen nor in Notification Center.
+    public func systemBlocksNotifications() async -> Bool {
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .denied:
+            return true
+        case .authorized, .provisional, .ephemeral:
+            return settings.alertSetting != .enabled && settings.notificationCenterSetting != .enabled
+        case .notDetermined:
+            return false
+        @unknown default:
+            return false
+        }
+    }
+
+    /// System Settings → Notifications → MailDesk.
+    public func openSystemNotificationSettings() {
+        let id = Bundle.main.bundleIdentifier ?? OSEventLog.subsystem
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Shown even while MailDesk is in front: the mail may be for an account not on screen.
+    public nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list, .sound]
+    }
+
+    public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                                   didReceive response: UNNotificationResponse) async {
+        let account = (response.notification.request.content.userInfo["account"] as? String)
+            .flatMap(UUID.init(uuidString:))
+        await MainActor.run { clicked?(account) }
+    }
+}
+
+@MainActor
+public final class AppDockBadge: DockBadge {
+    public init() {}
+
+    public func setBadge(_ label: String?) {
+        NSApp.dockTile.badgeLabel = label
+    }
+}
+
+@MainActor
+public final class WorkspaceLinkOpener: LinkOpener {
+    public init() {}
+
+    public func openInBrowser(_ url: URL, preferChrome: Bool) {
+        let chrome = preferChrome ? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") : nil
+        if let chrome {
+            NSWorkspace.shared.open([url], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    public func openInOtherApp(_ url: URL) {
+        NSWorkspace.shared.open(url)
+    }
+}
+
+@MainActor
+public final class WorkspaceDefaultEmailApp: DefaultEmailApp {
+    public init() {}
+
+    public func makeDefault() async throws {
+        try await NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpenURLsWithScheme: "mailto")
+    }
+}
+
+/// Questions and explanations as alerts.
+@MainActor
+public final class AlertDialogs: Dialogs {
+    public init() {}
+
+    public func confirmSignOut(accountName: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Sign out of \(accountName)?"
+        alert.informativeText = "Other accounts stay signed in. This one stays in the sidebar, so you can sign in to it again."
+        alert.addButton(withTitle: "Sign Out")
+        alert.addButton(withTitle: "Cancel")
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    public func confirmRemove(accountName: String) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Remove \(accountName)?"
+        alert.informativeText = "MailDesk deletes this account's cookies and stored data. The Google account itself is not changed."
+        alert.addButton(withTitle: "Remove")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons[0].hasDestructiveAction = true
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    public func explainOneAccountPerEntry() {
+        let alert = NSAlert()
+        alert.messageText = "One Google account per sidebar entry"
+        alert.informativeText = "Each entry keeps its own sign-in, so signing out of one leaves the others alone. To use another Google account, choose Add Account at the bottom of the sidebar."
+        alert.runModal()
+    }
+
+    public func remindGmailNotificationsOff(accountNames: [String]) -> (openSettings: Bool, dontAskAgain: Bool) {
+        let alert = NSAlert()
+        alert.messageText = accountNames.count == 1
+            ? "Gmail notifications are off for \(accountNames[0])"
+            : "Gmail notifications are off for \(accountNames.count) accounts"
+        var text = "New mail then shows only as a count, without a notification. Turn on Desktop notifications in Gmail's settings, under General."
+        if accountNames.count > 1 { text += "\n\n" + accountNames.joined(separator: "\n") }
+        alert.informativeText = text
+        alert.addButton(withTitle: "Open Gmail Settings")
+        alert.addButton(withTitle: "Not Now")
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = "Don't remind me at launch"
+        let choice = alert.runModal()
+        return (choice == .alertFirstButtonReturn, alert.suppressionButton?.state == .on)
+    }
+
+    public func remindSystemNotificationsOff() -> (openSettings: Bool, dontAskAgain: Bool) {
+        let alert = NSAlert()
+        alert.messageText = "Notifications are turned off"
+        alert.informativeText = "MailDesk can't tell you about new mail. Turn on Allow Notifications for MailDesk in System Settings."
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Not Now")
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = "Don't remind me"
+        let choice = alert.runModal()
+        return (choice == .alertFirstButtonReturn, alert.suppressionButton?.state == .on)
+    }
+}

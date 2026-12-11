@@ -128,6 +128,16 @@ struct AccountsInteractorTests {
         #expect(store.saves.count == saves)
     }
 
+    @Test func repeatedTitlesDontPublish() {
+        let (accounts, _, _) = make([a])
+        accounts.recordAddress("me@example.com", for: a)
+        var changes = 0
+        let watch = accounts.objectWillChange.sink { changes += 1 }
+        // Gmail sets its title on every count change: nothing about the account changes.
+        for _ in 0..<5 { accounts.recordAddress("me@example.com", for: a) }
+        withExtendedLifetime(watch) { #expect(changes == 0) }
+    }
+
     @Test func addressForAnUnknownAccountIsIgnored() {
         let (accounts, store, _) = make([a])
         accounts.recordAddress("me@example.com", for: b)

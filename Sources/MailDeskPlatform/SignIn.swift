@@ -1,67 +1,7 @@
 import AppKit
+import MailDeskDomain
 import SecurityInterface
 import WebKit
-
-// MARK: - Add Account window
-
-/// Signing in to a new account happens in its own window, with an address bar, instead of in
-/// the main window: the user can see which site is asking for the password. The account is
-/// created only once Google hands over to Gmail; closing the window discards its data store.
-@MainActor
-enum SignInWindow {
-    private static var current: (session: WebSession, token: NSObjectProtocol)?
-
-    static func open() {
-        if let window = current?.session.window {
-            window.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
-        }
-        let session = WebSession(accountID: UUID(), role: .signIn)
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = "Add Account"
-        window.isReleasedWhenClosed = false
-        window.contentView = AddressBarContainer(webView: session.webView)
-        window.setFrameAutosaveName("SignInWindow")
-        session.window = window
-        let token = NotificationCenter.default.addObserver(
-            forName: NSWindow.willCloseNotification, object: window, queue: .main
-        ) { _ in
-            MainActor.assumeIsolated { finish(signedIn: false) }
-        }
-        current = (session, token)
-        session.load(GmailLinks.inbox)
-        window.center()
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-    }
-
-    /// Google signed in and is opening Gmail: the store becomes a new account.
-    static func complete(_ session: WebSession) {
-        guard current?.session === session else { return }
-        finish(signedIn: true)
-    }
-
-    private static func finish(signedIn: Bool) {
-        guard let (session, token) = current else { return }
-        current = nil
-        NotificationCenter.default.removeObserver(token)
-        let window = session.window
-        session.window = nil
-        session.tearDown()
-        window?.close()
-        if signedIn {
-            AppModel.shared.addSignedInAccount(session.accountID)
-        } else {
-            AppModel.shared.discardSignIn(session.accountID)
-        }
-    }
-}
 
 // MARK: - Read-only address bar
 
