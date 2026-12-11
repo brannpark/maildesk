@@ -18,8 +18,10 @@ let package = Package(
     targets: [
         .target(name: "MailDeskDI"),
         .target(name: "MailDeskDomain"),
+        .target(name: "MailDeskData", dependencies: ["MailDeskDomain"]),
         .executableTarget(name: "MailDesk", dependencies: ["MailDeskDI"], path: "Sources/MailDesk"),
         .testTarget(name: "MailDeskDITests", dependencies: ["MailDeskDI"]),
         .testTarget(name: "MailDeskDomainTests", dependencies: ["MailDeskDomain"]),
+        .testTarget(name: "MailDeskDataTests", dependencies: ["MailDeskData", "MailDeskDomain"]),
     ]
 )
