@@ -7,6 +7,8 @@ account sits on the left with its unread count, and the selected account's Gmail
 labels appear right under it. Each account keeps its own separate sign-in, so signing out of one
 never touches the others.
 
+Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildesk)
+
 <p>
   <img src="docs/images/welcome.webp" width="49%" alt="MailDesk's first window: a welcome screen with the app icon, three lines on what it does and an Add Account button">
   <img src="docs/images/accounts.webp" width="49%" alt="The MailDesk window: three accounts in the sidebar with unread counts, the selected account's Gmail folders below it, and Gmail's inbox with a reading pane">
