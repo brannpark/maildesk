@@ -44,8 +44,10 @@ never touches the others.
 
 - **Notifications** in Notification Center, each naming the account the mail came to. Click one
   to go to that account.
-- With Gmail's **Desktop notifications** turned on for an account, notifications show the sender
-  and subject; without it, MailDesk still notices new mail from the unread count.
+- Notifications come from Gmail's own **Desktop notifications** (sender and subject), so they
+  follow that setting for each account: new mail, important mail only, or none. Accounts whose
+  page MailDesk has closed to save memory are checked every minute instead, and notify about mail
+  that arrived since.
 - **Setup check.** If macOS blocks MailDesk's notifications, or an account has Gmail's desktop
   notifications off, a yellow **!** in the toolbar says what to change and takes you to the right
   place: System Settings, or the setting itself in that account's Gmail settings. MailDesk also

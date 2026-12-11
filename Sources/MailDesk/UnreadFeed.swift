@@ -10,8 +10,16 @@ import WebKit
 enum UnreadFeed {
     struct Summary {
         let unread: Int
-        /// Sender and subject of the newest unread message, for a notification.
-        let newest: String?
+        /// The newest unread messages in the inbox, newest first. Gmail lists at most 20.
+        let entries: [Entry]
+    }
+
+    /// One unread message: just enough to tell new mail and name it in a notification.
+    struct Entry {
+        let id: String
+        let arrived: Date?
+        let sender: String?
+        let subject: String?
     }
 
     private static let feedURL = URL(string: "https://mail.google.com/mail/u/0/feed/atom")!
@@ -69,15 +77,20 @@ enum UnreadFeed {
     }
 }
 
-/// Picks the unread count and the first entry's title and author out of the Atom feed.
+/// Picks the unread count and each entry's id, arrival time, sender and subject out of the feed.
 private final class FeedReader: NSObject, XMLParserDelegate {
     private var unread: Int?
-    private var title: String?
-    private var author: String?
+    private var entries: [UnreadFeed.Entry] = []
+    private var fields: [String: String] = [:]
     private var inEntry = false
     private var inAuthor = false
-    private var entriesSeen = 0
     private var text = ""
+
+    private static let dates: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter
+    }()
 
     static func read(_ data: Data) -> UnreadFeed.Summary? {
         let reader = FeedReader()
@@ -86,14 +99,13 @@ private final class FeedReader: NSObject, XMLParserDelegate {
         parser.delegate = reader
         parser.parse()
         guard let unread = reader.unread else { return nil }
-        let newest = [reader.author, reader.title].compactMap { $0 }.joined(separator: ": ")
-        return UnreadFeed.Summary(unread: unread, newest: newest.isEmpty ? nil : newest)
+        return UnreadFeed.Summary(unread: unread, entries: reader.entries)
     }
 
     func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
                 qualifiedName: String?, attributes: [String: String] = [:]) {
         text = ""
-        if name == "entry" { inEntry = true; entriesSeen += 1 }
+        if name == "entry" { inEntry = true; fields = [:] }
         if name == "author" { inAuthor = true }
     }
 
@@ -103,19 +115,22 @@ private final class FeedReader: NSObject, XMLParserDelegate {
 
     func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?, qualifiedName: String?) {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let value200 = value.isEmpty ? nil : String(value.prefix(200))
+        text = ""
+        guard inEntry else {
+            if name == "fullcount" { unread = Int(value) }
+            return
+        }
         switch name {
-        case "fullcount" where !inEntry: unread = Int(value)
-        case "title" where inEntry && entriesSeen == 1 && !inAuthor: title = value200
-        case "name" where inEntry && entriesSeen == 1 && inAuthor: author = value200
         case "author": inAuthor = false
+        case "name" where inAuthor, "title" where !inAuthor, "id", "issued":
+            if !value.isEmpty { fields[inAuthor ? "sender" : name] = String(value.prefix(200)) }
         case "entry":
             inEntry = false
-            // Only the newest entry is needed.
-            if entriesSeen == 1 { parser.abortParsing() }
+            guard let id = fields["id"] else { return }
+            entries.append(UnreadFeed.Entry(id: id, arrived: fields["issued"].flatMap(Self.dates.date(from:)),
+                                            sender: fields["sender"], subject: fields["title"]))
         default: break
         }
-        text = ""
     }
 }
 

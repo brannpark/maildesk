@@ -78,8 +78,12 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
   - Unread counts come from Gmail's page title (`GmailTitle`), which also fills `Account.email`.
     `UnreadCounts`, `WindowTheme` and `GmailNavStore` are separate observable objects so frequent
     page updates don't re-render the window or rebuild menus.
-  - Fallback notification when a count rises, unless Gmail's own arrived within 20 s; the first
-    count of an account is only a baseline.
+  - New-mail notifications: an account with a page gets Gmail's own only (they follow its
+    setting: all, important, none). Don't add a fallback from the unread count: it also rises when
+    mail is marked unread, and an open account's title counts only the current view. Accounts
+    without a page are told from the feed: an entry is new if the last check didn't list it and it
+    arrived since (`FeedSeen`, memory only; the first check after launch is a baseline, a page
+    closing starts one from then). Skipped when the account's Gmail notifications are off.
   - The window follows the selected account's **Gmail theme**, not the system (Gmail's dark mode
     is an account setting that ignores `prefers-color-scheme`). `WebSession` reads
     `underPageBackgroundColor` on `mail.google.com` only, after loading and 0.5 s without change.
@@ -143,8 +147,8 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
 - **`Notifications.swift`**: `Notifier` (clicking selects the account; reminds at launch when
   notifications are off and opens System Settings at MailDesk's page).
 - **`NotificationSetup.swift`**: whether new mail notifications are fully set up: macOS allows
-  MailDesk's, and each account's Gmail "Desktop notifications" is on (without it MailDesk can only
-  say "New message"). `GmailNotificationSetting` loads `#settings/general` in a hidden web view
+  MailDesk's, and each account's Gmail "Desktop notifications" is on (without it the account gets
+  no notifications, only its count). `GmailNotificationSetting` loads `#settings/general` in a hidden web view
   and reads the checked `sx_ten` radio (`""` is off); read only, never changed (a redirect to
   accounts.google.com counts as signed out). Accounts found on
   are saved (`gmailNotificationsOn`) and not read again. Checks are queued, one page at a time:

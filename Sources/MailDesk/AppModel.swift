@@ -34,7 +34,8 @@ final class AppModel: ObservableObject {
     private var recentlySelected: [UUID] = []
     private var stores: [UUID: WKWebsiteDataStore] = [:]
     private var themes = ThemeMemory()
-    private var lastGmailNotification: [UUID: Date] = [:]
+    /// What the feed last showed for each account without a page; see `feedChecked`.
+    private var feedSeen: [UUID: FeedSeen] = [:]
     private var feedTask: Task<Void, Never>?
     /// Web views are created only once the app has finished launching.
     private var launched = false
@@ -99,11 +100,14 @@ final class AppModel: ObservableObject {
     private func show(_ id: UUID) {
         recentlySelected = [id] + recentlySelected.filter { $0 != id }
         _ = session(for: id)
+        feedSeen[id] = nil
         let keep = Set(recentlySelected.prefix(Self.livePages))
         for (pageID, page) in pages where !keep.contains(pageID) {
             page.tearDown()
             pages[pageID] = nil
             gmailNav.values[pageID] = nil
+            // Gmail's page told about mail until now; the feed takes over from here.
+            feedSeen[pageID] = FeedSeen(ids: [], unread: nil, since: .now)
         }
         applyTheme()
     }
@@ -235,6 +239,7 @@ final class AppModel: ObservableObject {
     private func forgetPage(of id: UUID) {
         pages.removeValue(forKey: id)?.tearDown()
         unreadCounts.set(nil, for: id)
+        feedSeen[id] = nil
         themes[id] = nil
         gmailNav.values[id] = nil
         updateDockBadge()
@@ -334,12 +339,13 @@ final class AppModel: ObservableObject {
         // While loading the title is just "Gmail": no address, no count, and not a 0.
         let inInbox = view.isEmpty || view == "inbox" || view.hasPrefix("inbox?")
         guard info.email != nil, inInbox || (view.hasPrefix("inbox/") && info.hasCount) else { return }
-        countChanged(info.unread, for: id, newest: nil)
+        countChanged(info.unread, for: id)
     }
 
-    /// Gmail raised its own desktop notification (forwarded by the page shim).
+    /// Gmail raised its own desktop notification (forwarded by the page shim). For an account
+    /// with a page these are the only new-mail notifications: Gmail knows what is new and
+    /// follows the account's choice (all new mail, important only, or none).
     func pageNotification(title: String, body: String, accountID: UUID) {
-        lastGmailNotification[accountID] = .now
         Notifier.shared.post(title: title, subtitle: account(accountID)?.displayName ?? "", body: body,
                              accountID: accountID)
     }
@@ -349,28 +355,50 @@ final class AppModel: ObservableObject {
             let id = account.id
             guard let summary = await UnreadFeed.check(dataStore(for: id), position: index + 1),
                   self.account(id) != nil, pages[id] == nil else { continue }
-            countChanged(summary.unread, for: id, newest: summary.newest)
+            countChanged(summary.unread, for: id)
+            feedChecked(summary, for: id, position: index + 1)
         }
     }
 
-    private func countChanged(_ count: Int, for id: UUID, newest: String?) {
-        guard let arrived = unreadCounts.set(count, for: id) else { return }
+    private func countChanged(_ count: Int, for id: UUID) {
+        guard unreadCounts.set(count, for: id) else { return }
         updateDockBadge()
-        guard arrived > 0 else { return }
-        // Gmail's own notification is richer; only fill in when none came for this mail.
-        Task {
-            try? await Task.sleep(for: .seconds(4))
-            let position = (accounts.firstIndex { $0.id == id } ?? -1) + 1
-            if let last = lastGmailNotification[id], Date.now.timeIntervalSince(last) < 20 {
-                Notifier.log.info("Account \(position): \(arrived) new, Gmail's notification came")
-                return
-            }
-            Notifier.log.info("Account \(position): \(arrived) new, no Gmail notification; posting MailDesk's own")
-            Notifier.shared.post(
-                title: arrived == 1 ? (newest ?? "New message") : "\(arrived) new messages",
-                subtitle: account(id)?.displayName ?? "MailDesk",
-                body: "",
-                accountID: id)
+    }
+
+    /// New mail for an account without a page, told from the feed. A message is new if the feed
+    /// didn't show it last time and it arrived since then. The count alone can't tell: it also
+    /// rises when mail is marked unread, and stays put when one message comes and another is read.
+    /// The arrival time keeps out mail marked unread again, and older mail that comes into view
+    /// once newer mail is read (the feed lists only the newest 20).
+    private func feedChecked(_ summary: UnreadFeed.Summary, for id: UUID, position: Int) {
+        let now = Date.now
+        let seen = feedSeen[id]
+        // Kept in memory only: after launch the first check just notes what is there.
+        feedSeen[id] = FeedSeen(ids: Set(summary.entries.map(\.id)), unread: summary.unread,
+                                since: now.addingTimeInterval(-FeedSeen.clockSlack))
+        guard let seen else { return }
+        let new = summary.entries.filter { entry in
+            !seen.ids.contains(entry.id) && (entry.arrived.map { $0 > seen.since } ?? false)
+        }
+        guard let newest = new.first else { return }
+        // Gmail turned notifications off for this account; follow that here too.
+        if notificationSetup.gmailOff.contains(id) {
+            Notifier.log.info("Account \(position): \(new.count) new in the feed, Gmail's notifications off")
+            return
+        }
+        // Every entry is new: more may have come than the feed lists.
+        var count = new.count
+        if new.count == summary.entries.count, let before = seen.unread {
+            count = max(count, summary.unread - before)
+        }
+        Notifier.log.info("Account \(position): \(count) new in the feed")
+        let subtitle = account(id)?.displayName ?? "MailDesk"
+        if count == 1 {
+            Notifier.shared.post(title: newest.sender ?? "New message", subtitle: subtitle,
+                                 body: newest.subject ?? "", accountID: id)
+        } else {
+            let latest = [newest.sender, newest.subject].compactMap { $0 }.joined(separator: ": ")
+            Notifier.shared.post(title: "\(count) new messages", subtitle: subtitle, body: latest, accountID: id)
         }
     }
 
@@ -393,6 +421,19 @@ final class AppModel: ObservableObject {
     }
 }
 
+/// The feed's last view of an account's unread mail.
+private struct FeedSeen {
+    /// Within a few minutes the Mac's clock and Gmail's arrival times can disagree, and mail can
+    /// show up in the feed a little after it arrived.
+    static let clockSlack: TimeInterval = 120
+
+    let ids: Set<String>
+    /// Nil when the feed hasn't been read yet (the account's page just closed).
+    let unread: Int?
+    /// Mail that arrived before this isn't new.
+    let since: Date
+}
+
 /// Unread count per account.
 @MainActor
 final class UnreadCounts: ObservableObject {
@@ -400,15 +441,12 @@ final class UnreadCounts: ObservableObject {
 
     var total: Int { values.values.reduce(0, +) }
 
-    /// Records a count. Returns nil if nothing changed, otherwise how many messages arrived:
-    /// 0 for a drop or for the first count of an account, which only sets the baseline.
+    /// Records a count. Returns whether it changed.
     @discardableResult
-    func set(_ count: Int?, for id: UUID) -> Int? {
-        let old = values[id]
-        guard old != count else { return nil }
+    func set(_ count: Int?, for id: UUID) -> Bool {
+        guard values[id] != count else { return false }
         values[id] = count
-        guard let old, let count else { return 0 }
-        return max(count - old, 0)
+        return true
     }
 }
 

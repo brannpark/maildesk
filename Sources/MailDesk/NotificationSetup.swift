@@ -6,9 +6,9 @@ import WebKit
 /// Whether new mail can reach Notification Center the way it should, and what is missing.
 ///
 /// Two things matter: macOS must allow MailDesk's notifications, and each account's Gmail
-/// must have "Desktop notifications" on. Without the Gmail setting MailDesk still notices new
-/// mail from the unread count, but it can only say "New message" instead of the sender and
-/// subject Gmail puts in its own notifications.
+/// must have "Desktop notifications" on. New-mail notifications are Gmail's own (or, for an
+/// account without a page, told from its feed), so with the Gmail setting off an account gets
+/// none: only its unread count changes.
 @MainActor
 final class NotificationSetup: ObservableObject {
     /// macOS doesn't show MailDesk's notifications.
@@ -111,7 +111,7 @@ final class NotificationSetup: ObservableObject {
         alert.messageText = off.count == 1
             ? "Gmail notifications are off for \(first.displayName)"
             : "Gmail notifications are off for \(off.count) accounts"
-        var text = "New mail then shows only as a count, without the sender and subject. Turn on Desktop notifications in Gmail's settings, under General."
+        var text = "New mail then shows only as a count, without a notification. Turn on Desktop notifications in Gmail's settings, under General."
         if off.count > 1 { text += "\n\n" + off.map(\.displayName).joined(separator: "\n") }
         alert.informativeText = text
         alert.addButton(withTitle: "Open Gmail Settings")
@@ -244,7 +244,7 @@ struct NotificationSetupGuide: View {
             ForEach(model.accounts.filter { setup.gmailOff.contains($0.id) }) { account in
                 issue(
                     title: "Gmail notifications are off for \(account.displayName)",
-                    steps: "New mail shows only as a count, without the sender and subject. In Gmail's Settings › See all settings › General, set Desktop notifications to New mail notifications on, then click Save Changes at the bottom.",
+                    steps: "New mail shows only as a count, without a notification. In Gmail's Settings › See all settings › General, set Desktop notifications to New mail notifications on, then click Save Changes at the bottom.",
                     button: "Open Gmail Settings"
                 ) {
                     close()
