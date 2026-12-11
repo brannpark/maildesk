@@ -108,4 +108,6 @@ the signed app bundle that `build-app.sh` assembles.
 
 ## License
 
-[MIT](LICENSE)
+[MIT with the Commons Clause](LICENSE): use MailDesk anywhere, at home or at work, and change
+and share it freely, but don't sell it or a product or service built mainly on it. Because of
+that one condition it is source available rather than open source in the OSI sense.

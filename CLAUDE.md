@@ -13,6 +13,10 @@ downloads and a sign-in window with a read-only address bar.
 It is not affiliated with Google. Don't use Gmail's logo or make the app look like a Google
 product; "Gmail" appears only as a description ("for Gmail").
 
+License: MIT with the Commons Clause (anyone may use, change and share it, also at work, but not
+sell it). That makes it source available, not open source: don't call it open source in the
+README, the project page (`docs/`) or anywhere else.
+
 Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 26+, Apple silicon only.
 
 ## Build and run
