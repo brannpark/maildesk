@@ -240,25 +240,37 @@ final class AppModel: ObservableObject {
         updateDockBadge()
     }
 
-    /// WebKit refuses to delete a store a web view still uses; give torn-down views a moment.
+    /// WebKit refuses to delete a store a web view still uses, and a torn-down Gmail page can
+    /// take a few seconds to let go: try again a few times. One still left is deleted at launch.
     private func deleteStoreSoon(_ id: UUID) {
         Task {
-            try? await Task.sleep(for: .seconds(1))
-            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+            for attempt in 1...5 {
+                try? await Task.sleep(for: .seconds(attempt == 1 ? 1 : 3))
+                guard account(id) == nil else { return }
+                if (try? await WKWebsiteDataStore.remove(forIdentifier: id)) != nil { return }
+            }
         }
     }
 
     /// A sign-in window still open at quit leaves a store behind. Only accounts and the sign-in
     /// window create stores, so one that belongs to neither is deleted at launch.
     /// The stores are found by their folders: `WKWebsiteDataStore.allDataStoreIdentifiers`
-    /// crashes inside WebKit when this process hasn't opened a store yet (no accounts).
+    /// crashes inside WebKit when this process hasn't opened a store yet (no accounts), and so
+    /// does `remove(forIdentifier:)`. With no store opened, WebKit isn't using any of the
+    /// folders, so they are deleted directly instead.
     private func deleteOrphanedStores() async {
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
         let folder = library.appending(path: "WebKit/WebsiteDataStore")
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
         let owned = Set(accounts.map(\.id))
-        for id in names.compactMap(UUID.init(uuidString:)) where !owned.contains(id) && stores[id] == nil {
-            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        let noStoreOpened = stores.isEmpty
+        for name in names {
+            guard let id = UUID(uuidString: name), !owned.contains(id), stores[id] == nil else { continue }
+            if noStoreOpened {
+                try? FileManager.default.removeItem(at: folder.appending(path: name))
+            } else {
+                try? await WKWebsiteDataStore.remove(forIdentifier: id)
+            }
         }
     }
 
