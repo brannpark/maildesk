@@ -49,7 +49,7 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 - Notifications come from Gmail's own **Desktop notifications** (sender and subject), so they
   follow that setting for each account: new mail, important mail only, or none. Accounts whose
   page MailDesk has closed to save memory are checked every minute instead, and notify about mail
-  that arrived since.
+  that arrived since (any new mail: the check can't tell which mail Gmail marks important).
 - **Setup check.** If macOS blocks MailDesk's notifications, or an account has Gmail's desktop
   notifications off, a yellow **!** in the toolbar says what to change and takes you to the right
   place: System Settings, or the setting itself in that account's Gmail settings. MailDesk also
@@ -98,8 +98,10 @@ On first launch MailDesk asks to send notifications; allow it to hear about new 
   Signing out clears it; removing an account deletes it.
 - MailDesk reads two things from Gmail: the left menu (folder and label names and their unread
   numbers), to show it in the sidebar, and whether Gmail's Desktop notifications setting is on,
-  to tell you when it's off. Both stay on your Mac. Your messages aren't read, and MailDesk never
-  changes your Gmail settings.
+  to tell you when it's off. Both stay on your Mac. MailDesk never changes your Gmail settings.
+- For notifications MailDesk gets the sender and subject of new mail, from Gmail's own desktop
+  notifications or, for accounts that aren't open, from Gmail's unread feed. They go only to
+  Notification Center. Message text isn't read.
 - Links in messages open in your browser, not inside the app.
 - The app runs in the macOS App Sandbox with network access, read access to files you choose to
   attach, and write access to Downloads. Web Inspector is disabled.

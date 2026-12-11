@@ -168,9 +168,10 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
 ## Conventions and constraints
 
 - Privacy and security are features (README "Privacy and security"). No analytics, no extra network
-  requests, no Web Inspector. Gmail is read in two places only, Gmail's menu (folder and label names,
-  unread numbers) for the sidebar and the Desktop notifications setting, each in its own content
-  world, and nothing leaves the Mac. Keep the sandbox entitlements minimal (network client,
+  requests, no Web Inspector. Gmail's pages are read in two places only, Gmail's menu (folder and
+  label names, unread numbers) for the sidebar and the Desktop notifications setting, each in its
+  own content world. New mail's sender and subject come only from Gmail's own notifications and
+  the unread feed, for Notification Center. Message text is never read, and nothing leaves the Mac. Keep the sandbox entitlements minimal (network client,
   user-selected read-only files, Downloads); a new entitlement needs a clear reason.
 - UI and model code is `@MainActor`; WebKit/AppKit callbacks hop back with
   `MainActor.assumeIsolated` or `Task { @MainActor in … }`.
