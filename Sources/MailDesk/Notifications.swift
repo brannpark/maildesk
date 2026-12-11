@@ -1,10 +1,14 @@
 import AppKit
+import OSLog
 import UserNotifications
 
 /// macOS notifications for new mail. Clicking one brings up its account.
 @MainActor
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Notifier()
+    /// New mail: whether Gmail's own notification came or MailDesk filled in. The account is
+    /// logged as its sidebar position.
+    nonisolated static let log = Logger(subsystem: "io.github.brannpark.MailDesk", category: "notifications")
 
     private var center: UNUserNotificationCenter { .current() }
 

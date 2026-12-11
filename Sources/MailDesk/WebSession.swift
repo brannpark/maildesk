@@ -29,6 +29,7 @@ final class WebSession: NSObject {
 
     private var observations: [NSKeyValueObservation] = []
     private var themeCheck: Task<Void, Never>?
+    private var titleCheck: Task<Void, Never>?
     private let relay = ScriptRelay()
     /// Popups get WebKit's configuration from their opener and must leave its handlers alone.
     private let ownsConfiguration: Bool
@@ -123,7 +124,14 @@ final class WebSession: NSObject {
     private func titleChanged(_ title: String) {
         switch role {
         case .main:
-            AppModel.shared.titleChanged(title, for: accountID)
+            // Gmail changes the hash and the title one after the other; read both once settled.
+            titleCheck?.cancel()
+            titleCheck = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(400))
+                guard let self, !Task.isCancelled else { return }
+                AppModel.shared.titleChanged(webView.title ?? title, view: webView.url?.fragment(percentEncoded: false) ?? "",
+                                             for: accountID)
+            }
         case .compose, .popup:
             if !title.isEmpty { window?.title = title }
         case .signIn:

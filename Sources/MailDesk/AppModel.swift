@@ -319,14 +319,21 @@ final class AppModel: ObservableObject {
 
     // MARK: Unread mail and notifications
 
-    /// Gmail's page title changed: it carries the unread count and, once, the address.
-    func titleChanged(_ title: String, for id: UUID) {
+    /// Gmail's page title changed: it carries the address and, in the inbox, the unread count.
+    /// `view` is the page's hash without "#" ("inbox", "starred", "inbox/<id>").
+    func titleChanged(_ title: String, view: String, for id: UUID) {
         guard let info = GmailTitle(title) else { return }
         if let email = info.email, let index = accounts.firstIndex(where: { $0.id == id }),
            accounts[index].email == nil {
             accounts[index].email = email
             AccountStorage.save(accounts)
         }
+        // The count is the current view's: another folder's title has none (read as 0), and
+        // coming back to the inbox would look like new mail. An open message's title is its
+        // subject, so there only a shown count counts.
+        // While loading the title is just "Gmail": no address, no count, and not a 0.
+        let inInbox = view.isEmpty || view == "inbox" || view.hasPrefix("inbox?")
+        guard info.email != nil, inInbox || (view.hasPrefix("inbox/") && info.hasCount) else { return }
         countChanged(info.unread, for: id, newest: nil)
     }
 
@@ -352,7 +359,12 @@ final class AppModel: ObservableObject {
         // Gmail's own notification is richer; only fill in when none came for this mail.
         Task {
             try? await Task.sleep(for: .seconds(4))
-            if let last = lastGmailNotification[id], Date.now.timeIntervalSince(last) < 20 { return }
+            let position = (accounts.firstIndex { $0.id == id } ?? -1) + 1
+            if let last = lastGmailNotification[id], Date.now.timeIntervalSince(last) < 20 {
+                Notifier.log.info("Account \(position): \(arrived) new, Gmail's notification came")
+                return
+            }
+            Notifier.log.info("Account \(position): \(arrived) new, no Gmail notification; posting MailDesk's own")
             Notifier.shared.post(
                 title: arrived == 1 ? (newest ?? "New message") : "\(arrived) new messages",
                 body: account(id)?.displayName ?? "MailDesk",

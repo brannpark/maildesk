@@ -5,6 +5,8 @@ import Foundation
 struct GmailTitle: Equatable {
     /// Unread conversations in the current view; 0 when the title shows no count.
     let unread: Int
+    /// Whether the title shows a count at all: an open message's title is its subject.
+    let hasCount: Bool
     /// The signed-in address, when the title contains one.
     let email: String?
 
@@ -19,6 +21,7 @@ struct GmailTitle: Equatable {
         let view = title.components(separatedBy: " - ").first ?? title
         let digits = view.firstMatch(of: Self.countPattern).map { $0.output.1.filter(\.isNumber) } ?? ""
         unread = Int(digits) ?? 0
+        hasCount = !digits.isEmpty
     }
 }
 
