@@ -64,10 +64,9 @@
   .button:hover { text-decoration: none; filter: brightness(1.06); }
   .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
 
-  /* Screenshots of the app with made-up accounts. They are window captures with transparent
+  /* A screenshot of the app with made-up accounts. It is a window capture with transparent
      corners, so the shadow follows the window's shape. */
-  .shot { margin: 40px auto 0; max-width: 1180px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
-  .shot figure { margin: 0; }
+  .shot { margin: 40px auto 0; max-width: 1000px; }
   .shot img { width: 100%; height: auto; display: block; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .22)); }
   .shot figcaption { color: var(--muted); font-size: 15px; margin-top: 14px; }
 
@@ -100,7 +99,6 @@
 
   @media (max-width: 760px) {
     nav { display: none; }
-    .shot { grid-template-columns: 1fr; }
     section { padding: 56px 0; }
   }
 </style>
@@ -131,18 +129,11 @@
     </div>
     <p class="fine">Free · macOS 26 or later · Apple silicon · <a href="https://github.com/brannpark/maildesk/releases">Release notes</a></p>
 
-    <div class="shot">
-      <figure>
-        <img src="images/welcome.webp" width="2200" height="1297"
-             alt="MailDesk's first window: a welcome screen with the app icon, three lines on what it does and an Add Account button">
-        <figcaption>First launch</figcaption>
-      </figure>
-      <figure>
-        <img src="images/accounts.webp" width="2200" height="1297"
-             alt="The MailDesk window: three accounts in the sidebar with unread counts, the selected account's Gmail folders below it, and Gmail's inbox with a reading pane">
-        <figcaption>With your accounts</figcaption>
-      </figure>
-    </div>
+    <figure class="shot">
+      <img src="images/accounts.webp" width="2200" height="1297"
+           alt="The MailDesk window: three accounts in the sidebar with unread counts, the selected account's Gmail folders below it, and Gmail's inbox with a reading pane">
+      <figcaption>Shown with made-up accounts.</figcaption>
+    </figure>
   </div>
 </div>
 
