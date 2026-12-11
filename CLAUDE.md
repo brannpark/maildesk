@@ -32,6 +32,11 @@ open build/MailDesk.app
 swift build               # compile check only
 ```
 
+Screenshots for the README and the project page live in `docs/images/` (WebP, 2200 px wide) and
+show made-up accounts only: take them with the demo copy, then edit names, addresses and avatars
+in. Stills only: plain screen recordings were tried and dropped (blurry text, hover changes
+without a visible cursor).
+
 - `swift build` alone does **not** give a working app: notifications, `mailto:` and the sandbox
   need the signed bundle `build-app.sh` assembles (Resources/Info.plist, AppIcon.icns, ad-hoc
   signature with Resources/MailDesk.entitlements).

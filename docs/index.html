@@ -20,11 +20,6 @@
     --line: rgba(0, 0, 0, 0.09);
     --accent: #0a66d9;
     --accent-text: #ffffff;
-    --window: #ffffff;
-    --sidebar: #ecebf0;
-    --selected: rgba(10, 102, 217, 0.14);
-    --bar: #e4e4e9;
-    --shadow: 0 30px 70px rgba(0, 0, 0, 0.16), 0 6px 18px rgba(0, 0, 0, 0.08);
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -35,11 +30,6 @@
       --muted: #a1a1a6;
       --line: rgba(255, 255, 255, 0.1);
       --accent: #3d8bff;
-      --window: #1e1e21;
-      --sidebar: #28282c;
-      --selected: rgba(61, 139, 255, 0.22);
-      --bar: #34343a;
-      --shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35);
     }
   }
   * { box-sizing: border-box; }
@@ -74,36 +64,12 @@
   .button:hover { text-decoration: none; filter: brightness(1.06); }
   .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
 
-  /* An illustration of the window (made-up accounts), not a screenshot. */
-  .shot { margin: 36px auto 0; max-width: 920px; }
-  .window {
-    background: var(--window); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
-    border: 1px solid var(--line); display: grid; grid-template-columns: 250px 1fr; min-height: 420px; text-align: left;
-  }
-  .side { background: var(--sidebar); padding: 14px 10px; font-size: 13px; }
-  .lights { display: flex; gap: 8px; padding: 2px 6px 16px; }
-  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
-  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
-  .section-title { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 600; padding: 0 8px 6px; }
-  .acct, .box { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; }
-  .acct + .acct { margin-top: 2px; }
-  .acct .av { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
-  .acct .who { flex: 1; min-width: 0; line-height: 1.25; }
-  .acct .who b { display: block; font-weight: 600; }
-  .acct .who span { color: var(--muted); font-size: 11px; }
-  .count { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .chev { color: var(--muted); flex: none; }
-  .box { padding-left: 42px; }
-  .box .dot { width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--muted); flex: none; opacity: .8; }
-  .box span:nth-child(2) { flex: 1; }
-  .selected { background: var(--selected); }
-  .main { padding: 16px 20px; display: flex; flex-direction: column; gap: 0; }
-  .toolbar { display: flex; justify-content: flex-end; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-  .toolbar i { width: 18px; height: 14px; border-radius: 4px; background: var(--bar); display: block; }
-  .row { display: grid; grid-template-columns: 22px 150px 1fr 48px; gap: 14px; align-items: center; padding: 13px 4px; border-bottom: 1px solid var(--line); }
-  .row i { height: 9px; border-radius: 5px; background: var(--bar); display: block; }
-  .row i.box-ph { width: 14px; height: 14px; border-radius: 3px; }
-  .row.unread i.from, .row.unread i.subj { background: var(--muted); opacity: .55; }
+  /* Screenshots of the app with made-up accounts. They are window captures with transparent
+     corners, so the shadow follows the window's shape. */
+  .shot { margin: 40px auto 0; max-width: 1180px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .shot figure { margin: 0; }
+  .shot img { width: 100%; height: auto; display: block; filter: drop-shadow(0 14px 30px rgba(0, 0, 0, .22)); }
+  .shot figcaption { color: var(--muted); font-size: 15px; margin-top: 14px; }
 
   section { padding: 72px 0; }
   section.alt { background: var(--bg-alt); }
@@ -134,8 +100,7 @@
 
   @media (max-width: 760px) {
     nav { display: none; }
-    .window { grid-template-columns: 1fr; min-height: 0; }
-    .main { display: none; }
+    .shot { grid-template-columns: 1fr; }
     section { padding: 56px 0; }
   }
 </style>
@@ -166,43 +131,17 @@
     </div>
     <p class="fine">Free · macOS 26 or later · Apple silicon · <a href="https://github.com/brannpark/maildesk/releases">Release notes</a></p>
 
-    <div class="shot" aria-label="Illustration of the MailDesk window with made-up accounts">
-      <div class="window">
-        <div class="side">
-          <div class="lights"><i></i><i></i><i></i></div>
-          <div class="section-title"><span>Accounts</span><span>27 unread</span></div>
-          <div class="acct">
-            <div class="av" style="background:#4f7df2">W</div>
-            <div class="who"><b>Work</b><span>you@company.com</span></div>
-            <svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg><span class="count">12</span>
-          </div>
-          <div class="box selected"><span class="dot"></span><span>Inbox</span><span class="count">12</span></div>
-          <div class="box"><span class="dot"></span><span>Starred</span></div>
-          <div class="box"><span class="dot"></span><span>Sent</span></div>
-          <div class="box"><span class="dot"></span><span>Drafts</span><span class="count">2</span></div>
-          <div class="box"><span class="dot"></span><span>Projects</span><span class="count">4</span></div>
-          <div class="acct" style="margin-top:6px">
-            <div class="av" style="background:#e0703a">P</div>
-            <div class="who"><b>Personal</b><span>you@gmail.com</span></div>
-            <span class="count">9</span>
-          </div>
-          <div class="acct">
-            <div class="av" style="background:#2f9e6e">S</div>
-            <div class="who"><b>Side project</b><span>hello@example.org</span></div>
-            <span class="count">6</span>
-          </div>
-        </div>
-        <div class="main" aria-hidden="true">
-          <div class="toolbar"><i></i><i></i><i></i><i></i></div>
-          <div class="row unread"><i class="box-ph"></i><i class="from" style="width:110px"></i><i class="subj" style="width:88%"></i><i style="width:40px"></i></div>
-          <div class="row unread"><i class="box-ph"></i><i class="from" style="width:90px"></i><i class="subj" style="width:72%"></i><i style="width:40px"></i></div>
-          <div class="row unread"><i class="box-ph"></i><i class="from" style="width:124px"></i><i class="subj" style="width:80%"></i><i style="width:40px"></i></div>
-          <div class="row"><i class="box-ph"></i><i style="width:100px"></i><i style="width:64%"></i><i style="width:40px"></i></div>
-          <div class="row"><i class="box-ph"></i><i style="width:80px"></i><i style="width:76%"></i><i style="width:40px"></i></div>
-          <div class="row"><i class="box-ph"></i><i style="width:118px"></i><i style="width:58%"></i><i style="width:40px"></i></div>
-          <div class="row"><i class="box-ph"></i><i style="width:96px"></i><i style="width:70%"></i><i style="width:40px"></i></div>
-        </div>
-      </div>
+    <div class="shot">
+      <figure>
+        <img src="images/welcome.webp" width="2200" height="1297"
+             alt="MailDesk's first window: a welcome screen with the app icon, three lines on what it does and an Add Account button">
+        <figcaption>First launch</figcaption>
+      </figure>
+      <figure>
+        <img src="images/accounts.webp" width="2200" height="1297"
+             alt="The MailDesk window: three accounts in the sidebar with unread counts, the selected account's Gmail folders below it, and Gmail's inbox with a reading pane">
+        <figcaption>With your accounts</figcaption>
+      </figure>
     </div>
   </div>
 </div>
