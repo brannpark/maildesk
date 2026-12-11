@@ -1,0 +1,86 @@
+import Combine
+import Foundation
+
+/// The accounts' Gmail pages: which exist (`PagePool` keeps the most recently selected few) and
+/// what each reported about Gmail's menu.
+@MainActor
+public final class PagesInteractor: ObservableObject {
+    /// Published separately from the pages: Gmail reports its menu often, and only the sidebar
+    /// should re-render for it.
+    @Published public private(set) var menus: [UUID: GmailMenuSnapshot] = [:]
+
+    /// Fires when a page opens or closes (not for menu updates), e.g. after a sign-out brings
+    /// the selected account a new page.
+    public let pagesChanged = PassthroughSubject<Void, Never>()
+
+    private let factory: GmailPageFactory
+    private let preferences: Preferences
+    private var pages: [UUID: GmailPage] = [:]
+    private var pool: PagePool
+
+    public init(factory: GmailPageFactory, preferences: Preferences, limit: Int = PagePool.defaultLimit) {
+        self.factory = factory
+        self.preferences = preferences
+        pool = PagePool(limit: limit)
+    }
+
+    public func page(for id: UUID) -> GmailPage? { pages[id] }
+    public func hasPage(_ id: UUID) -> Bool { pages[id] != nil }
+    public var pageIDs: Set<UUID> { Set(pages.keys) }
+
+    /// The account's page, created and loading Gmail's inbox if it had none.
+    @discardableResult
+    public func openPage(for id: UUID) -> GmailPage {
+        if let page = pages[id] { return page }
+        let page = factory.makePage(for: id)
+        page.load(GmailLinks.inbox)
+        pages[id] = page
+        pagesChanged.send()
+        return page
+    }
+
+    /// The account was selected: it gets its page, and pages past the pool's limit close.
+    /// - Returns: the accounts whose page closed.
+    @discardableResult
+    public func show(_ id: UUID) -> [UUID] {
+        openPage(for: id)
+        pool.select(id)
+        // Also pages opened without a selection (the notification setting check) that the
+        // pool doesn't keep.
+        var closed: [UUID] = []
+        for pageID in pages.keys.sorted(by: { $0.uuidString < $1.uuidString }) where !pool.keeps(pageID) {
+            close(pageID)
+            closed.append(pageID)
+        }
+        return closed
+    }
+
+    /// The account is gone or signed out: its page closes and is forgotten.
+    public func forget(_ id: UUID) {
+        close(id)
+        pool.remove(id)
+    }
+
+    // MARK: Gmail's menu
+
+    public func updateMenu(for id: UUID, _ change: (inout GmailMenuSnapshot) -> Void) {
+        guard pages[id] != nil else { return }
+        var snapshot = menus[id] ?? GmailMenuSnapshot()
+        change(&snapshot)
+        if menus[id] != snapshot { menus[id] = snapshot }
+    }
+
+    /// Applies the setting to open pages at once; pages opened later read the preference.
+    public func setGmailMenuInSidebar(_ enabled: Bool) {
+        preferences.gmailMenuInSidebar = enabled
+        for page in pages.values { page.setGmailMenuInSidebar(enabled) }
+    }
+
+    private func close(_ id: UUID) {
+        if let page = pages.removeValue(forKey: id) {
+            page.tearDown()
+            pagesChanged.send()
+        }
+        menus[id] = nil
+    }
+}

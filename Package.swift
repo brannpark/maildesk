@@ -17,7 +17,9 @@ let package = Package(
     platforms: [.macOS("26.0")],
     targets: [
         .target(name: "MailDeskDI"),
+        .target(name: "MailDeskDomain"),
         .executableTarget(name: "MailDesk", dependencies: ["MailDeskDI"], path: "Sources/MailDesk"),
         .testTarget(name: "MailDeskDITests", dependencies: ["MailDeskDI"]),
+        .testTarget(name: "MailDeskDomainTests", dependencies: ["MailDeskDomain"]),
     ]
 )

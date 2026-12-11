@@ -1,0 +1,174 @@
+import Foundation
+
+// Ports: what the use cases need from the outside, implemented by the Data and Platform layers
+// (and by fakes in tests). Main-actor isolated like the use cases that call them.
+
+// MARK: Storage
+
+@MainActor
+public protocol AccountStore: AnyObject {
+    func loadAccounts() -> [Account]
+    func saveAccounts(_ accounts: [Account])
+    var lastSelection: UUID? { get set }
+}
+
+/// Each account's last known Gmail theme, kept across launches.
+@MainActor
+public protocol ThemeStore: AnyObject {
+    func loadThemes() -> [UUID: Appearance]
+    func saveThemes(_ themes: [UUID: Appearance])
+}
+
+/// Accounts confirmed to have Gmail's desktop notifications on; not checked again.
+@MainActor
+public protocol NotificationConfirmationStore: AnyObject {
+    var confirmed: Set<UUID> { get set }
+}
+
+/// The Settings window's choices.
+@MainActor
+public protocol Preferences: AnyObject {
+    /// New messages and mailto: links open in their own window (default on).
+    var composeInWindow: Bool { get set }
+    /// Links from messages open in Google Chrome instead of the default browser (default off).
+    var openLinksInChrome: Bool { get set }
+    /// Gmail's folders and labels move into the sidebar (default on).
+    var gmailMenuInSidebar: Bool { get set }
+    /// The user asked not to be reminded that macOS blocks notifications (default off).
+    var skipNotificationReminder: Bool { get set }
+    /// The user asked not to be told at launch that Gmail's notifications are off (default off).
+    var skipGmailNotificationReminder: Bool { get set }
+}
+
+// MARK: Time
+
+@MainActor
+public protocol Clock: AnyObject {
+    var now: Date { get }
+    /// Waits; throws `CancellationError` when the task is cancelled.
+    func sleep(for seconds: TimeInterval) async throws
+}
+
+// MARK: Web pages and their stores
+
+/// An account's Gmail page in the main window.
+@MainActor
+public protocol GmailPage: AnyObject {
+    var accountID: UUID { get }
+    func load(_ url: URL)
+    func reload()
+    func goBack()
+    func goForward()
+    /// Stops the page and releases it; it can't be used afterwards.
+    func tearDown()
+    /// Shows a Gmail folder or label, e.g. "#sent" or "#label/Work".
+    func openMailbox(_ hash: String)
+    func showQuickSettings()
+    /// Picks the layout in Gmail's quick settings. - Returns: nil when it worked, else why not.
+    func setReadingPane(_ pane: ReadingPane) async -> String?
+    /// Goes to Gmail's settings at "Desktop notifications".
+    func showNotificationSetting()
+    func setGmailMenuInSidebar(_ enabled: Bool)
+}
+
+@MainActor
+public protocol GmailPageFactory: AnyObject {
+    func makePage(for accountID: UUID) -> GmailPage
+}
+
+/// The website data stores, one per account (named by its id).
+@MainActor
+public protocol WebsiteDataStores: AnyObject {
+    /// The store's cookies, also before any page has used it since launch.
+    func cookies(for id: UUID) async -> [SignInCookies.Cookie]
+    /// Deletes cookies and website data; the store stays.
+    func clear(_ id: UUID) async
+    /// Deletes the store. Throws while a web view still uses it.
+    func remove(_ id: UUID) async throws
+    /// Stores opened by this process (WebKit keeps them in use).
+    var openStoreIDs: Set<UUID> { get }
+    /// Lets go of an opened store, so it can be deleted.
+    func close(_ id: UUID)
+    /// The names of the stores' folders on disk.
+    func folderNames() -> [String]
+    /// Deletes a store's folder directly: only safe while this process has opened no store
+    /// (WebKit crashes deleting stores by id before it has opened one).
+    func deleteFolder(_ id: UUID)
+}
+
+// MARK: Gmail data
+
+/// Gmail's unread feed, read with the given cookies.
+@MainActor
+public protocol UnreadFeedSource: AnyObject {
+    /// nil when it couldn't be read (signed out, offline, not a feed). `position` names the
+    /// account in logs.
+    func summary(cookies: [SignInCookies.Cookie], position: Int) async -> FeedSummary?
+}
+
+/// An account's Gmail "Desktop notifications" setting.
+public enum GmailNotificationSetting: Equatable, Sendable {
+    /// New mail or important mail notifications.
+    case on
+    case off
+    /// Gmail sent the page to Google's sign-in.
+    case signedOut
+}
+
+@MainActor
+public protocol GmailSettingReader: AnyObject {
+    /// nil when it couldn't be read.
+    func notificationSetting(for id: UUID) async -> GmailNotificationSetting?
+}
+
+// MARK: The system
+
+@MainActor
+public protocol NoticeCenter: AnyObject {
+    /// Asks on first launch; afterwards macOS only reports the user's choice.
+    func requestAuthorization() async
+    func post(_ notice: MailNotice)
+    /// macOS shows MailDesk's notifications neither on screen nor in Notification Center.
+    func systemBlocksNotifications() async -> Bool
+    func openSystemNotificationSettings()
+}
+
+@MainActor
+public protocol DockBadge: AnyObject {
+    func setBadge(_ label: String?)
+}
+
+@MainActor
+public protocol LinkOpener: AnyObject {
+    /// In the browser, or in Google Chrome when asked and installed.
+    func openInBrowser(_ url: URL, preferChrome: Bool)
+    /// tel:, facetime: and the like, in the app that handles them.
+    func openInOtherApp(_ url: URL)
+}
+
+/// Windows and questions the use cases ask for; AppKit in the app.
+@MainActor
+public protocol AppWindows: AnyObject {
+    func openSignIn()
+    func openCompose(_ url: URL, accountID: UUID)
+    func bringMainWindowToFront()
+    /// Lets the window's next appearance change fade in instead of snapping.
+    func prepareAppearanceFade()
+}
+
+@MainActor
+public protocol Dialogs: AnyObject {
+    func confirmSignOut(accountName: String) -> Bool
+    func confirmRemove(accountName: String) -> Bool
+    func explainOneAccountPerEntry()
+    /// - Returns: whether to open Gmail's settings, and whether not to ask again.
+    func remindGmailNotificationsOff(accountNames: [String]) -> (openSettings: Bool, dontAskAgain: Bool)
+    /// - Returns: whether to open System Settings, and whether not to ask again.
+    func remindSystemNotificationsOff() -> (openSettings: Bool, dontAskAgain: Bool)
+}
+
+/// Where the use cases write what happened; the account is named by its sidebar position.
+@MainActor
+public protocol EventLog: AnyObject {
+    func note(_ message: String)
+}
