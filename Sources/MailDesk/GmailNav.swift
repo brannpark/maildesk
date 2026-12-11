@@ -35,7 +35,7 @@ struct GmailNavSnapshot: Equatable {
     var current = "#inbox"
     /// Gmail's page language, e.g. "ko", for folders that aren't in the page.
     var language = ""
-    /// Gmail's reading pane setting; nil until it has been read from the quick settings panel.
+    /// Gmail's reading pane layout; nil until the quick settings panel has been open once.
     var readingPane: ReadingPane?
 }
 
@@ -371,19 +371,18 @@ extension Scripts {
             sendTimer = setTimeout(send, 300);
           }
 
-          // MARK: Reading pane
+          // MARK: Reading pane and quick settings
           //
           // Gmail's quick settings panel holds the layout radios (data-reading-pane-mode, the same
-          // in every language). Picking one applies at once, but only on an account whose
-          // "Show reading pane" setting is on; otherwise Gmail asks to reload and still shows no
-          // pane, so that case is reported and left to the user (Inbox settings, radios "spsm").
-          // The radios exist only while the panel is open: it is opened made transparent, read or
-          // clicked, and closed; at load to learn the mode, and for each change from the toolbar.
+          // in every language). The toolbar's layout buttons open that panel where the user can
+          // see it, scroll to the radios and press one; the panel stays open. Don't do this with
+          // the panel hidden: it still takes its width from the mail list, which shrinks and comes
+          // back. So the current layout is only known once the panel has been open (by the
+          // toolbar or the user), not at load. On an account with "Show reading pane" off Gmail
+          // asks to reload instead; that is left to Gmail.
 
           const PANE_MODES = ['nosplit', 'vertical', 'horizontal'];
           const PANEL = '[role="menu"]:has(input[type="radio"][data-reading-pane-mode])';
-          const panelHide = document.createElement('style');
-          panelHide.textContent = `${PANEL} { opacity: 0 !important; pointer-events: none !important; }`;
           const sleep = ms => new Promise(r => setTimeout(r, ms));
 
           function press(el) {
@@ -398,7 +397,7 @@ extension Scripts {
             }
           }
 
-          // Exactly the three known modes in one radio group; anything else is not touched.
+          // Exactly the three known modes in one visible radio group; anything else is not touched.
           // Gmail may keep an earlier copy of the panel, so groups are taken per panel, newest last.
           function paneRadios() {
             const groups = new Map();
@@ -410,10 +409,13 @@ extension Scripts {
             const valid = [...groups.values()].filter(radios => {
               const modes = radios.map(r => r.getAttribute('data-reading-pane-mode'));
               return radios.length === 3 && PANE_MODES.every(m => modes.includes(m)) &&
-                new Set(radios.map(r => r.name)).size === 1;
+                new Set(radios.map(r => r.name)).size === 1 && labelOf(radios[0]).getBoundingClientRect().height > 0;
             });
             return valid.length ? valid[valid.length - 1] : null;
           }
+
+          // The radio itself is visually hidden; its label is what shows.
+          const labelOf = radio => radio.closest('label') || radio.parentElement;
 
           // No radios (panel closed) means "unknown", not a change: the last mode read stays.
           let lastPane = null;
@@ -423,76 +425,46 @@ extension Scripts {
             const mode = checked && checked.getAttribute('data-reading-pane-mode');
             if (mode && mode !== lastPane) { lastPane = mode; post({ type: 'pane', mode }); }
           }
-          // Follows changes made in Gmail's own panel, too.
+          // Follows changes made in the panel by the user, and reads it when the user opens it
+          // (Gmail's gear, or the toolbar's).
           for (const type of ['change', 'click']) {
             document.addEventListener(type, e => {
-              if (e.target instanceof Element && e.target.closest(PANEL)) setTimeout(reportPane, 300);
+              if (!(e.target instanceof Element)) return;
+              if (e.target.closest(PANEL)) setTimeout(reportPane, 300);
+              const button = settingsButton();
+              if (type === 'click' && button && button.contains(e.target)) waitFor(paneRadios, 3000).then(reportPane);
             }, true);
           }
 
-          // Runs `work` with the quick settings panel open but invisible, then closes it again.
-          // One at a time: the read at load and a click right after it would otherwise open and
-          // close the same panel under each other.
-          let panelQueue = Promise.resolve();
-          function withSettingsPanel(work) {
-            const run = panelQueue.then(() => openPanelAnd(work));
-            panelQueue = run.catch(() => {});
+          // 'ok' or an error. One change at a time.
+          let paneQueue = Promise.resolve();
+          function setReadingPane(mode) {
+            const run = paneQueue.then(() => pickPane(mode));
+            paneQueue = run.catch(() => {});
             return run;
           }
 
-          async function openPanelAnd(work) {
+          async function pickPane(mode) {
+            if (!PANE_MODES.includes(mode)) return 'unknown mode';
             const button = settingsButton();
             if (!button) return "Gmail's settings button was not found";
-            const isOpen = () => button.getAttribute('aria-expanded') === 'true';
-            const wasOpen = isOpen();
-            // A panel the user opened stays visible and open.
-            if (!wasOpen) document.documentElement.appendChild(panelHide);
-            try {
-              if (!wasOpen) press(button);
-              // The panel is built on first use, which can be slow right after Gmail loads.
-              let radios = await waitFor(paneRadios, 6000);
-              if (!radios && !wasOpen) {
-                if (isOpen()) { press(button); await sleep(400); }
-                press(button);
-                radios = await waitFor(paneRadios, 4000);
-              }
-              if (!radios) return "Gmail's reading pane options were not found";
-              reportPane();
-              const result = await work(radios);
-              reportPane();
-              return result;
-            } finally {
-              if (!wasOpen && isOpen()) press(button);
-              await sleep(400);
-              panelHide.remove();
-            }
-          }
-
-          // 'ok', 'needs-pane' (Gmail asked to reload: "Show reading pane" is off), or an error.
-          function setReadingPane(mode) {
-            if (!PANE_MODES.includes(mode)) return Promise.resolve('unknown mode');
-            return withSettingsPanel(async radios => {
-              const target = radios.find(r => r.getAttribute('data-reading-pane-mode') === mode);
-              if (target.checked) return 'ok';
-              const dialogs = () => [...document.querySelectorAll('[role="alertdialog"], [role="dialog"]')]
-                .filter(d => !d.closest(PANEL) && d.getBoundingClientRect().height > 0);
-              const before = new Set(dialogs());
+            if (button.getAttribute('aria-expanded') !== 'true') press(button);
+            // The panel is built on first use, which can be slow right after Gmail loads.
+            const radios = await waitFor(paneRadios, 6000);
+            if (!radios) return "Gmail's reading pane options were not found";
+            reportPane();
+            const target = radios.find(r => r.getAttribute('data-reading-pane-mode') === mode);
+            labelOf(target).scrollIntoView({ block: 'center', behavior: 'smooth' });
+            // Long enough to see where the click lands.
+            await sleep(450);
+            if (!target.checked) {
               press(target);
-              const checked = await waitFor(() => target.checked, 2000);
-              if (await waitFor(() => dialogs().some(d => !before.has(d)), 1000)) return 'needs-pane';
-              return checked ? 'ok' : "Gmail didn't accept the change";
-            });
-          }
-
-          // Learns the current mode once Gmail's header is ready.
-          (async () => {
-            if (!await waitFor(() => settingsButton() && document.querySelector('[role="main"]'), 60000)) return;
-            await sleep(1500);
-            for (let attempt = 0; attempt < 3 && !lastPane; attempt++) {
-              if (attempt) await sleep(10000);
-              if (paneRadios()) reportPane(); else await withSettingsPanel(async () => 'ok');
+              await waitFor(() => target.checked, 2000);
+              reportPane();
             }
-          })();
+            // The panel stays open: the user sees the choice and closes it as in Gmail.
+            return 'ok';
+          }
 
           // Gmail's quick settings button: the only menu button in the header without aria-controls.
           function settingsButton() {

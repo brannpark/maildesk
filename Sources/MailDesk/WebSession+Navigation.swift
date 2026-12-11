@@ -87,7 +87,6 @@ extension WebSession: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
-        paneUntrusted = false
         revealPopupWindow()
     }
 
@@ -148,7 +147,6 @@ extension WebSession: WKUIDelegate {
 
     func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo) async {
-        if answersPaneChangePrompt(frame) { return }
         let alert = NSAlert()
         alert.messageText = message
         alert.runModal()
@@ -156,8 +154,6 @@ extension WebSession: WKUIDelegate {
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo) async -> Bool {
-        // Declined: reloading would not turn the reading pane on (see setReadingPane).
-        if answersPaneChangePrompt(frame) { return false }
         let alert = NSAlert()
         alert.messageText = message
         alert.addButton(withTitle: "OK")

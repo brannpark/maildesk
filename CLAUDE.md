@@ -122,15 +122,14 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
     `MailboxEntry` lists the system folders itself, named in Gmail's page language (en/ko/ru).
   - Gmail's menu button (`[data-ogmb]`, left of the on-screen logo; a second logo link is off-screen)
     is hidden with the menu.
-  - **Reading pane** (toolbar): the quick settings panel's radios
-    `input[data-reading-pane-mode=nosplit|vertical|horizontal]` (same in every language) apply at
-    once, but only if the account's "Show reading pane" is on; otherwise Gmail asks to reload and
-    still shows no pane, so the prompt is declined (a JS dialog during the change is recognized by
-    timing; an in-page dialog by appearing right after the click) and the user is sent to
-    `#settings/inbox` at that checkbox (radios `spsm`). The radios exist only while the panel is
-    open: it is opened transparent, read or clicked and closed, at load and per change, queued.
-  - **Quick settings** (gear): presses Gmail's quick settings button (the only header menu button
-    without `aria-controls`) and scrolls to the reading pane options.
+  - **Reading pane** (toolbar, three layouts): opens Gmail's quick settings panel (its button is
+    the only header menu button without `aria-controls`) in view, scrolls to the radios
+    `input[data-reading-pane-mode=nosplit|vertical|horizontal]` (same in every language), presses
+    one and leaves the panel open, queued. Don't hide the panel while doing it: it still takes its
+    width from the mail list, which shrinks and comes back. So the current layout is known only
+    once the panel has been open, not at load. With "Show reading pane" off Gmail asks to reload
+    instead; that is left to Gmail (its own Reload still shows no pane, ⌘R does).
+  - **Quick settings** (gear): opens the same panel and scrolls to the reading pane options.
   - Navigation sets `location.hash`. The sidebar is one flat `List` (a DisclosureGroup coming and
     going inside it lays out badly); selection changes count only from a click or key press,
     because the List moves its selection by itself when rows change.

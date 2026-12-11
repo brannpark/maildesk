@@ -27,13 +27,6 @@ final class WebSession: NSObject {
     /// message opened is an entry.
     let history = WebHistory()
 
-    // Reading pane changes (WebSession+GmailNav.swift). Gmail may ask to reload during one;
-    // the prompt's text is localized, so it is recognized by arriving inside this window of time.
-    var paneChangeUntil: Date?
-    var paneChangePrompted = false
-    /// After such a prompt Gmail's radios no longer match the page, until it loads again.
-    var paneUntrusted = false
-
     private var observations: [NSKeyValueObservation] = []
     private var themeCheck: Task<Void, Never>?
     private let relay = ScriptRelay()

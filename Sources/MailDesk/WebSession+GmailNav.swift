@@ -19,41 +19,14 @@ extension WebSession {
         webView.window?.makeFirstResponder(webView)
     }
 
-    enum ReadingPaneResult {
-        case applied
-        /// Gmail asked to reload: the account's "Show reading pane" setting is off, and a reload
-        /// would still show no pane.
-        case needsReadingPaneOn
-        case failed(String)
-    }
-
-    /// Picks a layout in Gmail's quick settings panel (kept invisible); Gmail applies it at once.
-    func setReadingPane(_ pane: ReadingPane) async -> ReadingPaneResult {
-        guard role == .main else { return .failed("No Gmail page") }
-        let previous = AppModel.shared.gmailNav.values[accountID]?.readingPane
-        paneChangeUntil = Date().addingTimeInterval(6)
-        paneChangePrompted = false
-        defer { paneChangeUntil = nil }
+    /// Opens Gmail's quick settings panel where the user sees it and picks the layout there.
+    /// Returns nil when it worked, otherwise why not.
+    func setReadingPane(_ pane: ReadingPane) async -> String? {
+        guard role == .main else { return "No Gmail page" }
         let result = try? await webView.callAsyncJavaScript(
             "return window.__mailDeskNav ? await window.__mailDeskNav.setReadingPane(mode) : 'Gmail is not loaded'",
             arguments: ["mode": pane.rawValue], in: nil, contentWorld: .gmailNav) as? String
-        if result == "needs-pane" || paneChangePrompted {
-            // Gmail now reports the new mode, but shows no pane until the setting is turned on.
-            paneUntrusted = true
-            AppModel.shared.updateGmailNav(for: accountID) { $0.readingPane = previous }
-            return .needsReadingPaneOn
-        }
-        if result == "ok" { return .applied }
-        return .failed(result ?? "Gmail didn't respond")
-    }
-
-    /// Opens Inbox settings at the reading pane row ("Show reading pane" gets the focus while off).
-    func showReadingPaneSetting() {
-        guard role == .main else { return }
-        webView.callAsyncJavaScript(
-            "if (window.__mailDeskNav) { await window.__mailDeskNav.showReadingPaneSetting(); } else { location.hash = '#settings/inbox'; }",
-            arguments: [:], in: nil, in: .gmailNav, completionHandler: nil)
-        webView.window?.makeFirstResponder(webView)
+        return result == "ok" ? nil : (result ?? "Gmail didn't respond")
     }
 
     /// Goes to Gmail's settings, General tab, at "Desktop notifications", once the page is ready.
@@ -72,13 +45,6 @@ extension WebSession {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-    }
-
-    /// Answers Gmail's reload prompt during a reading pane change (see `paneChangeUntil`).
-    func answersPaneChangePrompt(_ frame: WKFrameInfo) -> Bool {
-        guard frame.isMainFrame, let until = paneChangeUntil, Date() < until else { return false }
-        paneChangePrompted = true
-        return true
     }
 
     func setGmailMenuInSidebar(_ enabled: Bool) {
@@ -127,9 +93,7 @@ extension WebSession {
             case "location":
                 if let current = dict["current"] as? String { snapshot.current = current }
             case "pane":
-                if !paneUntrusted, let pane = (dict["mode"] as? String).flatMap(ReadingPane.init) {
-                    snapshot.readingPane = pane
-                }
+                if let pane = (dict["mode"] as? String).flatMap(ReadingPane.init) { snapshot.readingPane = pane }
             default:
                 break
             }

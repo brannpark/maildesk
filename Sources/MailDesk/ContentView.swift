@@ -97,24 +97,12 @@ struct HistoryButtons: View {
     }
 }
 
-/// Switches Gmail's reading pane for the selected account through Gmail's quick settings.
-/// The selection follows Gmail: it shows what the page last reported.
+/// Picks Gmail's reading pane layout in Gmail's quick settings, in view of the user.
+/// The selection follows Gmail: what the panel last showed, none before it has been open.
 struct ReadingPaneControl: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var nav: GmailNavStore
     @State private var pending: ReadingPane?
-    @State private var problem: Problem?
-
-    private enum Problem: Identifiable {
-        case needsReadingPaneOn
-        case failed(String)
-        var id: String {
-            switch self {
-            case .needsReadingPaneOn: "needs"
-            case .failed(let message): message
-            }
-        }
-    }
 
     private var current: ReadingPane? {
         pending ?? model.selectedID.flatMap { nav.values[$0]?.readingPane }
@@ -133,35 +121,15 @@ struct ReadingPaneControl: View {
         .labelStyle(.iconOnly)
         .help("Reading Pane")
         .disabled(pending != nil || model.selectedSession == nil)
-        .alert(item: $problem) { problem in
-            switch problem {
-            case .needsReadingPaneOn:
-                Alert(
-                    title: Text("Turn on the reading pane first"),
-                    message: Text("This account has Gmail's reading pane turned off. Turn on \"Show reading pane\" in Gmail's Inbox settings and save; after that the layout switches instantly."),
-                    primaryButton: .default(Text("Open Gmail Settings")) { model.selectedSession?.showReadingPaneSetting() },
-                    secondaryButton: .cancel())
-            case .failed(let message):
-                Alert(
-                    title: Text("Couldn't change the reading pane"),
-                    message: Text(message),
-                    primaryButton: .default(Text("Open Gmail Settings")) { model.selectedSession?.showReadingPaneSetting() },
-                    secondaryButton: .cancel())
-            }
-        }
     }
 
     private func apply(_ pane: ReadingPane) {
         guard pane != current, let session = model.selectedSession else { return }
         pending = pane
         Task {
-            let result = await session.setReadingPane(pane)
+            // Without the panel's options there is nothing to press for the user: show the panel.
+            if await session.setReadingPane(pane) != nil { session.showQuickSettings() }
             pending = nil
-            switch result {
-            case .applied: break
-            case .needsReadingPaneOn: problem = .needsReadingPaneOn
-            case .failed(let message): problem = .failed(message)
-            }
         }
     }
 }
