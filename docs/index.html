@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MailDesk for Gmail</title>
+<meta name="description" content="A free, open-source Mac app for people who use Gmail with more than one account. Every account in one window, each with its own sign-in.">
+<meta property="og:title" content="MailDesk for Gmail">
+<meta property="og:description" content="Every Gmail account in one Mac window, each with its own sign-in. Free and open source.">
+<meta property="og:image" content="https://brannpark.github.io/maildesk/icon.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<!-- No web fonts, scripts or analytics: the page makes no requests beyond its own files. -->
+<style>
+  :root {
+    --bg: #fbfbfd;
+    --bg-alt: #f2f2f5;
+    --card: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --line: rgba(0, 0, 0, 0.09);
+    --accent: #0a66d9;
+    --accent-text: #ffffff;
+    --window: #ffffff;
+    --sidebar: #ecebf0;
+    --selected: rgba(10, 102, 217, 0.14);
+    --bar: #e4e4e9;
+    --shadow: 0 30px 70px rgba(0, 0, 0, 0.16), 0 6px 18px rgba(0, 0, 0, 0.08);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111113;
+      --bg-alt: #18181b;
+      --card: #1c1c1f;
+      --text: #f5f5f7;
+      --muted: #a1a1a6;
+      --line: rgba(255, 255, 255, 0.1);
+      --accent: #3d8bff;
+      --window: #1e1e21;
+      --sidebar: #28282c;
+      --selected: rgba(61, 139, 255, 0.22);
+      --bar: #34343a;
+      --shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 17px/1.55 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--text); }
+  .brand img { width: 28px; height: 28px; }
+  nav a { color: var(--muted); margin-left: 22px; font-size: 15px; }
+
+  .hero { text-align: center; padding: 56px 0 40px; }
+  .hero img.icon { width: 112px; height: 112px; }
+  h1 { font-size: clamp(36px, 6vw, 56px); line-height: 1.08; letter-spacing: -0.02em; margin: 18px 0 14px; }
+  .lede { font-size: clamp(18px, 2.4vw, 22px); color: var(--muted); max-width: 640px; margin: 0 auto 30px; }
+  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .button {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 980px; font-weight: 600; font-size: 16px;
+    background: var(--accent); color: var(--accent-text);
+  }
+  .button.secondary { background: transparent; color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+  .button:hover { text-decoration: none; filter: brightness(1.06); }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 14px; }
+
+  /* An illustration of the window (made-up accounts), not a screenshot. */
+  .shot { margin: 36px auto 0; max-width: 920px; }
+  .window {
+    background: var(--window); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
+    border: 1px solid var(--line); display: grid; grid-template-columns: 250px 1fr; min-height: 420px; text-align: left;
+  }
+  .side { background: var(--sidebar); padding: 14px 10px; font-size: 13px; }
+  .lights { display: flex; gap: 8px; padding: 2px 6px 16px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .section-title { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 600; padding: 0 8px 6px; }
+  .acct, .box { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; }
+  .acct + .acct { margin-top: 2px; }
+  .acct .av { width: 26px; height: 26px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; }
+  .acct .who { flex: 1; min-width: 0; line-height: 1.25; }
+  .acct .who b { display: block; font-weight: 600; }
+  .acct .who span { color: var(--muted); font-size: 11px; }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .chev { color: var(--muted); flex: none; }
+  .box { padding-left: 42px; }
+  .box .dot { width: 13px; height: 13px; border-radius: 3px; border: 1.5px solid var(--muted); flex: none; opacity: .8; }
+  .box span:nth-child(2) { flex: 1; }
+  .selected { background: var(--selected); }
+  .main { padding: 16px 20px; display: flex; flex-direction: column; gap: 0; }
+  .toolbar { display: flex; justify-content: flex-end; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+  .toolbar i { width: 18px; height: 14px; border-radius: 4px; background: var(--bar); display: block; }
+  .row { display: grid; grid-template-columns: 22px 150px 1fr 48px; gap: 14px; align-items: center; padding: 13px 4px; border-bottom: 1px solid var(--line); }
+  .row i { height: 9px; border-radius: 5px; background: var(--bar); display: block; }
+  .row i.box-ph { width: 14px; height: 14px; border-radius: 3px; }
+  .row.unread i.from, .row.unread i.subj { background: var(--muted); opacity: .55; }
+
+  section { padding: 72px 0; }
+  section.alt { background: var(--bg-alt); }
+  h2 { font-size: clamp(28px, 4vw, 38px); letter-spacing: -0.015em; line-height: 1.15; margin: 0 0 12px; text-align: center; }
+  .sub { text-align: center; color: var(--muted); max-width: 620px; margin: 0 auto 44px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .card svg { width: 30px; height: 30px; color: var(--accent); margin-bottom: 10px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .privacy { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px 40px; max-width: 900px; margin: 0 auto; }
+  .privacy p { margin: 0; padding-left: 28px; position: relative; color: var(--muted); }
+  .privacy p::before { content: "✓"; position: absolute; left: 0; color: var(--accent); font-weight: 700; }
+  .privacy b { color: var(--text); font-weight: 600; }
+
+  ol.steps { max-width: 640px; margin: 0 auto; padding: 0; list-style: none; counter-reset: step; }
+  ol.steps li { counter-increment: step; position: relative; padding: 0 0 22px 50px; }
+  ol.steps li::before {
+    content: counter(step); position: absolute; left: 0; top: -2px; width: 32px; height: 32px; border-radius: 50%;
+    background: var(--accent); color: var(--accent-text); display: grid; place-items: center; font-weight: 700; font-size: 15px;
+  }
+  .note { max-width: 640px; margin: 10px auto 0; color: var(--muted); font-size: 15px; text-align: center; }
+  kbd { font: 600 13px/1 -apple-system, sans-serif; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); }
+
+  footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
+  footer p { margin: 6px 0; }
+
+  @media (max-width: 760px) {
+    nav { display: none; }
+    .window { grid-template-columns: 1fr; min-height: 0; }
+    .main { display: none; }
+    section { padding: 56px 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="./"><img src="favicon.png" alt="">MailDesk</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/brannpark/maildesk">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <img class="icon" src="icon.png" alt="MailDesk app icon">
+    <h1>All your Gmail accounts.<br>One Mac window.</h1>
+    <p class="lede">MailDesk keeps every Gmail account in a Mail-style sidebar, each with its own separate sign-in, unread count and notifications. Free and open source.</p>
+    <div class="actions">
+      <a class="button" href="https://github.com/brannpark/maildesk/releases/latest/download/MailDesk.dmg">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v9M4 7.5 8 11.5l4-4M2.5 14h11"/></svg>
+        Download for Mac
+      </a>
+      <a class="button secondary" href="https://github.com/brannpark/maildesk">View on GitHub</a>
+    </div>
+    <p class="fine">Free · macOS 26 or later · Apple silicon · <a href="https://github.com/brannpark/maildesk/releases">Release notes</a></p>
+
+    <div class="shot" aria-label="Illustration of the MailDesk window with made-up accounts">
+      <div class="window">
+        <div class="side">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="section-title"><span>Accounts</span><span>27 unread</span></div>
+          <div class="acct">
+            <div class="av" style="background:#4f7df2">W</div>
+            <div class="who"><b>Work</b><span>you@company.com</span></div>
+            <svg class="chev" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg><span class="count">12</span>
+          </div>
+          <div class="box selected"><span class="dot"></span><span>Inbox</span><span class="count">12</span></div>
+          <div class="box"><span class="dot"></span><span>Starred</span></div>
+          <div class="box"><span class="dot"></span><span>Sent</span></div>
+          <div class="box"><span class="dot"></span><span>Drafts</span><span class="count">2</span></div>
+          <div class="box"><span class="dot"></span><span>Projects</span><span class="count">4</span></div>
+          <div class="acct" style="margin-top:6px">
+            <div class="av" style="background:#e0703a">P</div>
+            <div class="who"><b>Personal</b><span>you@gmail.com</span></div>
+            <span class="count">9</span>
+          </div>
+          <div class="acct">
+            <div class="av" style="background:#2f9e6e">S</div>
+            <div class="who"><b>Side project</b><span>hello@example.org</span></div>
+            <span class="count">6</span>
+          </div>
+        </div>
+        <div class="main" aria-hidden="true">
+          <div class="toolbar"><i></i><i></i><i></i><i></i></div>
+          <div class="row unread"><i class="box-ph"></i><i class="from" style="width:110px"></i><i class="subj" style="width:88%"></i><i style="width:40px"></i></div>
+          <div class="row unread"><i class="box-ph"></i><i class="from" style="width:90px"></i><i class="subj" style="width:72%"></i><i style="width:40px"></i></div>
+          <div class="row unread"><i class="box-ph"></i><i class="from" style="width:124px"></i><i class="subj" style="width:80%"></i><i style="width:40px"></i></div>
+          <div class="row"><i class="box-ph"></i><i style="width:100px"></i><i style="width:64%"></i><i style="width:40px"></i></div>
+          <div class="row"><i class="box-ph"></i><i style="width:80px"></i><i style="width:76%"></i><i style="width:40px"></i></div>
+          <div class="row"><i class="box-ph"></i><i style="width:118px"></i><i style="width:58%"></i><i style="width:40px"></i></div>
+          <div class="row"><i class="box-ph"></i><i style="width:96px"></i><i style="width:70%"></i><i style="width:40px"></i></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="features" class="alt">
+  <div class="wrap">
+    <h2>Gmail as you know it, with a Mac around it</h2>
+    <p class="sub">MailDesk shows the real Gmail website, so everything Gmail does still works. It adds what a browser tab can't.</p>
+    <div class="grid">
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M2.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M13.5 15.2c.9-.8 1.9-1.2 3-1.2 2.3 0 4 1.5 4.5 4.2"/></svg>
+        <h3>Every account, one window</h3>
+        <p>Switch with a click, <kbd>⌘1</kbd>–<kbd>⌘9</kbd> or <kbd>⌃Tab</kbd>. Drag accounts into the order you like.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
+        <h3>Separate sign-ins</h3>
+        <p>Each account keeps its own cookies and data. Signing out of one never touches the others.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16M5.5 8h1.5M5.5 11h1.5M5.5 14h1.5"/></svg>
+        <h3>Folders and labels in the sidebar</h3>
+        <p>Gmail's left menu moves into a native sidebar with unread numbers, folded away with one click.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2H4.5z"/><path d="M10 21h4"/></svg>
+        <h3>Notifications that work</h3>
+        <p>New mail in Notification Center and on the Dock, for every account. MailDesk tells you if a setting keeps them from showing, and where to fix it.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16M15 9h3M15 12h3"/></svg>
+        <h3>Reading pane in the toolbar</h3>
+        <p>No split, right of the inbox or below it, one click away, along with Gmail's quick settings.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 9h18M7 7h.01M10 7h.01"/><path d="M8 14.5l2 2 4-4"/></svg>
+        <h3>A sign-in you can check</h3>
+        <p>Adding an account opens a sign-in window whose address bar always shows which site is asking for your password.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
+        <h3>Follows Gmail's theme</h3>
+        <p>The window turns light or dark with each account's Gmail theme.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5h16v11H4z"/><path d="m4 7 8 6 8-6"/></svg>
+        <h3>A real Mac app</h3>
+        <p>Email links open a new message, New Message gets its own window, attachments go to Downloads, back and forward work with your mouse.</p>
+      </div>
+      <div class="card">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 2.5V5M15 2.5V5M9 19v2.5M15 19v2.5M2.5 9H5M2.5 15H5M19 9h2.5M19 15h2.5"/></svg>
+        <h3>Easy on memory</h3>
+        <p>Only your three most recently used accounts keep a page open. The rest are checked for new mail every minute.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <h2>Private by design</h2>
+    <p class="sub">MailDesk is a window around Gmail, not a service. Your mail stays between you and Google.</p>
+    <div class="privacy">
+      <p><b>Talks only to Google.</b> No analytics, no tracking, no servers of its own.</p>
+      <p><b>Doesn't read your mail.</b> It reads Gmail's folder names and counts for the sidebar, and whether desktop notifications are on. Nothing leaves your Mac.</p>
+      <p><b>Never changes your settings.</b> When something is off, it shows you where to change it.</p>
+      <p><b>Isolated accounts.</b> Each account's data lives in its own store in the app's sandbox, deleted when you remove the account.</p>
+      <p><b>Sandboxed.</b> Network access, files you choose to attach, and your Downloads folder. Nothing else.</p>
+      <p><b>Open source.</b> Every line is on <a href="https://github.com/brannpark/maildesk">GitHub</a> under the MIT license.</p>
+    </div>
+  </div>
+</section>
+
+<section id="install" class="alt">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p class="sub">MailDesk needs macOS 26 or later on a Mac with Apple silicon.</p>
+    <ol class="steps">
+      <li>Download <a href="https://github.com/brannpark/maildesk/releases/latest/download/MailDesk.dmg">MailDesk.dmg</a>, open it and drag MailDesk onto the Applications folder.</li>
+      <li>Open MailDesk. macOS says it can't check the app for malicious software: choose <b>Done</b>.</li>
+      <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down and choose <b>Open Anyway</b> for MailDesk, then confirm.</li>
+      <li>Allow notifications when asked, and add your first account.</li>
+    </ol>
+    <p class="note">MailDesk is signed but not yet notarized by Apple, so macOS asks once. You can check the source and build it yourself.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>MailDesk is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Google. Gmail is a trademark of Google LLC.</p>
+    <p><a href="https://github.com/brannpark/maildesk">GitHub</a> · <a href="https://github.com/brannpark/maildesk/blob/main/LICENSE">MIT License</a> · <a href="https://github.com/brannpark/maildesk/issues">Report an issue</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
