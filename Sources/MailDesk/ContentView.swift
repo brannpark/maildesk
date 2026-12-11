@@ -316,11 +316,14 @@ struct AccountSidebar: View {
     }
 
     private func mailboxRow(_ entry: MailboxEntry) -> some View {
-        Label(entry.name, systemImage: entry.icon)
-            .lineLimit(1)
-            // Indented under the account's name; nested labels step in further.
-            .padding(.leading, 22 + CGFloat(entry.depth) * 14)
-            .badge(entry.count > 9999 ? Text("9999+") : entry.count > 0 ? Text("\(entry.count)") : nil)
+        HStack(spacing: 6) {
+            Label(entry.name, systemImage: entry.icon)
+                .lineLimit(1)
+                // Indented under the account's name; nested labels step in further.
+                .padding(.leading, 22 + CGFloat(entry.depth) * 14)
+            Spacer(minLength: 4)
+            UnreadBadge(count: entry.count)
+        }
     }
 
     private var totalUnread: Int { unread.values.values.reduce(0, +) }
@@ -328,8 +331,9 @@ struct AccountSidebar: View {
     private func row(_ account: Account) -> some View {
         let count = unread.values[account.id] ?? 0
         let hasMailboxes = mailboxes(for: account.id) != nil
-        return HStack(spacing: 10) {
+        return HStack(spacing: 6) {
             AccountAvatar(account: account, size: 30)
+                .padding(.trailing, 4)
             VStack(alignment: .leading, spacing: 1) {
                 Text(account.shortName)
                     .fontWeight(count > 0 ? .semibold : .regular)
@@ -346,10 +350,7 @@ struct AccountSidebar: View {
                         .help("\(reason). Gmail's own menu stays visible.")
                 }
             }
-        }
-        .padding(.vertical, 3)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) {
+            Spacer(minLength: 4)
             if hasMailboxes {
                 let isCollapsed = collapsed.contains(account.id)
                 Button {
@@ -366,11 +367,11 @@ struct AccountSidebar: View {
                 }
                 .buttonStyle(.plain)
                 .help(isCollapsed ? "Show Folders" : "Hide Folders")
-                .padding(.trailing, count > 0 ? 34 : 0)
             }
+            UnreadBadge(count: count)
         }
+        .padding(.vertical, 3)
         .help(account.email ?? account.displayName)
-        .badge(count > 9999 ? Text("9999+") : count > 0 ? Text("\(count)") : nil)
     }
 
     @ViewBuilder
@@ -384,6 +385,23 @@ struct AccountSidebar: View {
             .disabled(model.accounts.last?.id == account.id)
         Divider()
         Button("Remove Account…", role: .destructive) { model.confirmRemove(account.id) }
+    }
+}
+
+/// An unread count at a sidebar row's trailing edge. Drawn here rather than with `.badge`: the
+/// account row also has the folders chevron, and a `.badge` leaves no way to know its width and
+/// put the chevron beside it. Folder rows use it too, so all counts line up and look the same.
+struct UnreadBadge: View {
+    let count: Int
+
+    var body: some View {
+        if count > 0 {
+            Text(count > 9999 ? "9999+" : "\(count)")
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .fixedSize()
+        }
     }
 }
 
