@@ -22,14 +22,7 @@ struct ContentView: View {
     @ViewBuilder
     private var detail: some View {
         if model.accounts.isEmpty {
-            ContentUnavailableView {
-                Label("No Accounts", systemImage: "envelope")
-            } description: {
-                Text("Sign in to a Google account to see its Gmail here. Each account keeps its own sign-in.")
-            } actions: {
-                Button("Add Account…") { model.addAccount() }
-                    .buttonStyle(.glassProminent)
-            }
+            WelcomeView { model.addAccount() }
         } else {
             WebViewHost(session: model.selectedSession)
         }
@@ -42,29 +35,32 @@ struct ContentView: View {
                 HistoryButtons(session: session, history: session.history)
             }
         }
-        ToolbarItem(placement: .primaryAction) {
-            NotificationSetupButton(setup: model.notificationSetup)
-        }
-        ToolbarItem(placement: .primaryAction) {
-            ReadingPaneControl(nav: model.gmailNav)
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                model.selectedSession?.showQuickSettings()
-            } label: {
-                Label("Gmail Quick Settings", systemImage: "gearshape")
+        // Without accounts these have nothing to act on; the welcome screen says what to do.
+        if !model.accounts.isEmpty {
+            ToolbarItem(placement: .primaryAction) {
+                NotificationSetupButton(setup: model.notificationSetup)
             }
-            .help("Gmail Quick Settings (density, inbox type, reading pane)")
-            .disabled(model.selectedSession == nil)
-        }
-        ToolbarItem(placement: .primaryAction) {
-            Button {
-                model.compose()
-            } label: {
-                Label("New Message", systemImage: "square.and.pencil")
+            ToolbarItem(placement: .primaryAction) {
+                ReadingPaneControl(nav: model.gmailNav)
             }
-            .help("New Message (⌘N)")
-            .disabled(model.selectedSession == nil)
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.selectedSession?.showQuickSettings()
+                } label: {
+                    Label("Gmail Quick Settings", systemImage: "gearshape")
+                }
+                .help("Gmail Quick Settings (density, inbox type, reading pane)")
+                .disabled(model.selectedSession == nil)
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    model.compose()
+                } label: {
+                    Label("New Message", systemImage: "square.and.pencil")
+                }
+                .help("New Message (⌘N)")
+                .disabled(model.selectedSession == nil)
+            }
         }
     }
 }

@@ -23,12 +23,14 @@ BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Resources/In
 [[ -d "$APP" ]] || { echo "$APP not found; run without --skip-build" >&2; exit 1; }
 
 # Quit the running app first, so it isn't replaced while it runs; reopen it afterwards.
+# Found by its path, not its name: "MailDesk Demo.app" (Scripts/demo-app.sh) runs the same binary.
+RUNNING="/MailDesk.app/Contents/MacOS/MailDesk$"
 WAS_RUNNING=0
-if pgrep -x MailDesk >/dev/null; then
+if pgrep -f "$RUNNING" >/dev/null; then
   WAS_RUNNING=1
   osascript -e "tell application id \"$BUNDLE_ID\" to quit" || true
-  for _ in {1..40}; do pgrep -x MailDesk >/dev/null || break; sleep 0.25; done
-  if pgrep -x MailDesk >/dev/null; then
+  for _ in {1..40}; do pgrep -f "$RUNNING" >/dev/null || break; sleep 0.25; done
+  if pgrep -f "$RUNNING" >/dev/null; then
     echo "MailDesk is still running; quit it and run again" >&2
     exit 1
   fi

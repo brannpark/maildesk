@@ -24,6 +24,7 @@ Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 2
 ```sh
 ./build-app.sh            # release build → build/MailDesk.app
 ./Scripts/make-dmg.sh     # packs that build into MailDesk.dmg (for releases; not needed to install)
+./Scripts/demo-app.sh     # opens that build as "MailDesk Demo" (own bundle id and container) for recordings
 ./install.sh              # builds, quits the running app, replaces /Applications/MailDesk.app, reopens it
 ./install.sh --user       # same, into ~/Applications (--skip-build installs the existing build)
 open build/MailDesk.app
@@ -152,6 +153,8 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
   folders under the selected account, context menu, Add Account), an empty state without accounts,
   `WebViewHost` (moves the selected account's long-lived web view in, never recreates it), and the
   toolbar (back/forward, notification setup "!", reading pane, quick settings, New Message).
+  Without accounts the detail is `WelcomeView` (WelcomeView.swift: a picture of made-up accounts
+  around the app icon, three lines, Add Account) and the toolbar keeps only back/forward.
 
 ## Conventions and constraints
 
