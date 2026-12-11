@@ -17,6 +17,12 @@ struct ContentView: View {
                 .navigationTitle(model.selectedID.flatMap { model.account($0)?.displayName } ?? "MailDesk")
                 .toolbar { toolbar }
         }
+        // An empty sidebar only repeats the welcome screen's Add Account: fold it away until
+        // there is an account, then bring it back.
+        .onAppear { if model.accounts.isEmpty { columns = .detailOnly } }
+        .onChange(of: model.accounts.isEmpty) { _, isEmpty in
+            withAnimation { columns = isEmpty ? .detailOnly : .all }
+        }
     }
 
     @ViewBuilder
