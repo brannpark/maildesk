@@ -81,7 +81,7 @@ struct MenuCommands: Commands {
         }
 
         CommandGroup(after: .toolbar) {
-            Button("Reload Page") { model.selectedSession?.webView.reload() }
+            Button("Reload Page") { model.selectedSession?.reload() }
                 .keyboardShortcut("r")
             Button("Back") { model.selectedSession?.webView.goBack() }
                 .keyboardShortcut("[")

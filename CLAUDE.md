@@ -164,6 +164,13 @@ Builds are ad-hoc signed, not notarized (the README explains the first-launch wa
   toolbar (back/forward, notification setup "!", reading pane, quick settings, New Message).
   Without accounts the detail is `WelcomeView` (WelcomeView.swift: a picture of made-up accounts
   around the app icon, three lines, Add Account) and the toolbar keeps only back/forward.
+  A just-added account shows a placeholder row until Gmail's title gives its address
+  (`AppModel.awaitingAddress`, 30 s at most), instead of "New Account" and "Not signed in".
+- **`LoadingView.swift`**: `PageLoading` covers a main page from `load`/`reload` with a spinner in
+  the icon's four colours, until the `GmailNav` probe reports `active`/`unavailable` (the mail list
+  is drawn) plus 1 s, or 3 s after a title with the address when the probe is off. Leaving
+  mail.google.com, a failed load or 20 s uncover it at once; it shows for at least 0.8 s. Don't
+  uncover on the title alone: Gmail sets it before it draws, and a white page shows meanwhile.
 
 ## Conventions and constraints
 

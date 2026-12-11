@@ -75,6 +75,12 @@ extension WebSession {
                 case "unavailable": snapshot.status = .unavailable(dict["reason"] as? String ?? "")
                 default: snapshot.status = .pending
                 }
+                // The probe has seen the mail list (or given up on the layout). A second more lets
+                // Gmail finish drawing it. "disabled" comes at document start, so it says nothing.
+                switch snapshot.status {
+                case .active, .unavailable: loading.finish(after: 1)
+                case .pending, .disabled: break
+                }
                 // Keep the folders while Gmail re-renders (pending), so the sidebar doesn't jump.
                 switch snapshot.status {
                 case .unavailable, .disabled: snapshot.items = []

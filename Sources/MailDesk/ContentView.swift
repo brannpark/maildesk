@@ -14,7 +14,9 @@ struct ContentView: View {
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } detail: {
             detail
-                .navigationTitle(model.selectedID.flatMap { model.account($0)?.displayName } ?? "MailDesk")
+                .navigationTitle(model.selectedID.flatMap { id in
+                    model.awaitingAddress.contains(id) ? nil : model.account(id)?.displayName
+                } ?? "MailDesk")
                 .toolbar { toolbar }
         }
         // An empty sidebar only repeats the welcome screen's Add Account: fold it away until
@@ -30,7 +32,11 @@ struct ContentView: View {
         if model.accounts.isEmpty {
             WelcomeView { model.addAccount() }
         } else {
-            WebViewHost(session: model.selectedSession)
+            let session = model.selectedSession
+            WebViewHost(session: session)
+                .overlay {
+                    if let session { PageLoadingCover(loading: session.loading) }
+                }
         }
     }
 
@@ -298,7 +304,37 @@ struct AccountSidebar: View {
 
     private var totalUnread: Int { unread.values.values.reduce(0, +) }
 
+    @ViewBuilder
     private func row(_ account: Account) -> some View {
+        if model.awaitingAddress.contains(account.id) {
+            awaitingRow
+        } else {
+            signedInRow(account)
+        }
+    }
+
+    /// Just signed in, before Gmail's page has shown the address: the row's shape, without text.
+    private var awaitingRow: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(.quaternary)
+                .frame(width: 30, height: 30)
+                .padding(.trailing, 4)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Account name")
+                Text("someone@gmail.com").font(.caption)
+            }
+            .redacted(reason: .placeholder)
+            Spacer(minLength: 4)
+        }
+        .phaseAnimator([false, true]) { row, dim in
+            row.opacity(dim ? 0.45 : 1)
+        } animation: { _ in .easeInOut(duration: 0.8) }
+        .accessibilityElement()
+        .accessibilityLabel("New account, loading")
+    }
+
+    private func signedInRow(_ account: Account) -> some View {
         let count = unread.values[account.id] ?? 0
         let hasMailboxes = mailboxes(for: account.id) != nil
         return HStack(spacing: 6) {

@@ -88,6 +88,17 @@ extension WebSession: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         revealPopupWindow()
+        // Somewhere other than Gmail (Google's sign-in when signed out): nothing to wait for.
+        if role == .main, webView.url?.host()?.lowercased() != "mail.google.com" { loading.finish() }
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        loading.finish()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+                 withError error: Error) {
+        loading.finish()
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
@@ -100,7 +111,7 @@ extension WebSession: WKNavigationDelegate {
 
     /// The page's process ended (memory pressure, a crash): bring it back.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
+        reload()
     }
 }
 

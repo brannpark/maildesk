@@ -26,6 +26,8 @@ final class WebSession: NSObject {
     /// Back and forward for the toolbar. Gmail's views are hash changes, so each folder or
     /// message opened is an entry.
     let history = WebHistory()
+    /// A main page on its way to Gmail's inbox, covered meanwhile.
+    let loading = PageLoading()
 
     private var observations: [NSKeyValueObservation] = []
     private var themeCheck: Task<Void, Never>?
@@ -81,11 +83,18 @@ final class WebSession: NSObject {
     }
 
     func load(_ url: URL) {
+        if role == .main { loading.start() }
         webView.load(URLRequest(url: url))
+    }
+
+    func reload() {
+        if role == .main { loading.start() }
+        webView.reload()
     }
 
     /// Stops the page and releases it; the session can't be used afterwards.
     func tearDown() {
+        loading.finish()
         observations.removeAll()
         history.stop()
         themeCheck?.cancel()
@@ -124,6 +133,9 @@ final class WebSession: NSObject {
     private func titleChanged(_ title: String) {
         switch role {
         case .main:
+            // A title with the address comes a little before the mail list is drawn. The Gmail
+            // menu probe says when it is; without the probe (turned off), this has to do.
+            if GmailTitle(title)?.email != nil { loading.finish(after: 3) }
             // Gmail changes the hash and the title one after the other; read both once settled.
             titleCheck?.cancel()
             titleCheck = Task { @MainActor [weak self] in

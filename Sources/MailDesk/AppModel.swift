@@ -12,6 +12,9 @@ final class AppModel: ObservableObject {
     static let livePages = 3
 
     @Published private(set) var accounts: [Account]
+    /// Accounts just added whose address Gmail hasn't shown yet: the sidebar shows a placeholder
+    /// for them instead of "New Account" and "Not signed in".
+    @Published private(set) var awaitingAddress: Set<UUID> = []
     @Published var selectedID: UUID? {
         didSet {
             AccountStorage.lastSelection = selectedID
@@ -124,6 +127,12 @@ final class AppModel: ObservableObject {
         guard account(id) == nil else { return }
         accounts.append(Account(id: id))
         AccountStorage.save(accounts)
+        awaitingAddress.insert(id)
+        Task {
+            // If Gmail never says, the row stops waiting.
+            try? await Task.sleep(for: .seconds(30))
+            awaitingAddress.remove(id)
+        }
         // Selecting it also reads its Gmail notification setting once the page has loaded.
         selectedID = id
     }
@@ -333,6 +342,7 @@ final class AppModel: ObservableObject {
             accounts[index].email = email
             AccountStorage.save(accounts)
         }
+        if info.email != nil { awaitingAddress.remove(id) }
         // The count is the current view's: another folder's title has none (read as 0), and
         // coming back to the inbox would look like new mail. An open message's title is its
         // subject, so there only a shown count counts.
