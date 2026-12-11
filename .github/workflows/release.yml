@@ -1,9 +1,9 @@
 name: Release
 
 # Pushing a tag such as v0.1 builds the app and publishes it as a GitHub release with
-# MailDesk.dmg and MailDesk.zip. The tag has to match CFBundleShortVersionString in
+# MailDesk.dmg. The tag has to match CFBundleShortVersionString in
 # Resources/Info.plist. Running it by hand (Actions → Release → Run workflow) only builds and
-# checks, and attaches both files to the run instead of publishing.
+# checks, and attaches the dmg to the run instead of publishing.
 on:
   push:
     tags: ['v*']
@@ -33,11 +33,10 @@ jobs:
       - name: Disk image
         run: ./Scripts/make-dmg.sh
 
-      - name: Check the bundle, zip and disk image
+      - name: Check the bundle and disk image
         run: |
           codesign --verify --deep --strict build/MailDesk.app
           test "$(lipo -archs build/MailDesk.app/Contents/MacOS/MailDesk)" = arm64
-          unzip -tqq MailDesk.zip
           hdiutil verify -quiet MailDesk.dmg
           mount=$(mktemp -d)
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" MailDesk.dmg
@@ -45,17 +44,15 @@ jobs:
           test "$(readlink "$mount/Applications")" = /Applications
           hdiutil detach "$mount"
 
-      - name: Keep the files (manual run)
+      - name: Keep the dmg (manual run)
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
           name: MailDesk
-          path: |
-            MailDesk.dmg
-            MailDesk.zip
+          path: MailDesk.dmg
 
       - name: Publish
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" MailDesk.dmg MailDesk.zip --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" MailDesk.dmg --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes

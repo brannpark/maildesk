@@ -68,7 +68,7 @@ macOS 26 or later on a Mac with Apple silicon.
 ## Install
 
 1. Download [`MailDesk.dmg`](https://github.com/brannpark/maildesk/releases/latest/download/MailDesk.dmg)
-   (or `MailDesk.zip`) from the [latest release](../../releases/latest).
+   from the [latest release](../../releases/latest).
 2. Open it and drag MailDesk onto the Applications folder, then open MailDesk from Applications.
 3. macOS warns that it can't check MailDesk for malicious software. Choose **Done**, open
    **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** for MailDesk,
@@ -97,7 +97,7 @@ On first launch MailDesk asks to send notifications; allow it to hear about new 
 Requires Xcode 26 or later.
 
 ```sh
-./build-app.sh            # builds build/MailDesk.app and MailDesk.zip
+./build-app.sh            # builds build/MailDesk.app
 ./install.sh              # builds, then installs into /Applications and reopens it
 ./install.sh --user       # the same into ~/Applications (--skip-build installs the last build)
 ./Scripts/make-dmg.sh     # packs the last build into MailDesk.dmg (installs dmgbuild under build/)

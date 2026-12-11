@@ -18,7 +18,7 @@ Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 2
 ## Build and run
 
 ```sh
-./build-app.sh            # release build → build/MailDesk.app and MailDesk.zip
+./build-app.sh            # release build → build/MailDesk.app
 ./Scripts/make-dmg.sh     # packs that build into MailDesk.dmg (for releases; not needed to install)
 ./install.sh              # builds, quits the running app, replaces /Applications/MailDesk.app, reopens it
 ./install.sh --user       # same, into ~/Applications (--skip-build installs the existing build)
@@ -41,9 +41,9 @@ swift build               # compile check only
 
 `.github/workflows/release.yml` runs on tags `v*` and fails unless the tag is `v` +
 `CFBundleShortVersionString` from Resources/Info.plist. Bump that (and `CFBundleVersion`) first.
-It builds, makes the dmg, checks signature, architecture, zip and dmg, then runs
-`gh release create` with `MailDesk.dmg` and `MailDesk.zip`. Run by hand (`workflow_dispatch`) it
-only builds and checks, and attaches both to the run. README links
+It builds, makes the dmg, checks signature, architecture and dmg, then runs
+`gh release create` with `MailDesk.dmg` (the only download). Run by hand (`workflow_dispatch`) it
+only builds and checks, and attaches the dmg to the run. README links
 `releases/latest/download/MailDesk.dmg`, so keep that file name.
 
 The dmg (`Scripts/make-dmg.sh`, layout in `Scripts/dmg-settings.py`) is made by dmgbuild, pinned,

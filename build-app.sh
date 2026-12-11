@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Assembles build/MailDesk.app (Apple silicon) and MailDesk.zip.
+# Assembles build/MailDesk.app (Apple silicon). Scripts/make-dmg.sh packs it for a release.
 # `swift build` alone is not enough: notifications, mailto: and the sandbox need a signed bundle.
 # Usage: ./build-app.sh [--install]   (--install hands over to ./install.sh)
 set -euo pipefail
@@ -18,10 +18,6 @@ install -m 644 Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 # Ad-hoc signature: enough for the sandbox and entitlements, not notarized.
 codesign --force --sign - --entitlements Resources/MailDesk.entitlements "$app"
 print "Built $app"
-
-rm -f MailDesk.zip
-ditto -c -k --keepParent "$app" MailDesk.zip
-print "Zipped MailDesk.zip"
 
 if [[ "${1:-}" == "--install" ]]; then
   ./install.sh --skip-build
