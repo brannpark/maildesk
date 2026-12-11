@@ -68,9 +68,9 @@ func drawIcon() {
     NSGraphicsContext.restoreGraphicsState()
 
     // Plain paper inside the border. The border is wide enough to stay visible at 16 and 32 px.
-    let inner = env.insetBy(dx: 54, dy: 54)
+    let inner = env.insetBy(dx: 66, dy: 66)
     NSColor.white.setFill()
-    NSBezierPath(roundedRect: inner, xRadius: 12, yRadius: 12).fill()
+    NSBezierPath(roundedRect: inner, xRadius: 10, yRadius: 10).fill()
 
     // Flap, in neutral grey.
     let flap = NSBezierPath()
