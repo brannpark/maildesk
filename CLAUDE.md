@@ -19,6 +19,7 @@ Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 2
 
 ```sh
 ./build-app.sh            # release build → build/MailDesk.app and MailDesk.zip
+./Scripts/make-dmg.sh     # packs that build into MailDesk.dmg (for releases; not needed to install)
 ./install.sh              # builds, quits the running app, replaces /Applications/MailDesk.app, reopens it
 ./install.sh --user       # same, into ~/Applications (--skip-build installs the existing build)
 open build/MailDesk.app
@@ -40,7 +41,16 @@ swift build               # compile check only
 
 `.github/workflows/release.yml` runs on tags `v*` and fails unless the tag is `v` +
 `CFBundleShortVersionString` from Resources/Info.plist. Bump that (and `CFBundleVersion`) first.
-It builds, checks signature, architecture and zip, then runs `gh release create` with `MailDesk.zip`.
+It builds, makes the dmg, checks signature, architecture, zip and dmg, then runs
+`gh release create` with `MailDesk.dmg` and `MailDesk.zip`. Run by hand (`workflow_dispatch`) it
+only builds and checks, and attaches both to the run. README links
+`releases/latest/download/MailDesk.dmg`, so keep that file name.
+
+The dmg (`Scripts/make-dmg.sh`, layout in `Scripts/dmg-settings.py`) is made by dmgbuild, pinned,
+in a venv under build/: its window layout lives in the image's .DS_Store, and making that
+through Finder (AppleScript) is unreliable on CI. The background is a plain colour: macOS 26's
+Finder showed no background picture from it.
+
 Builds are ad-hoc signed, not notarized (the README explains the first-launch warning).
 
 ## Architecture (`Sources/MailDesk/`)

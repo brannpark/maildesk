@@ -12,19 +12,54 @@ never touches the others.
 
 ## Features
 
-- **Several accounts, one window.** Switch with a click, ⌘1–⌘9 or ⌃Tab. Drag to reorder.
-- **Folders and labels in the sidebar.** Gmail's own left menu moves into the native sidebar.
-  If Gmail's layout ever isn't recognized, Gmail's menu simply stays where it was.
-- **Unread counts** per account in the sidebar and in total on the Dock icon, also for accounts
+### Accounts
+
+- **Several accounts, one window.** Switch with a click, ⌘1–⌘9 (in sidebar order) or ⌃Tab and
+  ⌃⇧Tab. Drag accounts to reorder them.
+- **Separate sign-ins.** Every sidebar entry is one Google account with its own cookies and data.
+  Google's "Add another account" opens MailDesk's Add Account instead, so each account can be
+  signed out on its own.
+- **Safer sign-in.** Add Account (⇧⌘N) opens a separate sign-in window whose address bar always
+  shows which site you're on, with a lock only for verified secure connections. Click the lock to
+  see the certificate.
+- Right-click an account to rename it, sign out of it or remove it.
+
+### Sidebar
+
+- **Folders and labels in the sidebar.** Gmail's own left menu moves into the native sidebar,
+  under the selected account, with unread numbers. Click the chevron to fold them away. If Gmail's
+  layout ever isn't recognized, Gmail's menu simply stays on the page. (Can be turned off in
+  Settings.)
+- **Unread counts** per account, the total above the list and on the Dock icon, also for accounts
   you aren't looking at.
-- **Notifications** in Notification Center for new mail. Click one to go to its account.
-- **Reading pane control** in the toolbar (no split, right or below the inbox).
-- **Safer sign-in.** Adding an account opens a separate sign-in window whose address bar always
-  shows which site you're on, with a lock only for verified secure connections.
+
+### New mail
+
+- **Notifications** in Notification Center. Click one to go to its account.
+- With Gmail's **Desktop notifications** turned on for an account, notifications show the sender
+  and subject; without it, MailDesk still notices new mail from the unread count.
+- **Setup check.** If macOS blocks MailDesk's notifications, or an account has Gmail's desktop
+  notifications off, a yellow **!** in the toolbar says what to change and takes you to the right
+  place: System Settings, or the setting itself in that account's Gmail settings. MailDesk also
+  tells you once at launch (you can turn that reminder off).
+
+### Reading and writing
+
+- **Reading pane control** in the toolbar: no split, right of the inbox or below it.
+- **Gmail quick settings** from the toolbar's gear button.
+- **New Message** (⌘N) opens in its own window (or in the main window, if you prefer).
+- **Email links** (`mailto:`) open a new Gmail message once MailDesk is your default email app
+  (Settings has a button for that).
+- **Links in messages** open in your default browser, or in Google Chrome if you choose.
+- **Attachments** go to your Downloads folder and are shown in Finder.
+
+### Window
+
 - **Follows Gmail's theme**: the window turns light or dark with the account's Gmail theme.
-- **Email links** (`mailto:`) open a new Gmail message, if you make MailDesk your default email app.
-- **Attachments** go to your Downloads folder.
 - Back and forward from the toolbar, ⌘[ ⌘], a trackpad swipe or a mouse's side buttons.
+  ⌘R reloads, ⇧⌘I goes to the inbox.
+- **Easy on memory.** A Gmail page can take a gigabyte of memory, so only the three most recently
+  used accounts keep their page open. The others are checked for new mail every minute.
 
 ## Requirements
 
@@ -32,36 +67,44 @@ macOS 26 or later on a Mac with Apple silicon.
 
 ## Install
 
-1. Download `MailDesk.zip` from the [latest release](../../releases/latest) and unzip it.
-2. Move `MailDesk.app` to your Applications folder.
-3. The first time, open it with a right-click (or Control-click) → **Open**, then **Open** again.
+1. Download [`MailDesk.dmg`](https://github.com/brannpark/maildesk/releases/latest/download/MailDesk.dmg)
+   (or `MailDesk.zip`) from the [latest release](../../releases/latest).
+2. Open it and drag MailDesk onto the Applications folder, then open MailDesk from Applications.
+3. macOS warns that it can't check MailDesk for malicious software. Choose **Done**, open
+   **System Settings → Privacy & Security**, scroll down and choose **Open Anyway** for MailDesk,
+   then confirm.
 
-MailDesk is signed locally but not notarized by Apple, so macOS warns about it the first time.
-If macOS only offers to move it to the Trash, open **System Settings → Privacy & Security** and
-choose **Open Anyway** for MailDesk.
+MailDesk is signed locally but not notarized by Apple, so macOS asks this once.
+
+On first launch MailDesk asks to send notifications; allow it to hear about new mail.
 
 ## Privacy and security
 
 - MailDesk talks only to Google: the Gmail and Google sign-in pages you see, and Gmail's unread
   feed for accounts that aren't open. There are no analytics, no tracking and no other servers.
 - Each account's cookies and data live in a separate WebKit store inside MailDesk's sandbox.
-  Removing an account deletes its store.
+  Signing out clears it; removing an account deletes it.
 - MailDesk reads two things from Gmail: the left menu (folder and label names and their unread
   numbers), to show it in the sidebar, and whether Gmail's Desktop notifications setting is on,
   to tell you when it's off. Both stay on your Mac. Your messages aren't read, and MailDesk never
   changes your Gmail settings.
 - Links in messages open in your browser, not inside the app.
 - The app runs in the macOS App Sandbox with network access, read access to files you choose to
-  attach, and write access to Downloads.
+  attach, and write access to Downloads. Web Inspector is disabled.
 
 ## Build from source
 
 Requires Xcode 26 or later.
 
 ```sh
-./build-app.sh       # builds build/MailDesk.app and MailDesk.zip
-./install.sh         # builds and installs into /Applications (--user for ~/Applications)
+./build-app.sh            # builds build/MailDesk.app and MailDesk.zip
+./install.sh              # builds, then installs into /Applications and reopens it
+./install.sh --user       # the same into ~/Applications (--skip-build installs the last build)
+./Scripts/make-dmg.sh     # packs the last build into MailDesk.dmg (installs dmgbuild under build/)
 ```
+
+`swift build` alone only checks that it compiles: notifications, email links and the sandbox need
+the signed app bundle that `build-app.sh` assembles.
 
 ## License
 

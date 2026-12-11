@@ -1,10 +1,13 @@
 name: Release
 
-# Pushing a tag such as v0.1 builds the app and publishes it as a GitHub release.
-# The tag has to match CFBundleShortVersionString in Resources/Info.plist.
+# Pushing a tag such as v0.1 builds the app and publishes it as a GitHub release with
+# MailDesk.dmg and MailDesk.zip. The tag has to match CFBundleShortVersionString in
+# Resources/Info.plist. Running it by hand (Actions → Release → Run workflow) only builds and
+# checks, and attaches both files to the run instead of publishing.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -16,6 +19,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Tag matches the app version
+        if: github.ref_type == 'tag'
         run: |
           plist_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
           if [ "v$plist_version" != "$GITHUB_REF_NAME" ]; then
@@ -26,13 +30,32 @@ jobs:
       - name: Build
         run: ./build-app.sh
 
-      - name: Check the bundle
+      - name: Disk image
+        run: ./Scripts/make-dmg.sh
+
+      - name: Check the bundle, zip and disk image
         run: |
           codesign --verify --deep --strict build/MailDesk.app
           test "$(lipo -archs build/MailDesk.app/Contents/MacOS/MailDesk)" = arm64
           unzip -tqq MailDesk.zip
+          hdiutil verify -quiet MailDesk.dmg
+          mount=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" MailDesk.dmg
+          codesign --verify --deep --strict "$mount/MailDesk.app"
+          test "$(readlink "$mount/Applications")" = /Applications
+          hdiutil detach "$mount"
+
+      - name: Keep the files (manual run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MailDesk
+          path: |
+            MailDesk.dmg
+            MailDesk.zip
 
       - name: Publish
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" MailDesk.zip --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" MailDesk.dmg MailDesk.zip --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes
