@@ -66,7 +66,8 @@ without a visible cursor).
 by hand. Its `test` job runs `Scripts/coverage.sh`; then `package` builds, makes the dmg and
 checks signature, architecture and dmg; the README's badge shows main's latest run (a badge counts the default
 branch only, hence the main trigger). On a tag it fails unless the tag is `v` +
-`CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first),
+`CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first, by
+hand: PlistBuddy rewrites the whole file and drops its comment),
 then runs `gh release create` with `MailDesk.dmg` (the only download). Run by hand
 (`workflow_dispatch`) it attaches the dmg to the run. README links
 `releases/latest/download/MailDesk.dmg`, so keep that file name.
