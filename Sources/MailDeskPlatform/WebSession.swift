@@ -43,7 +43,8 @@ public final class WebSession: NSObject, GmailPage {
         showsAddressBar = role == .signIn
         let configuration = configuration ?? Self.configuration(
             store: platform.stores.store(for: accountID), role: role,
-            gmailMenu: platform.preferences.gmailMenuInSidebar)
+            gmailMenu: platform.preferences.gmailMenuInSidebar,
+            memory: Scripts.pageMemoryLiteral(platform.elementMemory))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 
@@ -63,7 +64,7 @@ public final class WebSession: NSObject, GmailPage {
     }
 
     private static func configuration(store: WKWebsiteDataStore, role: PageRole,
-                                      gmailMenu: Bool) -> WKWebViewConfiguration {
+                                      gmailMenu: Bool, memory: String) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
         let preferences = configuration.preferences
@@ -78,7 +79,7 @@ public final class WebSession: NSObject, GmailPage {
             source: Scripts.notificationShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if role == .main {
             scripts.addUserScript(WKUserScript(
-                source: Scripts.gmailNav(enabled: gmailMenu), injectionTime: .atDocumentStart,
+                source: Scripts.gmailNav(enabled: gmailMenu, memory: memory), injectionTime: .atDocumentStart,
                 forMainFrameOnly: true, in: .gmailNav))
         }
         return configuration

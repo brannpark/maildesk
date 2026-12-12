@@ -40,6 +40,14 @@ public protocol Preferences: AnyObject {
     var skipGmailNotificationReminder: Bool { get set }
 }
 
+/// What Gmail's page elements looked like when the page script last found them, kept across
+/// launches so a changed page can still be matched against them.
+@MainActor
+public protocol PageElementMemory: AnyObject {
+    func fingerprints() -> [PageElement: ElementFingerprint]
+    func remember(_ fingerprint: ElementFingerprint, for element: PageElement)
+}
+
 // MARK: Time
 
 @MainActor

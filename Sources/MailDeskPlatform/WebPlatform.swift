@@ -13,15 +13,22 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
     let stores: WebKitDataStores
     let preferences: Preferences
     let clock: MailDeskDomain.Clock
+    /// What Gmail's page elements looked like when last found (see `Scripts.pageLocator`).
+    let elementMemory: PageElementMemory
+    /// How the page locator fared, for when Gmail changes its markup.
+    let pageLog: EventLog
     let downloads = Downloads()
 
     private var open: [ObjectIdentifier: (session: WebSession, observer: NSObjectProtocol)] = [:]
     private var signIn: (session: WebSession, token: NSObjectProtocol)?
 
-    public init(stores: WebKitDataStores, preferences: Preferences, clock: MailDeskDomain.Clock) {
+    public init(stores: WebKitDataStores, preferences: Preferences, clock: MailDeskDomain.Clock,
+                elementMemory: PageElementMemory, pageLog: EventLog) {
         self.stores = stores
         self.preferences = preferences
         self.clock = clock
+        self.elementMemory = elementMemory
+        self.pageLog = pageLog
     }
 
     // MARK: GmailPageFactory

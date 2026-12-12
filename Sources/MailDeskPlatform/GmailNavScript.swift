@@ -10,11 +10,17 @@ extension Scripts {
     static let gmailNavHandler = "mailDeskNav"
 
     /// Probes Gmail's layout, hides its menu only when the probe passes, and reports the menu.
-    static func gmailNav(enabled: Bool) -> String {
-        """
+    /// Elements Gmail draws without a structure to go by (header buttons, settings radios) are
+    /// found by `pageLocator`; `memory` is its remembered fingerprints (`pageMemoryLiteral`).
+    static func gmailNav(enabled: Bool, memory: String = "{}") -> String {
+        #"""
         (() => {
           if (window.__mailDeskNav) return;
           if (location.hostname !== 'mail.google.com' || new URLSearchParams(location.search).has('view')) return;
+
+          \#(pageLocator)
+          const L = MailDeskLocator;
+          const memory = \#(memory);
 
           const FOLDERS = ['#inbox', '#starred', '#snoozed', '#imp', '#sent', '#scheduled', '#drafts',
                            '#all', '#spam', '#trash', '#chats', '#category/', '#label/'];
@@ -22,19 +28,48 @@ extension Scripts {
           const REQUIRED = ['#inbox', '#sent', '#drafts'];
           const HIDDEN = 'data-maildesk-hidden';
           const RAIL_MAX = 120, COLUMN_MIN = 150, COLUMN_MAX = 420;
+          const RETRY_FIRST = 5000, RETRY_MAX = 120000;
 
-          let enabled = \(enabled), column = null, rail = null, observer = null;
-          let pollTimer = null, checkTimer = null, sendTimer = null, lastSent = '';
+          let enabled = \#(enabled), column = null, rail = null, observer = null;
+          let pollTimer = null, checkTimer = null, sendTimer = null, retryTimer = null, lastSent = '';
+          let retryDelay = RETRY_FIRST;
+          // Columns whose hiding didn't give their space to the mail list: not tried again.
+          const rejected = new WeakSet();
 
           const post = message => {
-            try { window.webkit.messageHandlers.\(gmailNavHandler).postMessage(message); } catch (e) {}
+            try { window.webkit.messageHandlers.\#(gmailNavHandler).postMessage(message); } catch (e) {}
           };
           const status = (value, reason) => post({ type: 'status', status: value, reason: reason || '' });
-          const decode = h => { try { return decodeURIComponent(h.replace(/\\+/g, ' ')); } catch (e) { return h; } };
+          const decode = h => { try { return decodeURIComponent(h.replace(/\+/g, ' ')); } catch (e) { return h; } };
           const hashOf = a => { const h = a.getAttribute('href') || ''; const i = h.indexOf('#'); return i < 0 ? '' : h.slice(i); };
           const isFolder = h => FOLDERS.some(f => f.endsWith('/') ? h.startsWith(f) : (h === f || h.startsWith(f + '/')));
           const links = root => [...root.querySelectorAll(SELECTOR)]
             .filter(a => !a.closest('[role="banner"]') && isFolder(hashOf(a)));
+
+          // MARK: What the locator found
+
+          // How a search went, for the app's log; only when it changed.
+          const reported = {};
+          function report(element, result, outcome) {
+            const value = outcome || result.outcome;
+            const key = value + ':' + result.via.join();
+            if (reported[element] === key) return;
+            reported[element] = key;
+            post({ type: 'locate', element, outcome: value, via: result.via });
+          }
+
+          // A verified element: remembered here and by the app, so it is recognized after Gmail
+          // changes its markup. Once per page load is enough (its place changes as it scrolls).
+          const learned = new Set();
+          function learn(element, e) {
+            if (learned.has(element)) return;
+            learned.add(element);
+            const print = L.fingerprint(e);
+            memory[element] = print;
+            post({ type: 'learned', element, fingerprint: print });
+          }
+
+          // MARK: Gmail's menu
 
           const style = document.createElement('style');
           style.textContent = `[${HIDDEN}] { display: none !important; }`;
@@ -45,6 +80,7 @@ extension Scripts {
           // attribute rule once the probe has confirmed what it hides.
           const PREHIDE = ':has([role="main"]) > :is(div:has(a[href*="#sent"]):has(a[href*="#drafts"]), [role="navigation"]):not(:has([role="main"]))';
           // Gmail's menu button (left of the logo) only toggles the hidden menu, so it goes too.
+          // Only for the first frame; afterwards the locator finds it by more than this attribute.
           const MENU_BUTTON = '[role="banner"] [role="button"][data-ogmb]';
           const preStyle = document.createElement('style');
           preStyle.textContent = `${PREHIDE}, ${MENU_BUTTON} { display: none !important; }`;
@@ -63,7 +99,7 @@ extension Scripts {
             if (!col) return null;
             while (col.parentElement && !col.parentElement.contains(main)) col = col.parentElement;
             const parent = col.parentElement;
-            if (!parent || col.contains(main) || main.contains(col)) return null;
+            if (!parent || col.contains(main) || main.contains(col) || rejected.has(col)) return null;
             const r = [...parent.children].find(e => e !== col && e.getAttribute('role') === 'navigation' &&
                                                  !links(e).length);
             return { main, col, rail: r || null };
@@ -79,27 +115,15 @@ extension Scripts {
             return true;
           }
 
-          // The menu button: the one expandable button in the header placed before Gmail's logo.
-          function menuButton(prehidden) {
-            // Gmail has more than one banner and a second, off-screen logo link; use the logo on screen.
-            const logo = [...document.querySelectorAll('[role="banner"] a[href*="#inbox"]')]
-              .find(a => { const r = a.getBoundingClientRect(); return r.width > 0 && r.left >= 0; });
-            const banner = logo && logo.closest('[role="banner"]');
-            if (!banner) return null;
-            const before = e => !!(e.compareDocumentPosition(logo) & Node.DOCUMENT_POSITION_FOLLOWING);
-            const found = prehidden
-              // Hidden by the early CSS, so it has no size to check; its place in the header must fit.
-              ? [...banner.querySelectorAll(MENU_BUTTON)].filter(before)
-              : [...banner.querySelectorAll('[role="button"][aria-expanded]')].filter(b => {
-                  const r = b.getBoundingClientRect(), l = logo.getBoundingClientRect();
-                  return before(b) && r.width > 0 && r.width <= 64 && r.right <= l.left + 4;
-                });
-            return found.length === 1 ? found[0] : null;
-          }
-
           function hideMenuButton(prehidden) {
-            const button = menuButton(prehidden);
-            if (button && !button.hasAttribute(HIDDEN)) button.setAttribute(HIDDEN, '');
+            // Already hidden: it has no size now, so looking again would find nothing.
+            if (document.querySelector(`[role="banner"] [${HIDDEN}]`)) return;
+            const result = L.menuButton(memory.menuButton, prehidden);
+            report('menuButton', result);
+            if (!result.found) return;
+            // Hidden early it has no place or size; the fingerprint compares without them.
+            learn('menuButton', result.found);
+            result.found.setAttribute(HIDDEN, '');
           }
 
           function show() {
@@ -114,11 +138,25 @@ extension Scripts {
             show();
             clearInterval(pollTimer);
             status('unavailable', reason);
+            scheduleRetry();
+          }
+
+          // Gmail may draw its menu late or rebuild its layout. Look again now and then, quietly
+          // (nothing is hidden until a probe passes), less often each time.
+          function scheduleRetry() {
+            clearTimeout(retryTimer);
+            retryTimer = setTimeout(() => {
+              if (!enabled || column) return;
+              const p = probe();
+              if (p && geometryOK(p)) { retryDelay = RETRY_FIRST; activate(p); }
+              else { retryDelay = Math.min(retryDelay * 2, RETRY_MAX); scheduleRetry(); }
+            }, retryDelay);
           }
 
           // Polls until Gmail has drawn its menu, then hides it if the layout checks out.
           function start() {
             clearInterval(pollTimer);
+            clearTimeout(retryTimer);
             status('pending');
             let tries = 0;
             pollTimer = setInterval(() => {
@@ -152,6 +190,7 @@ extension Scripts {
           }
 
           function watch() {
+            retryDelay = RETRY_FIRST;
             hideMenuButton(false);
             status('active');
             lastSent = '';
@@ -170,6 +209,7 @@ extension Scripts {
             await new Promise(r => setTimeout(r, 300));
             // Hiding must give the space to the mail list, or it only leaves a hole.
             if (!p.main.isConnected || p.main.getBoundingClientRect().left > before - 100) {
+              rejected.add(p.col);
               fail('Gmail layout did not adapt');
               return;
             }
@@ -203,7 +243,7 @@ extension Scripts {
             for (const e of row.querySelectorAll('*')) {
               if (e.children.length || a.contains(e)) continue;
               const t = (e.textContent || '').trim();
-              if (/^\\d[\\d,.\\s]*$/.test(t)) return parseInt(t.replace(/\\D/g, ''), 10) || 0;
+              if (/^\d[\d,.\s]*$/.test(t)) return parseInt(t.replace(/\D/g, ''), 10) || 0;
             }
             return 0;
           }
@@ -232,21 +272,18 @@ extension Scripts {
 
           // MARK: Reading pane and quick settings
           //
-          // Gmail's quick settings panel holds the layout radios (data-reading-pane-mode, the same
-          // in every language). The toolbar's layout buttons open that panel where the user can
-          // see it, scroll to the radios and press one; the panel stays open. Don't do this with
-          // the panel hidden: it still takes its width from the mail list, which shrinks and comes
-          // back. So the current layout is only known once the panel has been open (by the
-          // toolbar or the user), not at load. On an account with "Show reading pane" off Gmail
-          // asks to reload instead; that is left to Gmail.
+          // Gmail's quick settings panel holds the layout radios. The toolbar's layout buttons open
+          // that panel where the user can see it, scroll to the radios and press one; the panel
+          // stays open. Don't do this with the panel hidden: it still takes its width from the mail
+          // list, which shrinks and comes back. So the current layout is only known once the panel
+          // has been open (by the toolbar or the user), not at load. On an account with "Show
+          // reading pane" off Gmail asks to reload instead; that is left to Gmail.
 
-          const PANE_MODES = ['nosplit', 'vertical', 'horizontal'];
-          const PANEL = '[role="menu"]:has(input[type="radio"][data-reading-pane-mode])';
           const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-          function press(el) {
+          function press(e) {
             ['mousedown', 'mouseup', 'click'].forEach(t =>
-              el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
+              e.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
           }
 
           async function waitFor(test, ms) {
@@ -256,42 +293,69 @@ extension Scripts {
             }
           }
 
-          // Exactly the three known modes in one visible radio group; anything else is not touched.
-          // Gmail may keep an earlier copy of the panel, so groups are taken per panel, newest last.
-          function paneRadios() {
-            const groups = new Map();
-            for (const r of document.querySelectorAll('input[type="radio"][data-reading-pane-mode]')) {
-              const key = r.closest(PANEL) || document.body;
-              if (!groups.has(key)) groups.set(key, []);
-              groups.get(key).push(r);
-            }
-            const valid = [...groups.values()].filter(radios => {
-              const modes = radios.map(r => r.getAttribute('data-reading-pane-mode'));
-              return radios.length === 3 && PANE_MODES.every(m => modes.includes(m)) &&
-                new Set(radios.map(r => r.name)).size === 1 && labelOf(radios[0]).getBoundingClientRect().height > 0;
-            });
-            return valid.length ? valid[valid.length - 1] : null;
+          function paneOptions() {
+            const result = L.readingPaneOptions(memory.readingPaneOptions);
+            if (result.found) learn('readingPaneOptions', result.found.radios[0]);
+            return result;
           }
-
-          // The radio itself is visually hidden; its label is what shows.
-          const labelOf = radio => radio.closest('label') || radio.parentElement;
 
           // No radios (panel closed) means "unknown", not a change: the last mode read stays.
           let lastPane = null;
           function reportPane() {
-            const radios = paneRadios();
-            const checked = radios && radios.find(r => r.checked);
-            const mode = checked && checked.getAttribute('data-reading-pane-mode');
+            const pane = paneOptions().found;
+            const checked = pane && pane.radios.find(r => r.checked);
+            const mode = checked && pane.modeOf(checked);
             if (mode && mode !== lastPane) { lastPane = mode; post({ type: 'pane', mode }); }
           }
+
+          // The gear button found last, while it is still in the page.
+          let gear = null;
+          function settingsButton() {
+            if (gear && gear.isConnected) return { found: gear, outcome: 'found', via: ['known'], ranked: [] };
+            const result = L.settingsButton(memory.settingsButton);
+            report('settingsButton', result);
+            return result;
+          }
+
+          // Opens the quick settings panel and waits for its layout radios. A button is trusted
+          // only once pressing it showed them; of near-tied candidates the first two are tried,
+          // each closed again when it wasn't the one.
+          // Returns { pane } when open with the radios, { opened } when a found button opened
+          // something without recognized radios, or {} when no button was found.
+          async function openSettingsPanel() {
+            const result = settingsButton();
+            const tries = result.found ? [result.found]
+              : result.outcome === 'ambiguous' ? result.ranked.slice(0, 2).map(r => r.candidate) : [];
+            for (const button of tries) {
+              const wasOpen = button.getAttribute('aria-expanded') === 'true';
+              if (!wasOpen) press(button);
+              // The panel is built on first use, which can be slow right after Gmail loads.
+              const pane = await waitFor(() => paneOptions().found, tries.length > 1 ? 3000 : 6000);
+              if (pane) {
+                gear = button;
+                learn('settingsButton', button);
+                report('readingPaneOptions', paneOptions());
+                return { pane };
+              }
+              if (tries.length === 1) {
+                report('readingPaneOptions', paneOptions());
+                return { opened: !wasOpen };
+              }
+              report('settingsButton', result, 'failed');
+              if (!wasOpen) press(button);
+            }
+            return {};
+          }
+
           // Follows changes made in the panel by the user, and reads it when the user opens it
           // (Gmail's gear, or the toolbar's).
           for (const type of ['change', 'click']) {
             document.addEventListener(type, e => {
               if (!(e.target instanceof Element)) return;
-              if (e.target.closest(PANEL)) setTimeout(reportPane, 300);
-              const button = settingsButton();
-              if (type === 'click' && button && button.contains(e.target)) waitFor(paneRadios, 3000).then(reportPane);
+              if (e.target.closest('[role="menu"], [role="dialog"]')) setTimeout(reportPane, 300);
+              if (type !== 'click' || !e.target.closest('[role="banner"], header')) return;
+              const button = gear && gear.isConnected ? gear : L.settingsButton(memory.settingsButton).found;
+              if (button && button.contains(e.target)) waitFor(() => paneOptions().found, 3000).then(reportPane);
             }, true);
           }
 
@@ -304,16 +368,12 @@ extension Scripts {
           }
 
           async function pickPane(mode) {
-            if (!PANE_MODES.includes(mode)) return 'unknown mode';
-            const button = settingsButton();
-            if (!button) return "Gmail's settings button was not found";
-            if (button.getAttribute('aria-expanded') !== 'true') press(button);
-            // The panel is built on first use, which can be slow right after Gmail loads.
-            const radios = await waitFor(paneRadios, 6000);
-            if (!radios) return "Gmail's reading pane options were not found";
+            if (!L.PANE_MODES.includes(mode)) return 'unknown mode';
+            const { pane } = await openSettingsPanel();
+            if (!pane) return "Gmail's reading pane options were not found";
             reportPane();
-            const target = radios.find(r => r.getAttribute('data-reading-pane-mode') === mode);
-            labelOf(target).scrollIntoView({ block: 'center', behavior: 'smooth' });
+            const target = pane.radios.find(r => pane.modeOf(r) === mode);
+            L.radioLabel(target).scrollIntoView({ block: 'center', behavior: 'smooth' });
             // Long enough to see where the click lands.
             await sleep(450);
             if (!target.checked) {
@@ -325,30 +385,16 @@ extension Scripts {
             return 'ok';
           }
 
-          // Gmail's quick settings button: the only menu button in the header without aria-controls.
-          function settingsButton() {
-            const found = [...document.querySelectorAll('[role="banner"] a[role="button"][aria-haspopup="true"]:not([aria-controls])')]
-              .filter(e => e.getBoundingClientRect().width > 0);
-            return found.length === 1 ? found[0] : null;
-          }
-
           // Opens Gmail's quick settings panel, as its gear button does, and scrolls its reading
-          // pane options (radios with data-reading-pane-mode, the same in every language) into view.
-          // Falls back to the Inbox settings page when the button isn't recognized.
+          // pane options into view. Falls back to the Inbox settings page when no button is found.
           async function showQuickSettings() {
-            const button = settingsButton();
-            if (!button) return showReadingPaneSetting();
-            if (button.getAttribute('aria-expanded') !== 'true') press(button);
-            for (const end = Date.now() + 4000; Date.now() < end; await new Promise(r => setTimeout(r, 150))) {
-              const radio = document.querySelector('[role="menu"] input[type="radio"][data-reading-pane-mode]');
+            const { pane, opened } = await openSettingsPanel();
+            if (pane) {
               // The radio itself is visually hidden; scroll its visible label instead.
-              const label = radio && (radio.closest('label') || radio.parentElement);
-              if (label && label.getBoundingClientRect().height > 0) {
-                label.scrollIntoView({ block: 'center', behavior: 'smooth' });
-                return 'ok';
-              }
+              L.radioLabel(pane.radios[0]).scrollIntoView({ block: 'center', behavior: 'smooth' });
+              return 'ok';
             }
-            return 'opened';
+            return opened ? 'opened' : showReadingPaneSetting();
           }
 
           // Scrolls the setting's row into view, focuses it and flashes it so the eye lands on it.
@@ -362,37 +408,35 @@ extension Scripts {
             setTimeout(() => { row.style.transition = transition; }, 2400);
           }
 
-          // "Desktop notifications" on the General tab: radios named sx_ten in every language,
-          // "^u,^i" is new mail notifications on, "" off. Gmail may take a while to build the tab.
+          // "Desktop notifications" on the General tab. Gmail may take a while to build the tab.
           async function showNotificationSetting() {
             if (!location.hash.startsWith('#settings/general')) location.hash = '#settings/general';
-            let radios = null;
-            for (const end = Date.now() + 20000; Date.now() < end && !radios; await new Promise(r => setTimeout(r, 200))) {
-              const found = [...document.querySelectorAll('[role="main"] input[type="radio"][name="sx_ten"]')];
-              if (found.length >= 2 && found.some(r => r.value === '') && found[0].getBoundingClientRect().height > 0) radios = found;
+            let result = null;
+            for (const end = Date.now() + 20000; Date.now() < end; await sleep(200)) {
+              const main = document.querySelector('[role="main"]') || document;
+              result = L.notificationOptions(main, memory.notificationOptions, false);
+              if (result.found) break;
             }
-            if (!radios) return 'not found';
-            const target = radios.find(r => r.value === '^u,^i') || radios.find(r => r.value !== '') || radios[0];
-            revealRow(target.closest('tr') || target.parentElement, target);
+            report('notificationOptions', result);
+            if (!result.found) return 'not found';
+            const group = result.found;
+            learn('notificationOptions', group.radios[0]);
+            revealRow(group.row, group.on || group.radios[0]);
             return 'ok';
           }
 
           async function showReadingPaneSetting() {
             if (!location.hash.startsWith('#settings/inbox')) location.hash = '#settings/inbox';
-            let radios = null;
-            for (const end = Date.now() + 8000; Date.now() < end && !radios; await new Promise(r => setTimeout(r, 150))) {
-              const found = [...document.querySelectorAll('[role="main"] input[type="radio"][name="spsm"]')];
-              const values = found.map(r => r.value).sort().join();
-              if (found.length === 3 && values === '0,1,2' && found[0].getBoundingClientRect().height > 0) radios = found;
+            let setting = null;
+            for (const end = Date.now() + 8000; Date.now() < end && !setting; await sleep(150)) {
+              setting = L.readingPaneSetting(document.querySelector('[role="main"]') || document).found;
             }
-            if (!radios) return 'not found';
-            const checked = radios.find(r => r.checked) || radios[0];
-            const row = checked.closest('tr') || checked.parentElement;
+            if (!setting) return 'not found';
+            const checked = setting.radios.find(r => r.checked) || setting.radios[0];
             // The position radios stay disabled until "Show reading pane" is ticked, so that
             // checkbox gets the focus while it is off.
-            const toggle = row.querySelector('input[type="checkbox"]');
-            const target = toggle && !toggle.checked ? toggle : checked;
-            revealRow(row, target);
+            const toggle = setting.row.querySelector('input[type="checkbox"]');
+            revealRow(setting.row, toggle && !toggle.checked ? toggle : checked);
             return 'ok';
           }
 
@@ -407,7 +451,8 @@ extension Scripts {
             setReadingPane,
             setEnabled(value) {
               enabled = value;
-              if (enabled) start(); else { clearInterval(pollTimer); show(); status('disabled'); }
+              if (enabled) start();
+              else { clearInterval(pollTimer); clearTimeout(retryTimer); show(); status('disabled'); }
             },
           };
           if (enabled) {
@@ -417,6 +462,6 @@ extension Scripts {
             status('disabled');
           }
         })();
-        """
+        """#
     }
 }

@@ -58,8 +58,15 @@ extension WebSession {
 
     func handleGmailNav(_ body: Any, from frame: WKFrameInfo, in source: WKWebView?) {
         // Popups share this configuration; only this session's own page describes its menu.
-        guard source === webView, Self.isGmailMainFrame(frame),
-              let message = GmailMenuMessage.parse(body) else { return }
+        guard source === webView, Self.isGmailMainFrame(frame) else { return }
+        if let found = PageElementMessage.parse(body) {
+            if case .learned(let element, let fingerprint) = found {
+                platform.elementMemory.remember(fingerprint, for: element)
+            }
+            platform.pageLog.note(found.logLine)
+            return
+        }
+        guard let message = GmailMenuMessage.parse(body) else { return }
         if case .status(let status) = message {
             // The probe has seen the mail list (or given up on the layout). A second more lets
             // Gmail finish drawing it. "disabled" comes at document start, so it says nothing.

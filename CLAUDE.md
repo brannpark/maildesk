@@ -44,8 +44,9 @@ without a visible cursor).
   signature with Resources/MailDesk.entitlements).
 - macOS 26 and arm64 only. `Package.swift` (string form `.macOS("26.0")`, so tools 5.10 and the
   Swift 5 language mode stay), `LSMinimumSystemVersion`, README and `build-app.sh` must agree.
-- No Xcode project. Logic is verified by `swift test` (Tests/, one target per layer); WebKit,
-  AppKit and the views are verified by building and running the app.
+- No Xcode project. Logic is verified by `swift test` (Tests/, one target per layer); the page
+  scripts by `MailDeskPlatformTests` (a WKWebView on made-up pages, about 15 s); the rest of
+  WebKit, AppKit and the views by building and running the app.
 - Bundle id `io.github.brannpark.MailDesk`; UserDefaults and website data live in its sandbox
   container (`~/Library/Containers/io.github.brannpark.MailDesk`).
 - App icon: `swift Scripts/make-icon.swift` (from the repo root) draws the icon set and writes
@@ -78,7 +79,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 | `MailDeskDomain` | entities, rules, ports (protocols), use cases | Foundation, Combine | 100 % |
 | `MailDeskData` | UserDefaults stores, parsers (title, feed, page messages), feed client | Domain | 100 % |
 | `MailDeskPresentation` | view models and display formatting, no SwiftUI | Domain | 100 % |
-| `MailDeskPlatform` | WebKit, AppKit, UserNotifications adapters for the ports | Domain, Data, Presentation | run the app |
+| `MailDeskPlatform` | WebKit, AppKit, UserNotifications adapters for the ports | Domain, Data, Presentation | page scripts on made-up pages; run the app |
 | `MailDesk` | SwiftUI views and the composition root | all | run the app |
 
 - Tests check wrong and hostile input too (blank names, malformed addresses and URLs, look-alike
@@ -98,7 +99,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 - **Entities**: `Account` (id, optional `customName`, detected `email`, normalized: blank names are
   nil, a name equal to the address is nil) and `AccountList` (no duplicate ids; moves clamp).
   The account id also names its `WKWebsiteDataStore`: that is the isolation. `GmailMenuSnapshot`
-  (what Gmail's menu reported), `ReadingPane`.
+  (what Gmail's menu reported), `ReadingPane`, `PageElement` and `ElementFingerprint` (what a
+  Gmail element MailDesk acts on looked like when last found; no addresses, normalized).
 - **Rules**: `LinkPolicy` and `GmailLinks` (hosts that stay in the app, `google.com/url?q=`
   unwrapping, `mailto:` → Gmail's `?view=cm&fs=1&tf=1` compose page), `NavigationPolicy` (what a
   page may load, see Platform), `MailboxCatalog` (sidebar folders; the system folders are listed
@@ -107,7 +109,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   `Appearance`, `DownloadName`, `OrphanStores`, `SignInCookies`.
 - **Ports** (`Ports/Ports.swift`): storage, `Clock`, `GmailPage` and its factory, `WebsiteDataStores`,
   `UnreadFeedSource`, `GmailSettingReader`, `NoticeCenter`, `DockBadge`, `LinkOpener`,
-  `AppWindows`, `Dialogs`, `EventLog`. All `@MainActor`; time always comes from `Clock` (tests use
+  `AppWindows`, `Dialogs`, `EventLog`, `PageElementMemory`. All `@MainActor`; time always comes from `Clock` (tests use
   a fake one).
 - **Use cases**:
   - `AccountsInteractor`: list, selection (⌘1–9, ⌃Tab wraps), add after sign-in, rename, move,
@@ -147,12 +149,14 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, the Settings keys). Damaged
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, the Settings keys; the element
+  fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
   (count, and each entry's id, arrival, sender, subject; external entities never resolved).
 - `PageMessages.swift`: the Gmail menu script's and the notification shim's messages, checked
-  field by field (they come from a web page).
+  field by field (they come from a web page). `PageElements.swift`: the locator's messages
+  (`learned` fingerprints, `locate` outcomes for the log) and the fingerprints' plist/JSON form.
 - `UnreadFeedClient.swift`: the feed request with that store's mail.google.com cookies attached by
   hand (no header injection), through `HTTPFetching`; only a 200 from mail.google.com counts.
   `ClientIdentity.userAgent`: Safari's (Google sign-in refuses WKWebView's).
@@ -188,6 +192,19 @@ the List moves its selection by itself when rows change.
   password. A fresh store; the account is created when Google hands over to `mail.google.com`
   signed in (that navigation is cancelled; the main window loads Gmail).
 - **`PageScripts.swift`**: `Scripts.notificationShim` (Gmail's web notifications → macOS).
+- **`PageLocatorScript.swift`**: `Scripts.pageLocator` (`MailDeskLocator`), how the page scripts
+  find the Gmail elements they act on without depending on one detail of Gmail's markup. Each
+  candidate is scored by independent signals (ARIA roles and states, form names and values, link
+  targets, labels in Gmail's page languages matched as words, place and size, likeness to the
+  remembered fingerprint); the best is taken only above a threshold and ahead of the next by a
+  margin, otherwise nothing is touched. Callers check the effect (the gear must open a panel with
+  the layout radios; of two near-tied buttons each is tried and closed again) and post a verified
+  element's fingerprint (`learned`, once per page load), which the app keeps
+  (`PageElementMemory`) and gives the next pages, so the remembered element follows Gmail's markup
+  as it drifts. Outcomes go to the log (category `gmailPage`). Layouts that can't be told apart
+  are never pressed: a wrong one would change the user's Gmail. `Tests/MailDeskPlatformTests` run
+  it, and the whole menu script, in a WKWebView against made-up pages changed the way a Gmail
+  update might (renamed classes and attributes, other languages, extra buttons, hidden copies).
 - **`GmailNavScript.swift`** and **`WebSession+GmailNav.swift`**: Gmail's left menu in the sidebar
   (pref `gmailMenuInSidebar`, on by default). `Scripts.gmailNav` runs at document start in
   `WKContentWorld.gmailNav`, invisible to Gmail.
@@ -197,14 +214,19 @@ the List moves its selection by itself when rows change.
     too; in personal accounts the column itself is `role="navigation"`.
   - A `:has()` rule with the same structure hides the menu from the first frame; once the probe
     agrees it is swapped for a `data-maildesk-hidden` attribute rule (`:has()` is costly on Gmail's
-    DOM). On disagreement, or if the mail list doesn't widen, the menu comes back (`unavailable`).
+    DOM). On disagreement, or if the mail list doesn't widen, the menu comes back (`unavailable`);
+    the probe then looks again quietly, less often each time (5 s up to 2 min), never at a column
+    that didn't widen the list.
   - A `MutationObserver` reports folders, labels and counts; a 3 s check restores Gmail's menu if the
     column goes or loses the required links.
-  - Gmail's menu button (`[data-ogmb]`, left of the on-screen logo; a second logo link is off-screen)
-    is hidden with the menu.
-  - **Reading pane** (toolbar, three layouts): opens Gmail's quick settings panel (its button is
-    the only header menu button without `aria-controls`) in view, scrolls to the radios
-    `input[data-reading-pane-mode=nosplit|vertical|horizontal]` (same in every language), presses
+  - Gmail's menu button (before the on-screen logo; a second logo link is off-screen) is hidden with
+    the menu: `[data-ogmb]` in the early CSS, then the locator (`data-ogmb`, `aria-expanded`, its
+    label, place).
+  - **Reading pane** (toolbar, three layouts): opens Gmail's quick settings panel (the locator's
+    gear: a popup button on the header's right labelled Settings, without `aria-controls`, not the
+    account, apps or search buttons) in view, scrolls to the radios (Gmail's
+    `data-reading-pane-mode=nosplit|vertical|horizontal`, same in every language, or their labels'
+    words), presses
     one and leaves the panel open, queued. Don't hide the panel while doing it: it still takes its
     width from the mail list, which shrinks and comes back. So the current layout is known only
     once the panel has been open, not at load. With "Show reading pane" off Gmail asks to reload
@@ -212,12 +234,14 @@ the List moves its selection by itself when rows change.
   - **Quick settings** (gear): opens the same panel and scrolls to the reading pane options.
   - Navigation sets `location.hash`.
 - **`GmailSettingPage.swift`**: reads Gmail's "Desktop notifications": loads `#settings/general`
-  in a hidden web view and reads the checked `sx_ten` radio (`""` is off); read only, never
-  changed (a redirect to accounts.google.com counts as signed out).
+  in a hidden web view and reads the checked radio of the group the locator finds (Gmail's
+  `sx_ten`; else values `^…`/`""`, the row's label and an "off" option); `""` (or the radio
+  labelled off) is off; read only, never changed (a redirect to accounts.google.com counts as
+  signed out).
 - **`WebKitDataStores.swift`**: the stores. Before a web view has used a store since launch,
   `allCookies()` returns none, so its data records are listed first to make WebKit open it.
 - **`SystemAdapters.swift`**: clock, `os.Logger` (`EventLog`; accounts appear as their sidebar
-  position; categories `notifications`, `unreadFeed`), the feed's ephemeral `URLSession` (no
+  position; categories `notifications`, `unreadFeed`, `gmailPage`), the feed's ephemeral `URLSession` (no
   cookies or cache of its own, redirects refused), notifications (clicking selects the account;
   shown while MailDesk is in front), Dock badge, links (Chrome if asked), default email app,
   alerts.
@@ -250,5 +274,7 @@ the List moves its selection by itself when rows change.
 - Comments explain *why*, usually a Gmail, Google or WebKit quirk. Keep them when refactoring.
 - Code, comments, commit messages and UI strings are in English.
 - Gmail and Google sign-in change without notice; title parsing (`GmailTitleParser`), host lists
-  (`LinkPolicy`), the user agent, the `GmailNav` probe and the `sx_ten` radios are where things
-  usually need updating.
+  (`LinkPolicy`), the user agent, the `GmailNav` probe and the locator's signals and words
+  (`PageLocatorScript.swift`) are where things usually need updating. When Gmail changes, the
+  `gmailPage` log says which element was missed and by which signals; add a fixture for the new
+  markup to `Tests/MailDeskPlatformTests` before changing the locator.

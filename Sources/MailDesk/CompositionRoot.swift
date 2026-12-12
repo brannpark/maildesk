@@ -32,6 +32,7 @@ struct StorageAssembly: Assembly {
         try container.register(ThemeStore.self) { _ in DefaultsThemeStore(defaults: defaults) }
         try container.register(NotificationConfirmationStore.self) { _ in DefaultsConfirmationStore(defaults: defaults) }
         try container.register(Preferences.self) { _ in DefaultsPreferences(defaults: defaults) }
+        try container.register(PageElementMemory.self) { _ in DefaultsPageElementMemory(defaults: defaults) }
     }
 }
 
@@ -41,10 +42,12 @@ struct PlatformAssembly: Assembly {
         try container.register(MailDeskDomain.Clock.self) { _ in SystemClock() }
         try container.register(EventLog.self, name: "notifications") { _ in OSEventLog(category: "notifications") }
         try container.register(EventLog.self, name: "unreadFeed") { _ in OSEventLog(category: "unreadFeed") }
+        try container.register(EventLog.self, name: "gmailPage") { _ in OSEventLog(category: "gmailPage") }
         try container.register(WebKitDataStores.self) { _ in WebKitDataStores() }
         try container.register(WebsiteDataStores.self) { try $0.resolve(WebKitDataStores.self) }
         try container.register(WebPlatform.self) { r in
-            WebPlatform(stores: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve())
+            WebPlatform(stores: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve(),
+                        elementMemory: try r.resolve(), pageLog: try r.resolve(EventLog.self, name: "gmailPage"))
         }
         try container.register(GmailPageFactory.self) { try $0.resolve(WebPlatform.self) }
         try container.register(AppWindows.self) { try $0.resolve(WebPlatform.self) }
@@ -54,7 +57,10 @@ struct PlatformAssembly: Assembly {
         try container.register(LinkOpener.self) { _ in WorkspaceLinkOpener() }
         try container.register(Dialogs.self) { _ in AlertDialogs() }
         try container.register(DefaultEmailApp.self) { _ in WorkspaceDefaultEmailApp() }
-        try container.register(GmailSettingReader.self) { r in GmailSettingPage(stores: try r.resolve()) }
+        try container.register(GmailSettingReader.self) { r in
+            GmailSettingPage(stores: try r.resolve(), memory: try r.resolve(),
+                             pageLog: try r.resolve(EventLog.self, name: "gmailPage"))
+        }
         try container.register(UnreadFeedSource.self) { r in
             UnreadFeedClient(http: URLSessionHTTP(), log: try r.resolve(EventLog.self, name: "unreadFeed"))
         }
