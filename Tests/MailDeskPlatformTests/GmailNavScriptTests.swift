@@ -81,6 +81,8 @@ struct GmailNavScriptTests {
 
     /// The cover lifts on the mail list's rows, also with the menu left in the page; a main
     /// area without rows says nothing.
+    /// (The test page isn't in a window, so WebKit slows its timers: on a busy machine the
+    /// script's 100 ms check can take a second or more, hence the default wait.)
     @Test(arguments: [true, false])
     func rowsOnScreenMeanTheListIsDrawn(menuInSidebar: Bool) async throws {
         let page = try await TestPage(Header().html + layout(), userScript: Scripts.gmailNav(enabled: menuInSidebar))
@@ -95,7 +97,7 @@ struct GmailNavScriptTests {
         try await Task.sleep(for: .milliseconds(300))
         #expect(page.messages.of(type: "drawn").isEmpty)
         try await page.run("document.getElementById('r1').style.display = ''")
-        #expect(try await page.wait(2) { page.messages.of(type: "drawn").count == 1 })
+        #expect(try await page.wait { page.messages.of(type: "drawn").count == 1 })
         try await Task.sleep(for: .milliseconds(400))
         #expect(page.messages.of(type: "drawn").count == 1)
     }
@@ -104,7 +106,7 @@ struct GmailNavScriptTests {
         let page = try await TestPage(
             #"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
             userScript: Scripts.gmailNav(enabled: true))
-        #expect(try await page.wait(2) { page.messages.of(type: "drawn").count == 1 })
+        #expect(try await page.wait { page.messages.of(type: "drawn").count == 1 })
     }
 
     @Test func turnedOffLeavesThePageAlone() async throws {
