@@ -325,3 +325,232 @@ struct NotificationShimTests {
         #expect(result == [false, true, true])
     }
 }
+
+// MARK: ⌘A in the mail list
+
+/// A mail list with Gmail's toolbar checkbox (inside its Select popup button) and a reading pane
+/// beside it. The checkbox behaves like Gmail's: with none ticked it ticks all, else it clears.
+private let selectableList = #"""
+    <input id="search" style="position:absolute;left:0;top:0;width:200px">
+    <div role="main" id="main" style="position:absolute;left:250px;top:60px;width:1000px;height:500px">
+      <div style="display:flex;align-items:center;height:40px">
+        <div role="button" aria-label="Select" aria-haspopup="true" style="display:flex">
+          <span role="checkbox" id="all" aria-checked="false" style="display:block;width:20px;height:20px"></span>
+        </div>
+        <div role="button" aria-label="Refresh" style="width:32px;height:32px"></div>
+      </div>
+      <div style="display:flex">
+        <div id="area" style="width:500px;height:400px;overflow-y:auto">
+          <table role="grid" id="list" style="width:100%">
+            <tr><td><span role="checkbox" aria-checked="false" style="display:block;width:20px;height:20px"></span></td><td>row</td></tr>
+            <tr><td><span role="checkbox" aria-checked="false" style="display:block;width:20px;height:20px"></span></td><td>row</td></tr>
+            <tr><td><span role="checkbox" aria-checked="false" style="display:block;width:20px;height:20px"></span></td><td>row</td></tr>
+          </table>
+        </div>
+        <div id="pane" style="width:500px;height:400px">A message</div>
+      </div>
+    </div>
+    <script>
+      const rows = () => [...document.querySelectorAll('#list [role=checkbox]')];
+      document.getElementById('all').addEventListener('click', () => {
+        const none = rows().every(b => b.getAttribute('aria-checked') === 'false');
+        rows().forEach(b => b.setAttribute('aria-checked', String(none)));
+        document.getElementById('all').setAttribute('aria-checked', String(none));
+      });
+    </script>
+    """#
+
+/// Presses ⌘A in the page (after `before`); whether MailDesk took it, and how many rows are ticked.
+@MainActor
+private func commandA(_ page: TestPage, before: String = "") async throws -> (taken: Bool, ticked: Int) {
+    let result = try await page.run("""
+        \(before)
+        const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
+        (document.activeElement || document.body).dispatchEvent(event);
+        const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
+        return [event.defaultPrevented, ticked];
+        """) as? [Any]
+    return (result?[0] as? Bool ?? false, result?[1] as? Int ?? -1)
+}
+
+private let clickPane = "document.getElementById('pane').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
+private let clickRow = "document.querySelector('#list td:last-child').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
+
+@MainActor
+@Suite(.serialized)
+struct SelectAllMailTests {
+    @Test func commandASelectsEveryConversation() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await commandA(page)
+        #expect(pressed.taken && pressed.ticked == 3)
+        // Again: all stay ticked (Gmail's checkbox would clear them).
+        let again = try await commandA(page)
+        #expect(again.taken && again.ticked == 3)
+    }
+
+    @Test func someTickedBecomeAll() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await commandA(page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'true');")
+        #expect(pressed.taken && pressed.ticked == 3)
+    }
+
+    @Test func typingSelectsText() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await commandA(page, before: "document.getElementById('search').focus();")
+        #expect(!pressed.taken && pressed.ticked == 0)
+    }
+
+    @Test func afterAClickInTheReadingPaneItSelectsText() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let inPane = try await commandA(page, before: clickPane)
+        #expect(!inPane.taken && inPane.ticked == 0)
+        // Back in the list.
+        let inList = try await commandA(page, before: clickRow)
+        #expect(inList.taken && inList.ticked == 3)
+        // Another view (also chosen in the sidebar) starts in the list.
+        _ = try await page.run(clickPane + "location.hash = '#sent'; await new Promise(r => setTimeout(r, 50));")
+        #expect(try await commandA(page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'false');").taken)
+    }
+
+    @Test func otherShortcutsAreLeftAlone() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let taken = try await page.run("""
+            const send = init => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+              document.body.dispatchEvent(e); return e.defaultPrevented; };
+            return [send({ key: 'a', code: 'KeyA' }), send({ key: 'a', code: 'KeyA', metaKey: true, shiftKey: true }),
+                    send({ key: 'c', code: 'KeyC', metaKey: true }), send({ key: 'a', code: 'KeyA', ctrlKey: true })];
+            """) as? [Bool]
+        #expect(taken == [false, false, false, false])
+    }
+
+    @Test func withoutGmailsCheckboxItSelectsText() async throws {
+        let html = selectableList.replacingOccurrences(of: #"role="checkbox" id="all""#, with: #"id="all""#)
+        let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await commandA(page)
+        #expect(!pressed.taken && pressed.ticked == 0)
+        #expect(page.messages.of(type: "locate").contains {
+            $0["element"] as? String == "selectAllBox" && $0["outcome"] as? String == "none"
+        })
+    }
+}
+
+/// A conversation of two messages, each with a header (sender's address marked `email`, as
+/// Gmail does) and a body.
+private let conversation = #"""
+    <div role="navigation" id="menu">Inbox Sent</div>
+    <div role="main">
+      <div role="list">
+        <div role="listitem" id="m1">
+          <div class="header"><span email="ann@example.com">Ann</span> <span>10:02</span></div>
+          <div><div id="body1">First message body, long enough to be the body.</div></div>
+        </div>
+        <div role="listitem" id="m2">
+          <div class="header"><span email="bob@example.com">Bob</span> <span>11:15</span></div>
+          <div><div id="body2">Second message body, the newest one, also long.</div></div>
+        </div>
+      </div>
+    </div>
+    """#
+
+@MainActor
+private func selectText(_ page: TestPage, before: String = "") async throws -> (taken: Bool, selected: String) {
+    let result = try await page.run("""
+        \(before)
+        window.getSelection().removeAllRanges();
+        const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
+        (document.activeElement || document.body).dispatchEvent(event);
+        return [event.defaultPrevented, window.getSelection().toString().trim()];
+        """) as? [Any]
+    return (result?[0] as? Bool ?? false, result?[1] as? String ?? "")
+}
+
+@MainActor
+@Suite(.serialized)
+struct SelectMessageTextTests {
+    @Test func selectsTheNewestMessagesBody() async throws {
+        let page = try await TestPage(conversation, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await selectText(page)
+        #expect(pressed.taken)
+        #expect(pressed.selected == "Second message body, the newest one, also long.")
+    }
+
+    @Test func selectsTheBodyOfTheMessageClickedLast() async throws {
+        let page = try await TestPage(conversation, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await selectText(page, before: """
+            document.querySelector('#m1 .header span').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+            """)
+        #expect(pressed.taken)
+        #expect(pressed.selected == "First message body, long enough to be the body.")
+    }
+
+    @Test func typingIsLeftAlone() async throws {
+        let page = try await TestPage(#"<input id="field" value="draft">"# + conversation,
+                                      userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await selectText(page, before: "document.getElementById('field').focus();").taken == false)
+    }
+
+    @Test func withoutAConversationTheEditMenuDecides() async throws {
+        let page = try await TestPage(#"<div role="main"><p>Settings</p></div>"#, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await selectText(page).taken == false)
+    }
+
+    @Test func inTheReadingPaneAfterAClickThere() async throws {
+        // The list and a conversation side by side: a click in the pane makes ⌘A select text.
+        let html = selectableList.replacingOccurrences(of: #"<div id="pane" style="width:500px;height:400px">A message</div>"#,
+            with: #"<div id="pane" style="width:500px;height:400px"><div role="list"><div role="listitem"><div><span email="a@b.c">A</span></div><div><div id="b">The pane's message body.</div></div></div></div></div>"#)
+        let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await selectText(page, before: "document.getElementById('b').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));")
+        #expect(pressed.taken)
+        #expect(pressed.selected == "The pane's message body.")
+    }
+}
+
+@MainActor
+private func escape(_ page: TestPage, before: String = "") async throws -> (taken: Bool, ticked: Int) {
+    let result = try await page.run("""
+        \(before)
+        const event = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+        (document.activeElement || document.body).dispatchEvent(event);
+        const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
+        return [event.defaultPrevented, ticked];
+        """) as? [Any]
+    return (result?[0] as? Bool ?? false, result?[1] as? Int ?? -1)
+}
+
+private let tickTwo = "[...document.querySelectorAll('#list [role=checkbox]')].slice(0, 2).forEach(b => b.setAttribute('aria-checked', 'true'));"
+
+@MainActor
+@Suite(.serialized)
+struct ClearSelectionTests {
+    @Test func escapeClearsTheTickedRows() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let some = try await escape(page, before: tickTwo)
+        #expect(some.taken && some.ticked == 0)
+        _ = try await commandA(page)
+        let all = try await escape(page)
+        #expect(all.taken && all.ticked == 0)
+    }
+
+    @Test func withNothingTickedEscapeIsGmails() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await escape(page).taken == false)
+    }
+
+    @Test func anOpenMenuOrTypingKeepsTheSelection() async throws {
+        let page = try await TestPage(selectableList + #"<div role="menu" id="menu" style="height:40px">Archive</div>"#,
+                                      userScript: Scripts.gmailNav(enabled: false))
+        let menu = try await escape(page, before: tickTwo)
+        #expect(!menu.taken && menu.ticked == 2)
+        let typing = try await escape(page, before: "document.getElementById('menu').remove(); document.getElementById('search').focus();")
+        #expect(!typing.taken && typing.ticked == 2)
+    }
+
+    @Test func modifiedEscapeIsLeftAlone() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let taken = try await page.run(tickTwo + """
+            const e = new KeyboardEvent('keydown', { key: 'Escape', metaKey: true, bubbles: true, cancelable: true });
+            document.body.dispatchEvent(e); return e.defaultPrevented;
+            """) as? Bool
+        #expect(taken == false)
+    }
+}

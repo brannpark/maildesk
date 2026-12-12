@@ -14,6 +14,12 @@ public enum PageElement: String, CaseIterable, Sendable {
     case notificationOptions
     /// The mail list pager's older-mail button (its newer-mail neighbour is found beside it).
     case olderPageButton
+    /// The checkbox above the mail list that selects every conversation on the page.
+    case selectAllBox
+    /// Gmail's "Mark as read" or "Mark as unread" button for what is selected or open.
+    case readButton
+    /// Gmail's search field in its header.
+    case searchField
 }
 
 /// What an element looked like when it was last found: its tag, ARIA role, form name, label,

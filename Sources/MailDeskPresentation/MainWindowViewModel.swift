@@ -49,6 +49,10 @@ public final class MainWindowViewModel: ObservableObject {
         }
     }
 
+    /// Goes up each time the keyboard should move to the sidebar (⌘1–9 picked an account), so
+    /// the arrow keys walk its folders from the one on screen (the Inbox by default).
+    @Published public private(set) var sidebarFocusRequests = 0
+
     /// The selected account's page, for the view that shows it.
     public var selectedPage: GmailPage? { accounts.selectedID.flatMap(coordinator.pages.page(for:)) }
 
@@ -59,14 +63,23 @@ public final class MainWindowViewModel: ObservableObject {
 
     public func addAccount() { coordinator.addAccount() }
     public func compose() { coordinator.compose() }
-    public func showQuickSettings() { selectedPage?.showQuickSettings() }
+    /// The toolbar's gear: Gmail's full settings ("See all settings"), not its quick settings
+    /// panel (the reading pane control opens that one).
+    public func showAllSettings() { selectedPage?.openMailbox(Self.allSettings) }
+    static let allSettings = "#settings/general"
     public func reload() { selectedPage?.reload() }
     public func goBack() { selectedPage?.goBack() }
     public func goForward() { selectedPage?.goForward() }
     public func goToInbox() { selectedPage?.load(GmailLinks.inbox) }
+    public func toggleRead() { selectedPage?.toggleRead() }
+    public func focusSearch() { selectedPage?.focusSearch() }
     public func selectNext() { accounts.selectAdjacent(1) }
     public func selectPrevious() { accounts.selectAdjacent(-1) }
-    public func select(index: Int) { accounts.select(index: index) }
+    public func select(index: Int) {
+        guard accounts.accounts.indices.contains(index) else { return }
+        accounts.select(index: index)
+        sidebarFocusRequests += 1
+    }
 
     public func signOutSelected() {
         if let id = accounts.selectedID { coordinator.confirmSignOut(id) }

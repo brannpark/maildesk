@@ -444,6 +444,8 @@ private struct MailList {
     var older = #"<div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>"#
     var range = #"<span>1–50 of 1,234</span>"#
     var extra = ""
+    /// Buttons right after the pager, in its row.
+    var after = ""
 
     var html: String {
         """
@@ -454,7 +456,7 @@ private struct MailList {
             <div role="button" id="more" aria-label="More" style="width:32px;height:32px"></div>
             <div style="flex:1"></div>
             \(extra)
-            <div style="display:flex;align-items:center;gap:4px">\(range)\(newer)\(older)</div>
+            <div style="display:flex;align-items:center;gap:4px">\(range)\(newer)\(older)\(after)</div>
           </div>
           <div style="height:640px;overflow-y:auto">
             <table role="grid" style="width:100%">
@@ -477,7 +479,7 @@ struct PagerButtonsTests {
         #expect(try await page.run("return L.pagerButtons(null).found.range.textContent") as? String == "1–50 of 1,234")
     }
 
-    @Test(arguments: [("다음", "이전"), ("Более новые", "Более старые"), ("Neuere", "Ältere")])
+    @Test(arguments: [("Более новые", "Более старые"), ("Neuere", "Ältere"), ("新しい", "古い")])
     func findsThemLabelledInOtherLanguages(newer: String, older: String) async throws {
         var list = MailList()
         list.newer = #"<div role="button" id="newer" aria-label="\#(newer)" style="width:32px;height:32px"></div>"#
@@ -493,6 +495,43 @@ struct PagerButtonsTests {
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
+    }
+
+    /// Korean Gmail's search results: the range is a menu button of its own, and the arrows say
+    /// 이전 결과 ("previous results", newer mail, disabled on the first page) and 다음 결과
+    /// ("next results", older); its inbox words them the other way round.
+    @Test(arguments: [("이전 결과", "다음 결과"), ("다음", "이전")])
+    func koreanLabelsDontDecideWhichIsOlder(left: String, right: String) async throws {
+        var list = MailList()
+        list.range = #"<div role="button" id="range" aria-label="메일 더보기" style="width:110px;height:32px"><span>1–50</span></div>"#
+        list.newer = #"<div role="button" id="newer" aria-label="\#(left)" aria-disabled="true" style="width:32px;height:32px"></div>"#
+        list.older = #"<div role="button" id="older" aria-label="\#(right)" style="width:32px;height:32px"></div>"#
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
+    }
+
+    /// Gmail's search results: a split pane toggle (and its arrow) right after the pager. It has
+    /// an icon button on its left and the range further on too, but another button between.
+    @Test func theButtonAfterThePagerIsNotTheOlderButton() async throws {
+        var list = MailList()
+        list.range = #"<div role="button" id="range" aria-label="메일 더보기" style="width:110px;height:32px"><span>1–50</span></div>"#
+        list.newer = #"<div role="button" id="newer" aria-label="이전 결과" aria-disabled="true" style="width:32px;height:32px"></div>"#
+        list.older = #"<div role="button" id="older" aria-label="다음 결과" style="width:32px;height:32px"></div>"#
+        list.after = #"<div role="button" id="split" aria-label="분할 창 모드 전환" style="width:20px;height:20px"></div><div role="button" id="arrow" style="width:12px;height:20px"></div>"#
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
+        #expect(try await page.run("return L.pagerButtons(null).found.range.textContent") as? String == "1–50")
+    }
+
+    @Test func theRangesMenuButtonIsNotTheNewerButton() async throws {
+        // Only one arrow beside the range's menu button: no pair, nothing to press.
+        var list = MailList()
+        list.range = #"<div role="button" id="range" aria-label="More" style="width:110px;height:32px"><span>1–50</span></div>"#
+        list.newer = ""
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "none")
     }
 
     @Test func aDisabledNewerButtonStillCounts() async throws {
@@ -532,5 +571,145 @@ struct PagerButtonsTests {
         list.extra = #"<div style="display:flex;gap:4px"><span>1–20 of 40</span><div role="button" id="newer2" aria-label="Newer" style="width:32px;height:32px"></div><div role="button" id="older2" aria-label="Older" style="width:32px;height:32px"></div></div>"#
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "ambiguous")
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct SelectAllBoxTests {
+    private func list(toolbar: String) -> String {
+        """
+        <div role="main" style="position:absolute;left:250px;top:60px;width:1000px;height:500px">
+          <div style="display:flex;align-items:center;height:40px">\(toolbar)</div>
+          <div style="height:400px;overflow-y:auto">
+            <table role="grid"><tr><td><span role="checkbox" id="row" style="display:block;width:20px;height:20px"></span></td><td>row</td></tr></table>
+          </div>
+        </div>
+        """
+    }
+
+    private let box = #"<div role="button" aria-label="Select" aria-haspopup="true"><span role="checkbox" id="all" style="display:block;width:20px;height:20px"></span></div>"#
+
+    @Test func findsGmailsCheckboxNotARows() async throws {
+        let page = try await TestPage(list(toolbar: box))
+        #expect(try await page.found("L.selectAllBox()") == "all")
+    }
+
+    @Test(arguments: ["선택", "Выбрать", "Auswählen"])
+    func findsItLabelledInOtherLanguages(label: String) async throws {
+        let page = try await TestPage(list(toolbar: box.replacingOccurrences(of: "Select", with: label)))
+        #expect(try await page.found("L.selectAllBox()") == "all")
+    }
+
+    @Test func findsItByStructureInALanguageItDoesntKnow() async throws {
+        let page = try await TestPage(list(toolbar: box.replacingOccurrences(of: "Select", with: "เลือก")))
+        #expect(try await page.found("L.selectAllBox()") == "all")
+    }
+
+    @Test func aLoneCheckboxElsewhereIsNotTaken() async throws {
+        // No Select button, no label, on the right: not enough to press.
+        let page = try await TestPage(list(toolbar: #"<div style="flex:1"></div><span role="checkbox" id="other" style="display:block;width:20px;height:20px"></span>"#))
+        #expect(try await page.found("L.selectAllBox()") == "none")
+    }
+
+    @Test func twoLikeItAreAmbiguous() async throws {
+        let page = try await TestPage(list(toolbar: box + box.replacingOccurrences(of: #"id="all""#, with: #"id="all2""#)))
+        #expect(try await page.found("L.selectAllBox()") == "ambiguous")
+    }
+
+    @Test func countsTheRowsTicked() async throws {
+        let page = try await TestPage(list(toolbar: box))
+        let counts = try await page.run("""
+            document.getElementById('row').setAttribute('aria-checked', 'true');
+            const c = L.rowChecks(L.mailList()); return [c.all, c.ticked];
+            """) as? [Int]
+        #expect(counts == [1, 1])
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct ReadButtonTests {
+    private func page(toolbar: String, rows: String = "") -> String {
+        """
+        <div role="banner"><div role="button" id="bannerRead" aria-label="Mark as read" style="width:32px;height:32px"></div></div>
+        <div role="main" style="position:absolute;left:250px;top:60px;width:1000px;height:500px">
+          <div style="display:flex;align-items:center;height:40px">\(toolbar)</div>
+          <div style="height:400px;overflow-y:auto">
+            <table role="grid"><tr><td>row</td><td>\(rows)</td></tr></table>
+          </div>
+        </div>
+        """
+    }
+
+    private func button(_ id: String, act: String?, label: String?) -> String {
+        let act = act.map { #" act="\#($0)""# } ?? ""
+        let label = label.map { #" title="\#($0)""# } ?? ""
+        return #"<div role="button" id="\#(id)"\#(act)\#(label) style="width:32px;height:32px"></div>"#
+    }
+
+    @Test func findsReadAndUnreadByActAndLabel() async throws {
+        let html = page(toolbar: button("read", act: "1", label: "Mark as read") + button("unread", act: "2", label: "Mark as unread"))
+        let loaded = try await TestPage(html)
+        #expect(try await loaded.found("L.readButton(true)") == "read")
+        #expect(try await loaded.found("L.readButton(false)") == "unread")
+    }
+
+    @Test(arguments: [("읽음으로 표시", "읽지 않음으로 표시"), ("Als gelesen markieren", "Als ungelesen markieren"),
+                      ("Marquer comme lu", "Marquer comme non lu")])
+    func tellsReadFromUnreadByLabelAlone(read: String, unread: String) async throws {
+        let loaded = try await TestPage(page(toolbar: button("read", act: nil, label: read) + button("unread", act: nil, label: unread)))
+        #expect(try await loaded.found("L.readButton(true)") == "read")
+        #expect(try await loaded.found("L.readButton(false)") == "unread")
+    }
+
+    @Test func findsItByGmailsActionInALanguageItDoesntKnow() async throws {
+        let loaded = try await TestPage(page(toolbar: button("unread", act: "2", label: "ทำเครื่องหมายว่ายังไม่อ่าน")))
+        #expect(try await loaded.found("L.readButton(false)") == "unread")
+        #expect(try await loaded.found("L.readButton(true)") == "none")
+    }
+
+    @Test func aRowsOwnButtonOrTheHeadersIsNotTaken() async throws {
+        // Nothing selected: only a row's hover button (inside the list) says Mark as read.
+        let loaded = try await TestPage(page(toolbar: "", rows: button("rowRead", act: "1", label: "Mark as read")))
+        #expect(try await loaded.found("L.readButton(true)") == "none")
+    }
+
+    @Test func aWronglyLabelledActIsNotTaken() async throws {
+        // act says read, the label says unread: they disagree, nothing is pressed.
+        let loaded = try await TestPage(page(toolbar: button("odd", act: "1", label: "Mark as unread")))
+        #expect(try await loaded.found("L.readButton(true)") == "none")
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct SearchFieldTests {
+    private let header = #"""
+        <header role="banner">
+          <form role="search"><input id="q" name="q" aria-label="Search mail" style="width:400px;height:30px"></form>
+        </header>
+        """#
+    private let compose = #"<div role="main"><form><input id="to" name="to" aria-label="To" style="width:300px"><input id="subject" placeholder="Search terms" style="width:300px"></form></div>"#
+
+    @Test func findsGmailsSearchField() async throws {
+        let page = try await TestPage(header + compose)
+        #expect(try await page.found("L.searchField()") == "q")
+    }
+
+    @Test(arguments: ["메일 검색", "Поиск в почте", "E-Mails durchsuchen"])
+    func findsItLabelledInOtherLanguages(label: String) async throws {
+        let page = try await TestPage(header.replacingOccurrences(of: "Search mail", with: label))
+        #expect(try await page.found("L.searchField()") == "q")
+    }
+
+    @Test func findsItByStructureInALanguageItDoesntKnow() async throws {
+        let page = try await TestPage(header.replacingOccurrences(of: "Search mail", with: "ค้นหาอีเมล"))
+        #expect(try await page.found("L.searchField()") == "q")
+    }
+
+    @Test func aFieldInThePagesContentIsNotTaken() async throws {
+        let page = try await TestPage(compose)
+        #expect(try await page.found("L.searchField()") == "none")
     }
 }

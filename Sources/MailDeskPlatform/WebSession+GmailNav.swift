@@ -39,6 +39,23 @@ extension WebSession {
             in: nil, in: .gmailNav, completionHandler: nil)
     }
 
+    /// ⌘F: the keyboard goes to the page (it may be in the sidebar), into Gmail's search field.
+    public func focusSearch() {
+        guard role == .main else { return }
+        webView.window?.makeFirstResponder(webView)
+        webView.callAsyncJavaScript(
+            "window.__mailDeskNav && window.__mailDeskNav.focusSearch()", arguments: [:],
+            in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
+    /// Mail's ⇧⌘U: Gmail's "Mark as read" or "Mark as unread", whichever it offers.
+    public func toggleRead() {
+        guard role == .main else { return }
+        webView.callAsyncJavaScript(
+            "window.__mailDeskNav && window.__mailDeskNav.toggleRead()", arguments: [:],
+            in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
     /// Hands a click on a macOS notification back to the Gmail notification it showed (see
     /// `Scripts.notificationShim`); Gmail then opens the mail.
     public func clickNotification(_ note: String) {

@@ -189,7 +189,9 @@ and an account folding away stays a group until it has folded. Rows added to a g
 unfolded jump too, and the folders first appear (the system ones) with the menu's status, its
 labels a moment later: a group unfolds once its folders have held still for 0.5 s (2 s at most). Selection changes count only
 from a click or key press (`byUser`), because the List moves its selection by itself when rows
-change.
+change. ⌘1–9 also puts the keyboard in the sidebar (`sidebarFocusRequests` → `@FocusState`), on
+the folder shown (the Inbox by default). There ↑ ↓ only move an outline (the view's `cursor`,
+kept apart from the selection: selecting loads each folder passed) and Return opens the row.
 
 ### Platform (`Sources/MailDeskPlatform/`)
 
@@ -258,16 +260,36 @@ change.
     width from the mail list, which shrinks and comes back. So the current layout is known only
     once the panel has been open, not at load. With "Show reading pane" off Gmail asks to reload
     instead; that is left to Gmail (its own Reload still shows no pane, ⌘R does).
-  - **Quick settings** (gear): opens the same panel and scrolls to the reading pane options.
+  - **Settings** (toolbar gear): Gmail's full settings (`#settings/general`), not the quick
+    settings panel.
   - **Pages of the mail list**: Gmail shows its list a page at a time, with a small pager far from
     where the list ends. The end of the list's scroll area gets an "Older mail" button and its top
     a "Newer mail" one (only for pages that exist); the script reports the pager (`pager`: Gmail's
     range text, which buttons can be pressed) for the toolbar's range and ‹ › and the View menu's
     ⌥⌘← / ⌥⌘→ (`PagerViewModel`, `GmailPage.turnPage`). All press Gmail's own buttons, found by
-    the locator (labels, the "1–50 of n" beside them, the pair above the list's scroll area);
+    the locator (mostly by place: a pair of icon buttons above the list's scroll area with the
+    "1–50 of n" on their left; labels count less, and Korean's aren't used: its inbox says
+    이전 for older, its search results 이전 결과 for newer);
     either page is shown from the top (Gmail keeps a page it showed before where it was left). Checked every 2 s and after a
     location change, since Gmail redraws the list on its own. (Paging by scrolling on past the
     end was tried and dropped: an invisible rule, and macOS's momentum tail made it unreliable.)
+  - **⌘A** in the mail list selects every conversation on the page (as in Mail), by pressing
+    Gmail's select-all checkbox (the locator's `selectAllBox`: above the list's scroll area,
+    inside the Select popup button, labelled Select) until every row is ticked. In a
+    conversation (or the reading pane after a click there; a location change goes back to the
+    list) it selects the text of the message clicked last, else the newest: the largest block
+    in the message without an `[email]` (the header), not the whole page. Typing in a field it
+    is left alone. The page gets ⌘A before the Edit menu, so Select All runs whenever the
+    script leaves it.
+  - **Esc** with rows ticked in the list clears them (Gmail's select-all checkbox again); left
+    to Gmail while typing or while a menu or dialog of its is open.
+  - **⌘F** (Message menu, Search Mail): Gmail's search field (the locator's `searchField`: a
+    text field in the header's search form, `q`, labelled Search), its text selected. Taken by
+    a key monitor in `AppDelegate` before the menus (Edit's Find would search the page's text),
+    so it works from the sidebar too.
+  - **⇧⌘U** (Message menu, as in Mail): Gmail's "Mark as read" if it offers it (something
+    selected or open is unread), else "Mark as unread" (the locator's `readButton`: Gmail's
+    `act` 1/2 or the label, not a row's hover buttons).
   - Navigation sets `location.hash`.
 - **`GmailSettingPage.swift`**: reads Gmail's "Desktop notifications": loads `#settings/general`
   in a hidden web view and reads the checked radio of the group the locator finds (Gmail's
@@ -286,12 +308,13 @@ change.
 ### App (`Sources/MailDesk/`)
 
 - **`MailDeskApp.swift`**: the `@main` app with one `Window` (id `main`) and `Settings`.
-  `AppDelegate` takes `mailto:` Apple Events, starts the coordinator, and maps a mouse's
-  back/forward buttons over the page to `goBack`/`goForward` (WKWebView ignores them).
-  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
+  `AppDelegate` takes `mailto:` Apple Events, starts the coordinator, maps a mouse's
+  back/forward buttons over the page to `goBack`/`goForward` (WKWebView ignores them), and
+  takes ⌘F in the main window for Gmail's search.
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
 - **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar`, `WebViewHost` (moves the
   selected account's long-lived web view in, never recreates it), and the toolbar (back/forward,
-  notification setup "!", the list's range and ‹ ›, reading pane, quick settings, New Message). Without accounts the detail
+  notification setup "!", the list's range and ‹ ›, reading pane, Gmail settings, New Message). Without accounts the detail
   is `WelcomeView` (a picture of made-up accounts around the app icon, three lines, Add Account),
   the sidebar folds away and the toolbar keeps only back/forward.
 - **`NotificationSetupView.swift`**: the yellow toolbar "!" explains what is off and opens System

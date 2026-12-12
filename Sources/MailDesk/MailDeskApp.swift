@@ -64,6 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated { AppServices.shared.coordinator.start() }
         installMouseHistoryButtons()
+        installSearchShortcut()
     }
 
     /// Back from System Settings: whether notifications are allowed now.
@@ -77,6 +78,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
               let url = URL(string: text), url.scheme?.lowercased() == "mailto" else { return }
         MainActor.assumeIsolated { AppServices.shared.coordinator.compose(mailto: url) }
+    }
+
+    /// ⌘F in the main window goes to Gmail's search field, wherever the keyboard is (also the
+    /// sidebar). Taken before the menus, whose Find would search the page's text instead.
+    private func installSearchShortcut() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+                  event.charactersIgnoringModifiers?.lowercased() == "f" else { return event }
+            let windowNumber = event.windowNumber
+            let handled = MainActor.assumeIsolated { () -> Bool in
+                let model = AppServices.shared.windowModels.window
+                guard let webView = (model.selectedPage as? WebSession)?.webView,
+                      webView.window?.windowNumber == windowNumber else { return false }
+                model.focusSearch()
+                return true
+            }
+            return handled ? nil : event
+        }
     }
 
     /// WKWebView ignores a mouse's back and forward (thumb) buttons; over the main page they
@@ -129,6 +148,16 @@ struct MenuCommands: Commands {
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
                 .disabled(!pager.canShowOlder)
             Divider()
+        }
+
+        CommandMenu("Message") {
+            Button("Search Mail") { model.focusSearch() }
+                .keyboardShortcut("f")
+                .disabled(!model.hasSelectedPage)
+            Divider()
+            Button("Mark as Read or Unread") { model.toggleRead() }
+                .keyboardShortcut("u", modifiers: [.command, .shift])
+                .disabled(!model.hasSelectedPage)
         }
 
         CommandMenu("Account") {

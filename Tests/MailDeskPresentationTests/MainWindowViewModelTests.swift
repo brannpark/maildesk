@@ -34,7 +34,7 @@ struct MainWindowViewModelTests {
     @Test func noAccountsMakeEveryActionANoOp() {
         let (model, world) = make([])
         model.compose()
-        model.showQuickSettings()
+        model.showAllSettings()
         model.reload()
         model.goBack()
         model.goForward()
@@ -129,6 +129,9 @@ struct MainWindowViewModelTests {
         #expect(model.selectedAccountID == c)
         model.select(index: 0)
         #expect(model.selectedAccountID == a)
+        // Each moves the keyboard to the sidebar, also for the account already shown.
+        model.select(index: 0)
+        #expect(model.sidebarFocusRequests == 3)
     }
 
     @Test(arguments: [-1, 3, 9, Int.min, Int.max])
@@ -137,6 +140,14 @@ struct MainWindowViewModelTests {
         model.select(index: index)
         #expect(model.selectedAccountID == b)
         #expect(world.accountStore.lastSelection == b)
+        #expect(model.sidebarFocusRequests == 0)
+    }
+
+    @Test func otherWaysOfSwitchingLeaveTheKeyboardWhereItIs() {
+        let (model, _) = make()
+        model.selectNext()
+        model.selectPrevious()
+        #expect(model.sidebarFocusRequests == 0)
     }
 
     @Test func nextAndPreviousWrapAround() {
@@ -163,23 +174,27 @@ struct MainWindowViewModelTests {
         // Accounts, but no page yet (before launch finished).
         #expect(model.selectedPage == nil)
         #expect(!model.hasSelectedPage)
-        model.showQuickSettings()
+        model.showAllSettings()
         model.reload()
         model.goBack()
         model.goForward()
         model.goToInbox()
+        model.toggleRead()
+        model.focusSearch()
         #expect(world.factory.made.isEmpty)
 
         let page = try #require(world.showSelected())
         #expect(model.selectedPage === page)
         #expect(model.hasSelectedPage)
-        model.showQuickSettings()
+        model.showAllSettings()
         model.reload()
         model.goBack()
         model.goForward()
         model.goToInbox()
-        #expect(page.calls == [.load(GmailLinks.inbox), .showQuickSettings, .reload, .goBack, .goForward,
-                               .load(GmailLinks.inbox)])
+        model.toggleRead()
+        model.focusSearch()
+        #expect(page.calls == [.load(GmailLinks.inbox), .openMailbox("#settings/general"), .reload, .goBack, .goForward,
+                               .load(GmailLinks.inbox), .toggleRead, .focusSearch])
     }
 
     @Test func pageActionsGoToTheSelectedAccountsPageOnly() throws {

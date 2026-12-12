@@ -96,6 +96,6 @@ struct ElementFingerprintTests {
     @Test func elementNamesAreStable() {
         // Stored and sent by the page script under these names.
         #expect(PageElement.allCases.map(\.rawValue) ==
-                ["settingsButton", "readingPaneOptions", "menuButton", "notificationOptions", "olderPageButton"])
+                ["settingsButton", "readingPaneOptions", "menuButton", "notificationOptions", "olderPageButton", "selectAllBox", "readButton", "searchField"])
     }
 }

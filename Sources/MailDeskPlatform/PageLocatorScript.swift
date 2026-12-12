@@ -36,11 +36,22 @@ extension Scripts {
         desktopNotifications: ['desktop notifications', '데스크톱 알림', '데스크탑 알림', 'уведомления на рабочем столе',
                                'デスクトップ通知', '桌面通知', 'desktop-benachrichtigungen', 'notifications sur le bureau',
                                'notificaciones de escritorio', 'notificações na área de trabalho', 'notifiche desktop'],
-        // Gmail's list pager. Korean says 이전 ("previous") for older mail and 다음 for newer.
-        olderPage: ['older', '이전', 'более старые', 'старые', '古い', '更早', '较早', '較舊', 'ältere',
+        // Gmail's list pager. Korean isn't listed: its inbox says 이전 ("previous") for older mail
+        // and 다음 ("next") for newer, its search results the other way round (이전 결과 for
+        // newer). Where the buttons sit tells them apart.
+        olderPage: ['older', 'более старые', 'старые', '古い', '更早', '较早', '較舊', 'ältere',
                     'plus ancien*', 'más antiguo*', 'mais antig*', 'più vecch*', 'ouder*'],
-        newerPage: ['newer', '다음', 'более новые', 'новые', '新しい', '较新', '較新', 'neuere',
+        newerPage: ['newer', 'более новые', 'новые', '新しい', '较新', '較新', 'neuere',
                     'plus récent*', 'más reciente*', 'mais recente*', 'più recent*', 'nieuwer*'],
+        markRead: ['mark as read', '읽음으로 표시', 'отметить как прочитанное', '既読にする', '标记为已读', '標示為已讀',
+                   'als gelesen markieren', 'marquer comme lu', 'marcar como leído', 'marcar como lida', 'segna come già letto'],
+        markUnread: ['mark as unread', '읽지 않음으로 표시', 'отметить как непрочитанное', '未読にする', '标记为未读', '標示為未讀',
+                     'als ungelesen markieren', 'marquer comme non lu', 'marcar como no leído', 'marcar como não lida',
+                     'segna come da leggere'],
+        search: ['search', 'search mail', '검색', '메일 검색', 'поиск', '検索', '搜索', '搜尋', 'suchen', 'rechercher',
+                 'buscar', 'pesquisar', 'cerca'],
+        select: ['select', '선택', 'выбрать', '選択', '选择', '選取', 'auswählen', 'sélectionner',
+                 'seleccionar', 'selecionar', 'seleziona', 'selecteren'],
         off: ['off', '사용 안함', '사용 안 함', '끄기', 'выкл*', 'откл*', 'オフ', '关闭', '關閉', 'aus',
               'désactiv*', 'desactivad*', 'desativad*', 'disattivat*'],
       };
@@ -231,9 +242,11 @@ extension Scripts {
           .sort((x, y) => y.r.right - x.r.right).map(x => x.b)[0] || null;
       }
 
-      // The pager's two buttons above the mail list, and its range text: older mail (on the right) and newer. Found
-      // by their labels, the range beside them and their being a pair; the newer is the older's
-      // left neighbour. Disabled ones count (the first page's newer).
+      // The pager's two buttons above the mail list, and its range text: older mail (on the
+      // right) and newer, its left neighbour. Found mostly by place: a pair of icon buttons with
+      // the range ("1–50 of n", sometimes a menu button of its own) on their left; labels count
+      // less (Gmail words them differently in the inbox and in search results). Disabled ones
+      // count (the first page's newer).
       function pagerButtons(remembered) {
         const list = mailList();
         const area = list && scrollArea(list);
@@ -242,22 +255,91 @@ extension Scripts {
         const main = list.closest('[role="main"]'), top = rect(area).top;
         const buttons = [...main.querySelectorAll('[role="button"], button')]
           .filter(b => visible(b) && rect(b).bottom <= top + 4 && !area.contains(b));
+        // The range right before the pair (`b` and its left neighbour), no other button between:
+        // the button after the pager (search results have a split pane toggle there) also has
+        // an icon button on its left and the range further on.
+        const pairRange = b => {
+          const n = leftNeighbor(b, buttons);
+          const t = n && rangeLeftOf(n);
+          if (!t) return null;
+          const from = rect(t).right, to = rect(n).left;
+          const between = buttons.some(x => x !== n && !x.contains(t) && rect(x).left >= from - 4 && rect(x).right <= to + 4);
+          return between ? null : t;
+        };
         const result = pick(buttons, [
-          { name: 'label', weight: 4, test: b => says(labelText(b), 'olderPage') },
-          { name: 'newerLabel', weight: -4, test: b => says(labelText(b), 'newerPage') },
-          { name: 'range', weight: 3, test: b => !!rangeLeftOf(b) },
-          { name: 'pair', weight: 2, test: b => !!leftNeighbor(b, buttons) },
-          { name: 'pairLabel', weight: 2, test: b => { const n = leftNeighbor(b, buttons); return !!n && says(labelText(n), 'newerPage'); } },
-          { name: 'iconSized', weight: 1, test: iconSized },
+          { name: 'iconPair', weight: 4, test: b => { const n = leftNeighbor(b, buttons); return !!n && iconSized(b) && iconSized(n); } },
+          { name: 'range', weight: 3, test: b => !!pairRange(b) },
+          { name: 'label', weight: 2, test: b => says(labelText(b), 'olderPage') },
+          { name: 'newerLabel', weight: -2, test: b => says(labelText(b), 'newerPage') },
+          { name: 'pairLabel', weight: 1, test: b => { const n = leftNeighbor(b, buttons); return !!n && says(labelText(n), 'newerPage'); } },
           { name: 'rightSide', weight: 1, test: b => rect(b).left > rect(main).left + rect(main).width / 2 },
         ], { threshold: 6, margin: 2, remembered });
         if (!result.found) return result;
         const older = result.found, newer = leftNeighbor(older, buttons);
-        if (!newer) return { ...result, found: null, outcome: 'none' };
-        return { ...result, found: { older, newer, range: rangeLeftOf(older) } };
+        // The newer is an icon button too, not the range's menu button beside a lone arrow.
+        if (!newer || !iconSized(newer)) return { ...result, found: null, outcome: 'none' };
+        return { ...result, found: { older, newer, range: pairRange(older) } };
       }
 
       const isDisabled = b => b.getAttribute('aria-disabled') === 'true' || b.disabled === true;
+
+      // The checkbox above the mail list that selects every conversation on the page: in the
+      // toolbar over the list's scroll area (not a row's), usually inside Gmail's "Select" popup
+      // button (its arrow offers All, None, Read…), on the left.
+      function selectAllBox() {
+        const list = mailList();
+        const area = list && scrollArea(list);
+        if (!area) return { found: null, outcome: 'none', via: [], ranked: [] };
+        const main = list.closest('[role="main"]'), top = rect(area).top;
+        const boxes = [...main.querySelectorAll('[role="checkbox"], input[type="checkbox"]')]
+          .filter(b => visible(b) && rect(b).bottom <= top + 4 && !area.contains(b));
+        const button = b => b.closest('[role="button"]');
+        return pick(boxes, [
+          { name: 'aboveList', weight: 2, test: () => true },
+          { name: 'selectButton', weight: 2, test: b => { const p = button(b); return !!p && p.hasAttribute('aria-haspopup'); } },
+          { name: 'label', weight: 2, test: b => says(labelText(b), 'select') || (!!button(b) && says(labelText(button(b)), 'select')) },
+          { name: 'leftSide', weight: 1, test: b => rect(b).left < rect(main).left + rect(main).width / 3 },
+          { name: 'checkboxSized', weight: 1, test: b => rect(b).width <= 32 && rect(b).height <= 32 },
+        ], { threshold: 5, margin: 2 });
+      }
+
+      // Gmail's "Mark as read" (`read` true) or "Mark as unread" button for what is selected or
+      // open: in the list's toolbar (shown once mail is selected) or the conversation's. Gmail
+      // names its actions with `act` (1 read, 2 unread) in every language. Not a row's own
+      // hover buttons, and none while hidden.
+      function readButton(read) {
+        const list = mailList(), area = list && scrollArea(list);
+        const buttons = [...document.querySelectorAll('[role="button"], button')]
+          .filter(b => visible(b) && !(area && area.contains(b)) && !b.closest('[role="banner"], header, [role="dialog"]'));
+        const own = read ? 'markRead' : 'markUnread', other = read ? 'markUnread' : 'markRead';
+        return pick(buttons, [
+          { name: 'act', weight: 4, test: b => b.getAttribute('act') === (read ? '1' : '2') },
+          { name: 'label', weight: 4, test: b => says(labelText(b), own) },
+          { name: 'otherLabel', weight: -6, test: b => says(labelText(b), other) },
+          { name: 'iconSized', weight: 1, test: iconSized },
+        ], { threshold: 4, margin: 2 });
+      }
+
+      // Gmail's search field in its header: a text field in a search form (`q`), labelled
+      // Search mail. Not a field in the page's own content.
+      function searchField() {
+        const fields = [...document.querySelectorAll('input:not([type]), input[type="text"], input[type="search"], [role="combobox"], [role="searchbox"]')]
+          .filter(e => visible(e) && !e.disabled);
+        return pick(fields, [
+          { name: 'form', weight: 3, test: e => !!e.closest('form, [role="search"]') },
+          { name: 'q', weight: 2, test: e => e.getAttribute('name') === 'q' },
+          { name: 'label', weight: 3, test: e => says(labelText(e) + ' ' + norm(e.getAttribute('placeholder')), 'search') },
+          { name: 'header', weight: 2, test: e => !!e.closest('[role="banner"], header') },
+          { name: 'inMain', weight: -4, test: e => !!e.closest('[role="main"], [role="dialog"]') },
+        ], { threshold: 5, margin: 2 });
+      }
+
+      // The list's rows' checkboxes, and how many are ticked.
+      function rowChecks(list) {
+        const boxes = [...list.querySelectorAll('[role="checkbox"], input[type="checkbox"]')];
+        const ticked = boxes.filter(b => b.getAttribute('aria-checked') === 'true' || b.checked === true).length;
+        return { all: boxes.length, ticked };
+      }
 
       // MARK: Radio groups
 
@@ -372,7 +454,7 @@ extension Scripts {
 
       return {
         WORDS, PANE_MODES, says, fingerprint, similarity, pick, logo, settingsButton, menuButton,
-        mailList, scrollArea, pagerButtons, isDisabled,
+        mailList, scrollArea, pagerButtons, isDisabled, selectAllBox, rowChecks, readButton, searchField,
         radioGroups, radioLabel, paneMode, readingPaneOptions, readingPaneSetting, notificationOptions,
       };
     })();

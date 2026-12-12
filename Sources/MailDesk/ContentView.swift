@@ -21,6 +21,7 @@ struct ContentView: View {
     let models: WindowModels
     @ObservedObject private var model: MainWindowViewModel
     @State private var columns = NavigationSplitViewVisibility.all
+    @FocusState private var sidebarFocused: Bool
 
     init(models: WindowModels) {
         self.models = models
@@ -31,7 +32,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            AccountSidebar(model: models.sidebar)
+            AccountSidebar(model: models.sidebar, focused: $sidebarFocused)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } detail: {
             detail
@@ -41,6 +42,11 @@ struct ContentView: View {
         // An empty sidebar only repeats the welcome screen's Add Account: fold it away until
         // there is an account, then bring it back.
         .onAppear { if !model.hasAccounts { columns = .detailOnly } }
+        // ⌘1–9: the keyboard goes to the sidebar, on the folder shown (arrows walk the folders).
+        .onChange(of: model.sidebarFocusRequests) {
+            if columns == .detailOnly { withAnimation { columns = .all } }
+            sidebarFocused = true
+        }
         .onChange(of: model.hasAccounts) { _, hasAccounts in
             withAnimation { columns = hasAccounts ? .all : .detailOnly }
         }
@@ -81,11 +87,11 @@ struct ContentView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    model.showQuickSettings()
+                    model.showAllSettings()
                 } label: {
-                    Label("Gmail Quick Settings", systemImage: "gearshape")
+                    Label("Gmail Settings", systemImage: "gearshape")
                 }
-                .help("Gmail Quick Settings (density, inbox type, reading pane)")
+                .help("Gmail Settings")
                 .disabled(!model.hasSelectedPage)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -189,6 +195,12 @@ struct ReadingPaneControl: View {
 /// only, so page updates don't re-render the web view column.
 struct AccountSidebar: View {
     @ObservedObject var model: SidebarViewModel
+    /// The keyboard is in the list (⌘1–9 puts it there).
+    var focused: FocusState<Bool>.Binding
+    /// The row the arrow keys are on, outlined; Return opens it. The arrows don't select (each
+    /// folder would load as they pass), so this is kept apart from the selection; nil starts
+    /// from the selected row.
+    @State private var cursor: SidebarItem?
     @State private var newName = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Accounts drawn as a disclosure group (unfolded, or folding away), and those unfolded.
@@ -229,6 +241,11 @@ struct AccountSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .focused(focused)
+        .onKeyPress(keys: [.upArrow, .downArrow, .return]) { press in
+            keyPressed(press.key, rows: rowsInOrder(groups))
+        }
+        .onChange(of: focused.wrappedValue) { if !focused.wrappedValue { cursor = nil } }
         .onAppear { follow(groups, animated: false) }
         .onChange(of: groups.map { "\($0.id)\($0.isFoldable)\($0.isExpanded)" }) {
             follow(model.groups, animated: !reduceMotion)
@@ -271,8 +288,46 @@ struct AccountSidebar: View {
         Binding(get: { model.selection }, set: { item in
             let event = NSApp.currentEvent
             let byUser = event.map { [.leftMouseDown, .leftMouseUp, .keyDown].contains($0.type) } ?? false
+            if byUser { cursor = nil }
             model.select(item, byUser: byUser)
         })
+    }
+
+    /// The rows as drawn, top to bottom: each account, then its folders while unfolded.
+    private func rowsInOrder(_ groups: [SidebarViewModel.AccountGroup]) -> [SidebarItem] {
+        groups.flatMap { group in
+            [SidebarItem.account(group.id)] + (expanded.contains(group.id) ? group.folders.map(\.item) : [])
+        }
+    }
+
+    /// ↑ ↓ move the outline; Return opens the outlined row, as a click would.
+    private func keyPressed(_ key: KeyEquivalent, rows: [SidebarItem]) -> KeyPress.Result {
+        let current = cursor.flatMap(rows.firstIndex(of:)) ?? model.selection.flatMap(rows.firstIndex(of:))
+        switch key {
+        case .upArrow, .downArrow:
+            guard !rows.isEmpty else { return .ignored }
+            let step = key == .upArrow ? -1 : 1
+            let next = current.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
+            cursor = rows[next]
+            return .handled
+        case .return:
+            guard let cursor else { return .ignored }
+            self.cursor = nil
+            model.select(cursor, byUser: true)
+            return .handled
+        default:
+            return .ignored
+        }
+    }
+
+    /// The keyboard's row, outlined while the list has the keyboard.
+    private func outlined(_ item: SidebarItem) -> some View {
+        RoundedRectangle(cornerRadius: 6)
+            .strokeBorder(Color.accentColor, lineWidth: 2)
+            .padding(.horizontal, -6)
+            .padding(.vertical, -2)
+            .opacity(focused.wrappedValue && cursor == item ? 1 : 0)
+            .allowsHitTesting(false)
     }
 
     /// Unfolds what the model unfolds. An account that is no longer foldable (another one was
@@ -333,27 +388,34 @@ struct AccountSidebar: View {
             )) {
                 ForEach(group.folders) { folder in
                     mailboxRow(folder)
+                        .overlay { outlined(folder.item) }
                         .tag(folder.item)
                         .moveDisabled(true)
                 }
             } label: {
                 accountRow(group.account)
+                    .overlay { outlined(.account(group.id)) }
                     .tag(SidebarItem.account(group.id))
                     .contextMenu { menu(for: group.account) }
             }
         } else {
             accountRow(group.account)
+                .overlay { outlined(.account(group.id)) }
                 .tag(SidebarItem.account(group.id))
                 .contextMenu { menu(for: group.account) }
         }
     }
+
+    /// Room between the selected account's disclosure triangle and its avatar (the list leaves
+    /// about 2 pt); every account row and folder steps in by it, so they stay lined up.
+    private static let accountInset: CGFloat = 4
 
     private func mailboxRow(_ row: SidebarViewModel.MailboxRow) -> some View {
         HStack(spacing: 6) {
             Label(row.name, systemImage: row.icon)
                 .lineLimit(1)
                 // Indented under the account's name; nested labels step in further.
-                .padding(.leading, 22 + CGFloat(row.depth) * 14)
+                .padding(.leading, Self.accountInset + 22 + CGFloat(row.depth) * 14)
             Spacer(minLength: 4)
             UnreadBadge(text: row.unread)
         }
@@ -382,6 +444,7 @@ struct AccountSidebar: View {
             .redacted(reason: .placeholder)
             Spacer(minLength: 4)
         }
+        .padding(.leading, Self.accountInset)
         .phaseAnimator([false, true]) { row, dim in
             row.opacity(dim ? 0.45 : 1)
         } animation: { _ in .easeInOut(duration: 0.8) }
@@ -409,10 +472,15 @@ struct AccountSidebar: View {
                         .help("\(reason). Gmail's own menu stays visible.")
                 }
             }
+            // The disclosure triangle lines up with the label's first baseline, the name, high
+            // above the avatar's middle. Moved so the triangle (centred about 4 pt above the
+            // baseline) sits at the row's middle.
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             Spacer(minLength: 4)
             UnreadBadge(text: row.unread)
         }
         .padding(.vertical, 3)
+        .padding(.leading, Self.accountInset)
         .help(row.help)
     }
 

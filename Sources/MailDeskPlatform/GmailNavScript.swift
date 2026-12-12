@@ -571,6 +571,147 @@ extension Scripts {
             return list ? 'ok' : 'no new page';
           }
 
+          // MARK: ⌘A
+          //
+          // ⌘A selects every conversation on the page while the list is what the user is in, as
+          // in Mail, by Gmail's own select-all checkbox (found by the locator, checked by its
+          // effect). Reading a conversation (or in the reading pane after clicking there: the
+          // last click tells the list from the pane when both show), it selects the text of the
+          // message clicked last, not the whole page with Gmail's menus and toolbars. Typing in a
+          // field it is left alone. The page sees ⌘A before the Edit menu does, so the menu's
+          // Select All runs whenever this leaves it.
+          let clickedInList = true, lastClick = null;
+          document.addEventListener('pointerdown', e => {
+            lastClick = e.target instanceof Element ? e.target : null;
+            const list = L.mailList(), area = list && L.scrollArea(list);
+            if (!area || !(e.target instanceof Element)) { clickedInList = false; return; }
+            // The list's rows, or its toolbar above them.
+            const toolbar = !!e.target.closest('[role="main"]')
+              && e.target.getBoundingClientRect().bottom <= area.getBoundingClientRect().top + 4;
+            clickedInList = area.contains(e.target) || toolbar;
+          }, { capture: true, passive: true });
+          // Another folder or conversation (also from the sidebar): back to the list.
+          window.addEventListener('hashchange', () => { clickedInList = true; });
+
+          const typing = () => {
+            const e = document.activeElement;
+            return !!e && (e.isContentEditable || /^(input|textarea|select)$/i.test(e.tagName));
+          };
+
+          // Ticks every row through Gmail's checkbox. "ok", or why not (left to the Edit menu).
+          function selectAllMail() {
+            const list = L.mailList();
+            if (!list) return 'no list';
+            const result = L.selectAllBox();
+            report('selectAllBox', result);
+            if (!result.found) return 'not found';
+            const rows = () => L.rowChecks(list);
+            if (rows().all > 0 && rows().ticked === rows().all) return 'ok';
+            // Some rows ticked: Gmail's checkbox clears them first, so a second press ticks all.
+            for (let i = 0; i < 2 && rows().ticked < rows().all; i++)
+              for (const type of ['mousedown', 'mouseup', 'click'])
+                result.found.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+            return rows().ticked === rows().all ? 'ok' : 'no effect';
+          }
+
+          // The message to select in the conversation shown (its messages are found as the
+          // loading cover's `drawn` finds them): the one clicked last, else the newest (Gmail
+          // shows it unfolded at the end).
+          function messageToSelect() {
+            const conversations = [...document.querySelectorAll('[role="main"] [role="list"]')]
+              .filter(l => l.querySelector(':scope > [role="listitem"]') && l.getBoundingClientRect().height > 0);
+            if (!conversations.length) return null;
+            const clicked = lastClick && lastClick.isConnected ? lastClick : null;
+            let item = clicked && clicked.closest('[role="listitem"]');
+            if (!item || !conversations.some(l => l.contains(item))) {
+              const conversation = conversations.find(l => clicked && l.contains(clicked)) || conversations[0];
+              const items = conversation.querySelectorAll(':scope > [role="listitem"]');
+              item = items[items.length - 1];
+            }
+            return messageBody(item) || item;
+          }
+
+          // A message's text without its header: the largest block in it that holds no address
+          // (Gmail marks the sender's and recipients' with `email`). Only lengths are compared.
+          function messageBody(item) {
+            let best = null, most = 0;
+            for (const block of item.querySelectorAll('div')) {
+              if (block.querySelector('[email]') || block.getBoundingClientRect().height === 0) continue;
+              const length = (block.textContent || '').length;
+              if (length > most) { best = block; most = length; }
+            }
+            return best;
+          }
+
+          function selectText(element) {
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+          }
+
+          window.addEventListener('keydown', e => {
+            if (!e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat) return;
+            if (e.code !== 'KeyA' && (e.key || '').toLowerCase() !== 'a') return;
+            if (typing()) return;
+            if (clickedInList && L.mailList()) {
+              if (selectAllMail() === 'ok') { e.preventDefault(); e.stopPropagation(); }
+              return;
+            }
+            const message = messageToSelect();
+            if (message) { selectText(message); e.preventDefault(); e.stopPropagation(); }
+          }, { capture: true });
+
+          // Esc clears the rows ticked in the list, by Gmail's select-all checkbox (with some or
+          // all ticked it clears them). Left to Gmail while typing, or while one of its menus or
+          // dialogs is open (Esc closes those), and when nothing is ticked.
+          function clearSelection() {
+            const list = L.mailList();
+            if (!list || L.rowChecks(list).ticked === 0) return 'nothing ticked';
+            const open = [...document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"]')]
+              .some(e => e.getBoundingClientRect().height > 0);
+            if (open) return 'menu open';
+            const result = L.selectAllBox();
+            report('selectAllBox', result);
+            if (!result.found) return 'not found';
+            for (const type of ['mousedown', 'mouseup', 'click'])
+              result.found.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+            return L.rowChecks(list).ticked === 0 ? 'ok' : 'no effect';
+          }
+
+          window.addEventListener('keydown', e => {
+            if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typing()) return;
+            if (clearSelection() === 'ok') { e.preventDefault(); e.stopPropagation(); }
+          }, { capture: true });
+
+          // ⌘F: Gmail's search field, its text selected to type over.
+          function focusSearch() {
+            const result = L.searchField();
+            report('searchField', result);
+            if (!result.found) return 'not found';
+            result.found.focus();
+            if (typeof result.found.select === 'function') result.found.select();
+            return document.activeElement === result.found ? 'ok' : 'no effect';
+          }
+
+          // MARK: Read and unread
+
+          // As Mail's ⇧⌘U: what is selected (or open) becomes read if any of it is unread, else
+          // unread. Gmail's toolbar already offers exactly that one of its two buttons.
+          function toggleRead() {
+            for (const read of [true, false]) {
+              const result = L.readButton(read);
+              if (!result.found) continue;
+              report('readButton', result);
+              for (const type of ['mousedown', 'mouseup', 'click'])
+                result.found.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+              return read ? 'read' : 'unread';
+            }
+            report('readButton', { outcome: 'none', via: [] });
+            return 'not found';
+          }
+
           // Gmail changes the list on its own (a folder, a search, new mail): look again now and
           // then, and soon after anything that may have changed it.
           setInterval(updatePager, 2000);
@@ -588,6 +729,8 @@ extension Scripts {
             showNotificationSetting,
             setReadingPane,
             turnPage,
+            toggleRead,
+            focusSearch,
             setEnabled(value) {
               enabled = value;
               if (enabled) start();

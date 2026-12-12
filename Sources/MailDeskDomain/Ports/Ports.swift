@@ -80,6 +80,10 @@ public protocol GmailPage: AnyObject {
     func showNotificationSetting()
     /// Shows the mail list's next page of older mail, or of newer mail, by Gmail's own pager.
     func turnPage(older: Bool)
+    /// Puts the keyboard in Gmail's search field.
+    func focusSearch()
+    /// Marks what is selected or open as read if any of it is unread, else as unread (Mail's ⇧⌘U).
+    func toggleRead()
     /// Hands a click on a macOS notification back to the Gmail notification it showed.
     func clickNotification(_ note: String)
     func setGmailMenuInSidebar(_ enabled: Bool)
