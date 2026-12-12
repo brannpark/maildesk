@@ -93,7 +93,11 @@ On first launch MailDesk asks to send notifications; allow it to hear about new 
 ## Privacy and security
 
 - MailDesk talks only to Google: the Gmail and Google sign-in pages you see, and Gmail's unread
-  feed for accounts that aren't open. There are no analytics, no tracking and no other servers.
+  feed for accounts that aren't open. There are no analytics, no tracking and no other servers,
+  with one exception you choose:
+- Update checks are off until you agree (MailDesk asks once; Settings changes it). When on,
+  MailDesk asks GitHub once a day for the latest release's version number, with nothing about
+  you, your accounts or your mail. A new version opens its download page in your browser.
 - Each account's cookies and data live in a separate WebKit store inside MailDesk's sandbox.
   Signing out clears it; removing an account deletes it.
 - MailDesk reads two things from Gmail: the left menu (folder and label names and their unread

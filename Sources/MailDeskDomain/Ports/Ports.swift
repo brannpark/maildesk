@@ -42,6 +42,19 @@ public protocol Preferences: AnyObject {
     var skipGmailNotificationReminder: Bool { get set }
     /// The tutorial was shown (it starts by itself only once; default off).
     var tutorialSeen: Bool { get set }
+    /// MailDesk asks GitHub once a day for a new version (default off: the user is asked once).
+    var checkForUpdates: Bool { get set }
+    /// The user was asked whether to check for updates (default off).
+    var askedAboutUpdates: Bool { get set }
+    /// A version the user chose not to be told about again (nil: none).
+    var skippedUpdate: String? { get set }
+}
+
+/// The latest released version of MailDesk.
+@MainActor
+public protocol UpdateSource: AnyObject {
+    /// nil when it couldn't be found out (offline, an unexpected answer).
+    func latestVersion() async -> AppVersion?
 }
 
 /// What Gmail's page elements looked like when the page script last found them, kept across
@@ -195,6 +208,12 @@ public protocol Dialogs: AnyObject {
     func remindGmailNotificationsOff(accountNames: [String]) -> (openSettings: Bool, dontAskAgain: Bool)
     /// - Returns: whether to open System Settings, and whether not to ask again.
     func remindSystemNotificationsOff() -> (openSettings: Bool, dontAskAgain: Bool)
+    /// - Returns: whether MailDesk may check for updates.
+    func askToCheckForUpdates() -> Bool
+    /// - Returns: whether to open the download page, and whether not to tell about this version again.
+    func announceUpdate(version: String, current: String) -> (download: Bool, skip: Bool)
+    func tellUpToDate(version: String)
+    func tellUpdateCheckFailed()
 }
 
 /// Where the use cases write what happened; the account is named by its sidebar position.

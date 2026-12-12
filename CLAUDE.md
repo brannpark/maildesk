@@ -116,7 +116,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   en/ko/ru), `PageTitle`/`UnreadTally`/`FeedSummary`/`NewMailDetector`/`MailNotice`, `PagePool`,
   `IdlePages`, `Appearance`, `DownloadName`, `OrphanStores`, `SignInCookies`.
 - **Ports** (`Ports/Ports.swift`): storage, `Clock`, `GmailPage` and its factory, `WebsiteDataStores`,
-  `UnreadFeedSource`, `GmailSettingReader`, `NoticeCenter`, `DockBadge`, `LinkOpener`,
+  `UnreadFeedSource`, `UpdateSource`, `GmailSettingReader`, `NoticeCenter`, `DockBadge`, `LinkOpener`,
   `AppWindows`, `Dialogs`, `EventLog`, `PageElementMemory`. All `@MainActor`; time always comes from `Clock` (tests use
   a fake one).
 - **Problem report**: `ProblemsInteractor` keeps this run's `ActionFailure`s (what the page
@@ -165,6 +165,13 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
     update from before the tutorial); Help › MailDesk Tutorial at any time; every step can skip
     the rest. The launch's notification alerts wait until it is neither due nor shown
     (`untilOver`), so they don't cover it.
+  - `UpdatesInteractor`: new versions. Off until the user agrees: asked once
+    (`askedAboutUpdates`), a minute after there is an account and the tutorial is over; then
+    `checkForUpdates` (Settings) checks once a day while running, and MailDesk › Check for
+    Updates… at any time (it also says "up to date" or that GitHub didn't answer). A newer
+    `AppVersion` (plain numbers only; tags like `v1.0-beta` aren't versions) is announced with
+    Download… (the latest release's page in the browser: the sandboxed, ad-hoc signed app can't
+    replace itself), Later, or Skip this version (`skippedUpdate`, not told again by itself).
   - `PageLoading`: the cover over a main page from `load`/`reload` until the page script sees the
     mail list's rows on screen (`drawn`) plus 0.1 s; else the Gmail menu probe's
     `active`/`unavailable` plus 1 s, or 3 s after a title with the address when the probe is off.
@@ -182,7 +189,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, the Settings keys; the element
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, `checkForUpdates`, `askedAboutUpdates`, `skippedUpdate`, the Settings keys; the element
   fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
@@ -192,6 +199,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   (`learned` fingerprints, `locate` outcomes for the log) and the fingerprints' plist/JSON form.
 - `CrashDiagnostics.swift`: MetricKit's crash diagnostics JSON → `CrashSummary` (exception and
   signal names, termination reason, the crashed thread's frames as "binary + offset").
+- `GitHubReleases.swift`: the update check's one request (api.github.com's latest release, no
+  cookies); only a 200 from api.github.com, a published release's `tag_name`, is read.
 - `UnreadFeedClient.swift`: the feed request with that store's mail.google.com cookies attached by
   hand (no header injection), through `HTTPFetching`; only a 200 from mail.google.com counts.
   `ClientIdentity.userAgent`: Safari's (Google sign-in refuses WKWebView's).
@@ -366,7 +375,8 @@ focus; `focusMailList`), or just the page where no list is shown.
 ## Conventions and constraints
 
 - Privacy and security are features (README "Privacy and security"). No analytics, no extra network
-  requests, no Web Inspector. Gmail's pages are read in two places only, Gmail's menu (folder and
+  requests (the one exception, the update check, asks GitHub for a version number only after
+  the user agreed), no Web Inspector. Gmail's pages are read in two places only, Gmail's menu (folder and
   label names, unread numbers) for the sidebar and the Desktop notifications setting, each in its
   own content world. New mail's sender and subject come only from Gmail's own notifications and
   the unread feed, for Notification Center. Message text is never read, and nothing leaves the Mac. Keep the sandbox entitlements minimal (network client,

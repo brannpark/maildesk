@@ -150,6 +150,9 @@ final class MemoryPreferences: Preferences {
     var skipNotificationReminder = false
     var skipGmailNotificationReminder = false
     var tutorialSeen = false
+    var checkForUpdates = false
+    var askedAboutUpdates = false
+    var skippedUpdate: String?
 }
 
 // MARK: Pages
@@ -370,6 +373,22 @@ final class FakeDialogs: Dialogs {
         systemReminders += 1
         return systemAnswer
     }
+    var updateAnswer = true
+    var announceAnswer = (download: false, skip: false)
+    private(set) var updateQuestions = 0
+    private(set) var announced: [(version: String, current: String)] = []
+    private(set) var upToDate: [String] = []
+    private(set) var checkFailures = 0
+    func askToCheckForUpdates() -> Bool {
+        updateQuestions += 1
+        return updateAnswer
+    }
+    func announceUpdate(version: String, current: String) -> (download: Bool, skip: Bool) {
+        announced.append((version, current))
+        return announceAnswer
+    }
+    func tellUpToDate(version: String) { upToDate.append(version) }
+    func tellUpdateCheckFailed() { checkFailures += 1 }
 }
 
 @MainActor

@@ -66,6 +66,7 @@ struct PlatformAssembly: Assembly {
             GmailSettingPage(stores: try r.resolve(), memory: try r.resolve(),
                              pageLog: try r.resolve(EventLog.self, name: "gmailPage"))
         }
+        try container.register(UpdateSource.self) { _ in GitHubReleases(http: URLSessionHTTP()) }
         try container.register(UnreadFeedSource.self) { r in
             UnreadFeedClient(http: URLSessionHTTP(), log: try r.resolve(EventLog.self, name: "unreadFeed"))
         }
@@ -107,6 +108,13 @@ struct DomainAssembly: Assembly {
                 log: try r.resolve(EventLog.self, name: "notifications"),
                 gmailNotificationsOff: { [weak setup] id in setup?.gmailOff.contains(id) == true })
         }
+        try container.register(UpdatesInteractor.self) { r in
+            let coordinator: AppCoordinator = try r.resolve()
+            return UpdatesInteractor(
+                source: try r.resolve(), preferences: try r.resolve(), dialogs: try r.resolve(), links: try r.resolve(),
+                accounts: coordinator.accounts, tutorial: coordinator.tutorial, clock: try r.resolve(),
+                log: try r.resolve(EventLog.self, name: "pages"), currentVersion: AboutTheApp.current().version)
+        }
         try container.register(AppCoordinator.self) { r in
             let coordinator = AppCoordinator(
                 accounts: try r.resolve(), pages: try r.resolve(), unread: try r.resolve(), theme: try r.resolve(),
@@ -139,7 +147,8 @@ struct PresentationAssembly: Assembly {
             NotificationSetupViewModel(coordinator: try r.resolve())
         }
         try container.register(SettingsViewModel.self) { r in
-            SettingsViewModel(preferences: try r.resolve(), coordinator: try r.resolve(), defaultApp: try r.resolve())
+            SettingsViewModel(preferences: try r.resolve(), coordinator: try r.resolve(), defaultApp: try r.resolve(),
+                              updates: try r.resolve())
         }
     }
 }

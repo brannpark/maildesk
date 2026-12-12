@@ -387,12 +387,34 @@ private struct Refused: LocalizedError {
 private struct Plain: Error {}
 
 @MainActor
+private final class FakeUpdateSource: UpdateSource {
+    func latestVersion() async -> AppVersion? { AppVersion("2.0") }
+}
+
+@MainActor
 struct SettingsViewModelTests {
     private func make() -> (SettingsViewModel, World, FakeDefaultEmailApp) {
         let world = World(accounts: [Account(id: a), Account(id: b)])
         let app = FakeDefaultEmailApp()
-        return (SettingsViewModel(preferences: world.preferences, coordinator: world.coordinator, defaultApp: app),
+        let updates = UpdatesInteractor(
+            source: FakeUpdateSource(), preferences: world.preferences, dialogs: world.dialogs, links: world.links,
+            accounts: world.accounts, tutorial: world.coordinator.tutorial, clock: world.clock, log: world.log,
+            currentVersion: "1.0")
+        return (SettingsViewModel(preferences: world.preferences, coordinator: world.coordinator, defaultApp: app,
+                                  updates: updates),
                 world, app)
+    }
+
+    @Test func updateChecksAreASettingAndAMenuItem() async {
+        let (model, world, _) = make()
+        #expect(!model.checkForUpdates)
+        model.checkForUpdates = true
+        // Chosen here, it isn't asked about any more.
+        #expect(world.preferences.checkForUpdates && world.preferences.askedAboutUpdates)
+        model.checkForUpdates = false
+        #expect(!model.checkForUpdates && !world.preferences.checkForUpdates)
+        await model.checkForUpdatesNow()
+        #expect(world.dialogs.announced.map(\.version) == ["2.0"])
     }
 
     @Test func readsThePreferences() {

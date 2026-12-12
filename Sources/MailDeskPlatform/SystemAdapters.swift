@@ -246,4 +246,39 @@ public final class AlertDialogs: Dialogs {
         let choice = alert.runModal()
         return (choice == .alertFirstButtonReturn, alert.suppressionButton?.state == .on)
     }
+
+    public func askToCheckForUpdates() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Check for updates automatically?")
+        alert.informativeText = String(localized: "MailDesk can ask GitHub once a day whether a new version is out. Only that question is sent: nothing about you, your accounts or your mail. You can change this in Settings.")
+        alert.addButton(withTitle: String(localized: "Check Automatically"))
+        alert.addButton(withTitle: String(localized: "Don't Check"))
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    public func announceUpdate(version: String, current: String) -> (download: Bool, skip: Bool) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "MailDesk \(version) is available")
+        alert.informativeText = String(localized: "You have \(current). The download page opens in your browser; install it as you did MailDesk the first time.")
+        alert.addButton(withTitle: String(localized: "Download…"))
+        alert.addButton(withTitle: String(localized: "Later"))
+        alert.showsSuppressionButton = true
+        alert.suppressionButton?.title = String(localized: "Skip this version")
+        let choice = alert.runModal()
+        return (choice == .alertFirstButtonReturn, alert.suppressionButton?.state == .on)
+    }
+
+    public func tellUpToDate(version: String) {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "MailDesk is up to date")
+        alert.informativeText = String(localized: "Version \(version) is the latest.")
+        alert.runModal()
+    }
+
+    public func tellUpdateCheckFailed() {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Couldn't check for updates")
+        alert.informativeText = String(localized: "GitHub didn't answer. Try again later.")
+        alert.runModal()
+    }
 }

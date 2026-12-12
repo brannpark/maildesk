@@ -145,6 +145,9 @@ public final class DefaultsPreferences: Preferences {
         public static let skipNotificationReminder = "skipNotificationReminder"
         public static let skipGmailNotificationReminder = "skipGmailNotificationReminder"
         public static let tutorialSeen = "tutorialSeen"
+        public static let checkForUpdates = "checkForUpdates"
+        public static let askedAboutUpdates = "askedAboutUpdates"
+        public static let skippedUpdate = "skippedUpdate"
     }
 
     private let defaults: UserDefaults
@@ -166,6 +169,22 @@ public final class DefaultsPreferences: Preferences {
     public var gmailMenuInSidebar: Bool {
         get { flag(Key.gmailMenuInSidebar, default: true) }
         set { defaults.set(newValue, forKey: Key.gmailMenuInSidebar) }
+    }
+
+    public var checkForUpdates: Bool {
+        get { flag(Key.checkForUpdates, default: false) }
+        set { defaults.set(newValue, forKey: Key.checkForUpdates) }
+    }
+
+    public var askedAboutUpdates: Bool {
+        get { flag(Key.askedAboutUpdates, default: false) }
+        set { defaults.set(newValue, forKey: Key.askedAboutUpdates) }
+    }
+
+    /// Only a version is kept; anything else stored there is read as none.
+    public var skippedUpdate: String? {
+        get { (defaults.object(forKey: Key.skippedUpdate) as? String).flatMap(AppVersion.init)?.description }
+        set { defaults.set(newValue.flatMap(AppVersion.init)?.description, forKey: Key.skippedUpdate) }
     }
 
     public var tutorialSeen: Bool {

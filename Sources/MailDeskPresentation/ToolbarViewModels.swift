@@ -131,11 +131,29 @@ public final class SettingsViewModel: ObservableObject {
     private let preferences: Preferences
     private let coordinator: AppCoordinator
     private let defaultApp: DefaultEmailApp
+    private let updates: UpdatesInteractor
 
-    public init(preferences: Preferences, coordinator: AppCoordinator, defaultApp: DefaultEmailApp) {
+    public init(preferences: Preferences, coordinator: AppCoordinator, defaultApp: DefaultEmailApp,
+                updates: UpdatesInteractor) {
         self.preferences = preferences
         self.coordinator = coordinator
         self.defaultApp = defaultApp
+        self.updates = updates
+    }
+
+    /// Asks GitHub once a day (the next round, or the next launch, picks it up).
+    public var checkForUpdates: Bool {
+        get { preferences.checkForUpdates }
+        set {
+            objectWillChange.send()
+            preferences.checkForUpdates = newValue
+            preferences.askedAboutUpdates = true
+        }
+    }
+
+    /// MailDesk › Check for Updates…
+    public func checkForUpdatesNow() async {
+        await updates.checkNow()
     }
 
     public var composeInWindow: Bool {

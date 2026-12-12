@@ -362,7 +362,7 @@ struct ConfirmationStoreTests {
 /// The flags, with their keys (shared with the Settings view's @AppStorage) and defaults.
 enum Flag: CaseIterable, Sendable {
     case composeInWindow, openLinksInChrome, gmailMenuInSidebar, skipNotificationReminder,
-         skipGmailNotificationReminder, tutorialSeen
+         skipGmailNotificationReminder, tutorialSeen, checkForUpdates, askedAboutUpdates
 
     var key: String {
         switch self {
@@ -372,13 +372,16 @@ enum Flag: CaseIterable, Sendable {
         case .skipNotificationReminder: "skipNotificationReminder"
         case .skipGmailNotificationReminder: "skipGmailNotificationReminder"
         case .tutorialSeen: "tutorialSeen"
+        case .checkForUpdates: "checkForUpdates"
+        case .askedAboutUpdates: "askedAboutUpdates"
         }
     }
 
     var defaultValue: Bool {
         switch self {
         case .composeInWindow, .gmailMenuInSidebar: true
-        case .openLinksInChrome, .skipNotificationReminder, .skipGmailNotificationReminder, .tutorialSeen: false
+        case .openLinksInChrome, .skipNotificationReminder, .skipGmailNotificationReminder, .tutorialSeen,
+             .checkForUpdates, .askedAboutUpdates: false
         }
     }
 
@@ -390,6 +393,8 @@ enum Flag: CaseIterable, Sendable {
         case .skipNotificationReminder: \.skipNotificationReminder
         case .skipGmailNotificationReminder: \.skipGmailNotificationReminder
         case .tutorialSeen: \.tutorialSeen
+        case .checkForUpdates: \.checkForUpdates
+        case .askedAboutUpdates: \.askedAboutUpdates
         }
     }
 }
@@ -402,6 +407,24 @@ struct PreferencesTests {
         #expect(DefaultsPreferences.Key.gmailMenuInSidebar == Flag.gmailMenuInSidebar.key)
         #expect(DefaultsPreferences.Key.skipNotificationReminder == Flag.skipNotificationReminder.key)
         #expect(DefaultsPreferences.Key.skipGmailNotificationReminder == Flag.skipGmailNotificationReminder.key)
+    }
+
+    @Test func onlyAVersionIsKeptAsSkipped() {
+        withScratchDefaults { defaults in
+            let preferences = DefaultsPreferences(defaults: defaults)
+            #expect(preferences.skippedUpdate == nil)
+            preferences.skippedUpdate = "v1.2.0"
+            #expect(preferences.skippedUpdate == "1.2.0")
+            preferences.skippedUpdate = "1.2 <beta>"
+            #expect(preferences.skippedUpdate == nil && defaults.object(forKey: "skippedUpdate") == nil)
+            preferences.skippedUpdate = "2.0"
+            preferences.skippedUpdate = nil
+            #expect(preferences.skippedUpdate == nil)
+            for damaged: Any in [42, "nonsense", ["1.0"]] {
+                defaults.set(damaged, forKey: "skippedUpdate")
+                #expect(preferences.skippedUpdate == nil)
+            }
+        }
     }
 
     @Test(arguments: Flag.allCases)

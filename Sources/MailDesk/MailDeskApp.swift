@@ -46,7 +46,7 @@ struct MailDeskApp: App {
         .commands {
             SidebarCommands()
             MenuCommands(model: services.windowModels.window, pager: services.windowModels.pager,
-                         problems: services.windowModels.problems)
+                         problems: services.windowModels.problems, settings: services.settings)
         }
 
         Settings {
@@ -66,6 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
             AppServices.shared.coordinator.start()
+            (try? AppServices.shared.container.resolve(UpdatesInteractor.self))?.start()
             (try? AppServices.shared.container.resolve(CrashWatch.self))?.start()
         }
         installMouseHistoryButtons()
@@ -141,8 +142,12 @@ struct MenuCommands: Commands {
     @ObservedObject var model: MainWindowViewModel
     @ObservedObject var pager: PagerViewModel
     let problems: ProblemReportViewModel
+    let settings: SettingsViewModel
 
     var body: some Commands {
+        CommandGroup(after: .appInfo) {
+            Button("Check for Updates…") { Task { await settings.checkForUpdatesNow() } }
+        }
         CommandGroup(replacing: .help) {
             // Opens a new GitHub issue in the browser, filled in; nothing is sent from here.
             Button("MailDesk Tutorial") { model.showTutorial() }
@@ -243,6 +248,12 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text("For notifications with sender and subject, turn on Desktop notifications in each account's Gmail settings (General).")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Check for updates", isOn: $model.checkForUpdates)
+            } footer: {
+                Text("Once a day MailDesk asks GitHub for the latest version number. Nothing else is sent.")
                     .foregroundStyle(.secondary)
             }
         }
