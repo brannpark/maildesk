@@ -73,8 +73,11 @@ struct TutorialPanel: View {
             }
             HStack {
                 if model.step != .finish {
+                    // Secondary text, not a link: the accent colour reads weakly on the dark card,
+                    // and skipping shouldn't stand out more than going on.
                     Button("Skip Tutorial") { model.skipTutorial() }
-                        .buttonStyle(.link)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
                 }
                 Spacer()
                 if model.waitsForKeys {
