@@ -21,7 +21,11 @@ public final class AppCoordinator {
     private let links: LinkOpener
     private let preferences: Preferences
     private let clock: Clock
+    private let log: EventLog
     private var launched = false
+    /// The account whose page is on screen, and the countdowns of the others' pages.
+    private var shownID: UUID?
+    private var idleTimers: [UUID: Task<Void, Never>] = [:]
     private var explainedOneAccountRule = false
     private var subscriptions: Set<AnyCancellable> = []
     /// Background work started here (store deletion, launch checks), so tests can wait for it.
@@ -29,7 +33,7 @@ public final class AppCoordinator {
 
     public init(accounts: AccountsInteractor, pages: PagesInteractor, unread: UnreadInteractor,
                 theme: ThemeInteractor, setup: NotificationSetupInteractor, stores: WebsiteDataStores,
-                windows: AppWindows, dialogs: Dialogs, links: LinkOpener, preferences: Preferences, clock: Clock) {
+                windows: AppWindows, dialogs: Dialogs, links: LinkOpener, preferences: Preferences, clock: Clock, log: EventLog) {
         self.accounts = accounts
         self.pages = pages
         self.unread = unread
@@ -41,6 +45,7 @@ public final class AppCoordinator {
         self.links = links
         self.preferences = preferences
         self.clock = clock
+        self.log = log
     }
 
     /// Called once the app has finished launching: web pages are made only from then on.
@@ -69,9 +74,50 @@ public final class AppCoordinator {
     }
 
     private func show(_ id: UUID) {
+        idleTimers.removeValue(forKey: id)?.cancel()
+        if let previous = shownID, previous != id { startIdleTimer(previous) }
+        shownID = id
         unread.pageOpened(id)
-        for closed in pages.show(id) { unread.pageClosed(closed) }
+        for closed in pages.show(id) { pageClosed(closed) }
         setup.accountSelected(id)
+    }
+
+    // MARK: Memory
+
+    /// The account's page went out of sight: it closes after `IdlePages.releaseAfter`, or later
+    /// if it then shows something that would be lost.
+    private func startIdleTimer(_ id: UUID) {
+        idleTimers[id]?.cancel()
+        idleTimers[id] = Task { [weak self, clock] in
+            // Selecting, closing or forgetting the account cancels this; a page that shows
+            // something that would be lost gets another round.
+            while (try? await clock.sleep(for: IdlePages.releaseAfter)) != nil {
+                guard let self else { return }
+                if self.release(id, because: "out of sight for \(Int(IdlePages.releaseAfter / 60)) min") { return }
+            }
+        }
+    }
+
+    /// macOS is short of memory: every page but the one on screen closes now.
+    public func memoryIsLow() {
+        let others = pages.pageIDs.filter { $0 != shownID }
+        for id in others.sorted(by: { $0.uuidString < $1.uuidString }) {
+            release(id, because: "memory is low")
+        }
+    }
+
+    @discardableResult
+    private func release(_ id: UUID, because reason: String) -> Bool {
+        guard pages.release(id) else { return false }
+        pageClosed(id)
+        log.note("Account \(accounts.list.position(of: id)): page closed, \(reason); \(pages.pageIDs.count) open")
+        return true
+    }
+
+    /// From now on the account is counted and notified through its feed.
+    private func pageClosed(_ id: UUID) {
+        idleTimers.removeValue(forKey: id)?.cancel()
+        unread.pageClosed(id)
     }
 
     // MARK: Accounts
@@ -122,6 +168,7 @@ public final class AppCoordinator {
     }
 
     private func forgetPage(of id: UUID) {
+        idleTimers.removeValue(forKey: id)?.cancel()
         pages.forget(id)
         unread.forget(id)
         setup.forget(id)

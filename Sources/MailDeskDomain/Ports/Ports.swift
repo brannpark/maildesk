@@ -19,10 +19,12 @@ public protocol ThemeStore: AnyObject {
     func saveThemes(_ themes: [UUID: Appearance])
 }
 
-/// Accounts confirmed to have Gmail's desktop notifications on; not checked again.
+/// Accounts confirmed to have Gmail's desktop notifications on; not checked again. And when
+/// the others were last found off, so they aren't read again at every launch.
 @MainActor
 public protocol NotificationConfirmationStore: AnyObject {
     var confirmed: Set<UUID> { get set }
+    var foundOff: [UUID: Date] { get set }
 }
 
 /// The Settings window's choices.

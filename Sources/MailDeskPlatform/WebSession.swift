@@ -1,6 +1,8 @@
 import AppKit
+import Combine
 import MailDeskData
 import MailDeskDomain
+import OSLog
 import WebKit
 
 /// A WKWebView for one account, with its delegates.
@@ -33,6 +35,11 @@ public final class WebSession: NSObject, GmailPage {
     private let relay = ScriptRelay()
     /// Popups get WebKit's configuration from their opener and must leave its handlers alone.
     private let ownsConfiguration: Bool
+    /// How long a main page takes to load: signposts for Instruments, lines for `log show`.
+    private static let signposter = OSSignposter(subsystem: OSEventLog.subsystem, category: "performance")
+    private static let timings = Logger(subsystem: OSEventLog.subsystem, category: "performance")
+    private var loadStarted: (date: Date, signpost: OSSignpostIntervalState)?
+    private var uncovered: AnyCancellable?
 
     init(accountID: UUID, role: PageRole, platform: WebPlatform, configuration: WKWebViewConfiguration? = nil) {
         self.accountID = accountID
@@ -61,6 +68,9 @@ public final class WebSession: NSObject, GmailPage {
         webView.uiDelegate = self
         history.observe(webView)
         observe()
+        uncovered = loading.$isLoading.dropFirst().removeDuplicates().filter { !$0 }.sink { [weak self] _ in
+            self?.measure("uncovered", end: true)
+        }
     }
 
     private static func configuration(store: WKWebsiteDataStore, role: PageRole,
@@ -88,13 +98,32 @@ public final class WebSession: NSObject, GmailPage {
     // MARK: GmailPage
 
     public func load(_ url: URL) {
-        if role == .main { loading.start() }
+        if role == .main { startLoading() }
         webView.load(URLRequest(url: url))
     }
 
     public func reload() {
-        if role == .main { loading.start() }
+        if role == .main { startLoading() }
         webView.reload()
+    }
+
+    private func startLoading() {
+        loading.start()
+        if let (_, signpost) = loadStarted { Self.signposter.endInterval("Gmail page", signpost) }
+        loadStarted = (Date(), Self.signposter.beginInterval("Gmail page"))
+    }
+
+    /// Notes how long since the load started; `end` closes the measurement.
+    func measure(_ event: String, end: Bool = false) {
+        guard let (date, signpost) = loadStarted else { return }
+        let seconds = Date().timeIntervalSince(date)
+        Self.timings.info("Gmail page \(event, privacy: .public) after \(seconds, format: .fixed(precision: 2)) s")
+        if end {
+            Self.signposter.endInterval("Gmail page", signpost)
+            loadStarted = nil
+        } else {
+            Self.signposter.emitEvent("Gmail page", "\(event, privacy: .public)")
+        }
     }
 
     public func goBack() { webView.goBack() }
@@ -103,6 +132,7 @@ public final class WebSession: NSObject, GmailPage {
     /// Stops the page and releases it; the session can't be used afterwards.
     public func tearDown() {
         loading.finish()
+        uncovered = nil
         observations.removeAll()
         history.stop()
         themeCheck?.cancel()

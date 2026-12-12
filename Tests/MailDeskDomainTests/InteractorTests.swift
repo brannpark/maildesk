@@ -482,6 +482,34 @@ struct PageLoadingTests {
         #expect(!loading.isLoading)
     }
 
+    /// The signs come in any order: a later, slower one doesn't hold the cover longer.
+    @Test func theEarliestDueWins() async {
+        let clock = FakeClock()
+        let loading = PageLoading(clock: clock)
+        loading.start()
+        await clock.advance(by: 2)
+        loading.finish(after: PageLoading.afterListDrawn)
+        loading.finish(after: PageLoading.afterDrawn)
+        loading.finish(after: PageLoading.afterTitle)
+        await clock.advance(by: PageLoading.afterListDrawn)
+        #expect(await eventually { !loading.isLoading })
+        #expect(await eventually { clock.sleeping == 0 })
+    }
+
+    @Test func startAgainForgetsTheEarlierDue() async {
+        let clock = FakeClock()
+        let loading = PageLoading(clock: clock)
+        loading.start()
+        await clock.advance(by: 2)
+        loading.finish(after: 0.5)
+        loading.start()
+        await clock.advance(by: 0.5)
+        #expect(loading.isLoading)
+        loading.finish(after: 1)
+        await clock.advance(by: 1)
+        #expect(await eventually { !loading.isLoading })
+    }
+
     @Test func startAgainKeepsTheFirstShownTime() async {
         let clock = FakeClock()
         let loading = PageLoading(clock: clock)

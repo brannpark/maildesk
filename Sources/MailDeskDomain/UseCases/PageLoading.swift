@@ -15,6 +15,8 @@ public final class PageLoading: ObservableObject {
     public static let timeout: TimeInterval = 20
     /// Gmail's menu probe saw the mail list: Gmail finishes drawing it in about this long.
     public static let afterDrawn: TimeInterval = 1
+    /// The page script saw the mail list's rows and the frame after them: only a moment more.
+    public static let afterListDrawn: TimeInterval = 0.1
     /// Without the probe (the menu stays in the page) the address in the title is the sign, a
     /// little before the list is drawn.
     public static let afterTitle: TimeInterval = 3
@@ -22,6 +24,8 @@ public final class PageLoading: ObservableObject {
     private let clock: Clock
     private var shownAt = Date.distantPast
     private var pending: Task<Void, Never>?
+    /// When the pending uncovering is due.
+    private var deadline = Date.distantFuture
 
     public init(clock: Clock) {
         self.clock = clock
@@ -29,6 +33,7 @@ public final class PageLoading: ObservableObject {
 
     public func start() {
         pending?.cancel()
+        pending = nil
         if !isLoading {
             isLoading = true
             shownAt = clock.now
@@ -37,21 +42,25 @@ public final class PageLoading: ObservableObject {
     }
 
     /// The page is ready (or won't be): uncover it after `delay`, and not before it has been
-    /// covered for `minimumShown`. A later call replaces an earlier one. Negative delays are 0,
-    /// longer ones than `timeout` are cut to it.
+    /// covered for `minimumShown`. The page's signs come in any order, so the earliest due
+    /// wins: a later call only brings the uncovering forward. Negative delays are 0, longer
+    /// ones than `timeout` are cut to it.
     public func finish(after delay: TimeInterval = 0) {
         guard isLoading else { return }
-        pending?.cancel()
         // NaN counts as 0, and no delay keeps the page covered past the timeout.
         let delay = delay.isNaN ? 0 : min(delay, Self.timeout)
         // A clock set back doesn't stretch the minimum.
         let shown = max(clock.now.timeIntervalSince(shownAt), 0)
         let wait = max(delay, Self.minimumShown - shown, 0)
+        let due = clock.now.addingTimeInterval(wait)
+        if pending != nil, due >= deadline { return }
+        pending?.cancel()
         guard wait > 0 else {
             pending = nil
             isLoading = false
             return
         }
+        deadline = due
         pending = Task { [weak self, clock] in
             do {
                 try await clock.sleep(for: wait)

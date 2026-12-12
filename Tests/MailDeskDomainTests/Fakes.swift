@@ -138,6 +138,7 @@ final class MemoryThemeStore: ThemeStore {
 @MainActor
 final class MemoryConfirmations: NotificationConfirmationStore {
     var confirmed: Set<UUID>
+    var foundOff: [UUID: Date] = [:]
     init(_ confirmed: Set<UUID> = []) { self.confirmed = confirmed }
 }
 
@@ -396,6 +397,7 @@ final class World {
     let windows = FakeWindows()
     let dialogs = FakeDialogs()
     let log = FakeLog()
+    let pageLog = FakeLog()
 
     let accounts: AccountsInteractor
     let pages: PagesInteractor
@@ -423,7 +425,7 @@ final class World {
                                   gmailNotificationsOff: { setup.gmailOff.contains($0) })
         coordinator = AppCoordinator(accounts: accounts, pages: pages, unread: unread, theme: theme, setup: setup,
                                      stores: stores, windows: windows, dialogs: dialogs, links: links,
-                                     preferences: preferences, clock: clock)
+                                     preferences: preferences, clock: clock, log: pageLog)
         let coordinator = coordinator
         showSetting = { coordinator.showGmailNotificationSetting($0) }
         for account in list { stores.cookies[account.id] = signedInCookies(account.id) }

@@ -274,6 +274,14 @@ struct GmailMenuMessageTests {
         #expect(GmailMenuMessage.parse(message) == nil)
     }
 
+    // MARK: The mail list drawn
+
+    @Test func drawnNeedsNothingElse() {
+        #expect(GmailMenuMessage.parse(["type": "drawn"]) == .drawn)
+        #expect(GmailMenuMessage.parse(["type": "drawn", "rows": "lots", "ms": -1]) == .drawn)
+        #expect(GmailMenuMessage.parse(["type": "Drawn"]) == nil)
+    }
+
     // MARK: Applying
 
     private let filled = GmailMenuSnapshot(status: .active, items: [item("#inbox"), item("#sent")],
@@ -327,6 +335,12 @@ struct GmailMenuMessageTests {
         var expected = filled
         expected.readingPane = .horizontal
         #expect(snapshot == expected)
+    }
+
+    @Test func drawnChangesNothing() {
+        var snapshot = filled
+        GmailMenuMessage.drawn.apply(to: &snapshot)
+        #expect(snapshot == filled)
     }
 
     /// A hostile tree ends up as a bounded, clean snapshot.

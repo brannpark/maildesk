@@ -39,6 +39,21 @@ public final class GmailSettingPage: GmailSettingReader {
       return { state: group.state, fingerprint: MailDeskLocator.fingerprint(group.radios[0]), via: result.via.join(', ') };
     """#
 
+    /// The hidden page only reads a radio: pictures, sounds, videos and fonts aren't fetched.
+    /// Compiled once (WebKit keeps it on disk); nil if WebKit refused it, then nothing is blocked.
+    private static var lightRules: WKContentRuleList??
+    private static let lightRulesSource = #"""
+      [{"trigger": {"url-filter": ".*", "resource-type": ["image", "media", "font"]}, "action": {"type": "block"}}]
+    """#
+
+    private static func loadLightRules() async -> WKContentRuleList? {
+        if let rules = lightRules { return rules }
+        let rules = try? await WKContentRuleListStore.default()?.compileContentRuleList(
+            forIdentifier: "MailDeskSettingCheckLight", encodedContentRuleList: lightRulesSource)
+        lightRules = .some(rules)
+        return rules
+    }
+
     /// On (new or important mail), off, signed out (Gmail sent the page to Google's sign-in),
     /// or nil when it couldn't be read.
     public func notificationSetting(for id: UUID) async -> GmailNotificationSetting? {
@@ -46,6 +61,7 @@ public final class GmailSettingPage: GmailSettingReader {
         configuration.websiteDataStore = stores.store(for: id)
         // Gmail would otherwise play its sounds or start a chat from here.
         configuration.mediaTypesRequiringUserActionForPlayback = .all
+        if let rules = await Self.loadLightRules() { configuration.userContentController.add(rules) }
         let webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 1200, height: 900), configuration: configuration)
         webView.customUserAgent = ClientIdentity.userAgent
         webView.isInspectable = false

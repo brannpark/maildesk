@@ -16,6 +16,23 @@ public final class SystemClock: MailDeskDomain.Clock {
     }
 }
 
+/// Tells when macOS runs short of memory, so pages out of sight can be closed before the
+/// system starts swapping or compressing Gmail's.
+@MainActor
+public final class MemoryPressureWatch {
+    public var onPressure: (() -> Void)?
+    private let source = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
+
+    public init() {
+        source.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.onPressure?() }
+        }
+        source.activate()
+    }
+
+    deinit { source.cancel() }
+}
+
 /// The unified log. Accounts appear only as their sidebar position; read with
 /// `log show --predicate 'subsystem == "io.github.brannpark.MailDesk"'`.
 @MainActor

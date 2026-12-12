@@ -55,6 +55,16 @@ public final class PagesInteractor: ObservableObject {
         return closed
     }
 
+    /// Closes the page of an account out of sight to free its memory, unless it shows something
+    /// that would be lost (`IdlePages.mayRelease`). It keeps its place among the recent ones, and
+    /// selecting it loads Gmail again. - Returns: whether the page closed.
+    @discardableResult
+    public func release(_ id: UUID) -> Bool {
+        guard pages[id] != nil, IdlePages.mayRelease(view: menus[id]?.current ?? "") else { return false }
+        close(id)
+        return true
+    }
+
     /// The account is gone or signed out: its page closes and is forgotten.
     public func forget(_ id: UUID) {
         close(id)

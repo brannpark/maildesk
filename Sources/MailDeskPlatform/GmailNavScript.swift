@@ -225,8 +225,10 @@ extension Scripts {
             return REQUIRED.every(h => hashes.has(h));
           }
 
+          // A page out of sight isn't checked (WebKit slows its timers anyway); it is when it
+          // comes back.
           function check() {
-            if (!enabled || !column) return;
+            if (!enabled || !column || document.hidden) return;
             if (stillValid()) { hideMenuButton(false); return; }
             show();
             const p = probe();
@@ -439,6 +441,34 @@ extension Scripts {
             revealRow(setting.row, toggle && !toggle.checked ? toggle : checked);
             return 'ok';
           }
+
+          document.addEventListener('visibilitychange', check);
+
+          // MARK: When the mail list is drawn
+          //
+          // The app covers the page while it loads. Rows of Gmail's mail list (a grid) or of a
+          // conversation (a list) on screen are the sign it is drawn; one frame later they are
+          // painted. Anything else (an empty folder, settings) is left to the probe's "active",
+          // which the app follows a second later.
+          (() => {
+            const ROWS = '[role="grid"] [role="row"], [role="grid"] tr, [role="list"] > [role="listitem"]';
+            const started = Date.now();
+            const timer = setInterval(() => {
+              if (Date.now() - started > 30000) { clearInterval(timer); return; }
+              const main = document.querySelector('[role="main"]');
+              if (!main) return;
+              const rows = main.querySelectorAll(ROWS);
+              let shown = false;
+              for (let i = 0; i < rows.length && i < 20 && !shown; i++) shown = rows[i].getBoundingClientRect().height > 0;
+              if (!shown) return;
+              clearInterval(timer);
+              // A page out of sight draws no frames: don't wait for one.
+              let sent = false;
+              const done = () => { if (!sent) { sent = true; post({ type: 'drawn' }); } };
+              requestAnimationFrame(() => setTimeout(done, 0));
+              setTimeout(done, 300);
+            }, 100);
+          })();
 
           window.addEventListener('hashchange', () => {
             post({ type: 'location', current: decode(location.hash || '#inbox') });

@@ -8,6 +8,8 @@ public enum GmailMenuMessage: Equatable {
     case menu(items: [GmailMenuSnapshot.Item], current: String?, language: String?)
     case location(String)
     case pane(ReadingPane)
+    /// Gmail has drawn its mail list (or whatever the main area shows) since the page loaded.
+    case drawn
 
     /// Reasons and names are cut at this length.
     static let maxText = 200
@@ -40,6 +42,8 @@ public enum GmailMenuMessage: Equatable {
             return hash(message["current"]).map(GmailMenuMessage.location)
         case "pane":
             return (message["mode"] as? String).flatMap(ReadingPane.init).map(GmailMenuMessage.pane)
+        case "drawn":
+            return .drawn
         default:
             return nil
         }
@@ -52,6 +56,7 @@ public enum GmailMenuMessage: Equatable {
         case .menu(let items, let current, let language): snapshot.apply(items: items, current: current, language: language)
         case .location(let current): snapshot.apply(items: snapshot.items, current: current, language: nil)
         case .pane(let pane): snapshot.readingPane = pane
+        case .drawn: break
         }
     }
 

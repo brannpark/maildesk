@@ -322,6 +322,39 @@ struct ConfirmationStoreTests {
             #expect(DefaultsConfirmationStore(defaults: defaults).confirmed == [idA, idB])
         }
     }
+
+    @Test func foundOffRoundTrips() {
+        withScratchDefaults { defaults in
+            let store = DefaultsConfirmationStore(defaults: defaults)
+            #expect(store.foundOff.isEmpty)
+            let when = Date(timeIntervalSince1970: 1_800_000_000.5)
+            store.foundOff = [idA: when, idB: Date(timeIntervalSince1970: 0)]
+            #expect(DefaultsConfirmationStore(defaults: defaults).foundOff == [idA: when, idB: Date(timeIntervalSince1970: 0)])
+            store.foundOff[idA] = nil
+            #expect(store.foundOff == [idB: Date(timeIntervalSince1970: 0)])
+            // The confirmed list is kept apart.
+            #expect(store.confirmed.isEmpty)
+        }
+    }
+
+    @Test(arguments: wrongTypes.filter { !($0.value is [String: String]) })
+    func damagedFoundOffIsEmpty(stored: Raw) {
+        withScratchDefaults { defaults in
+            defaults.set(stored.value, forKey: "gmailNotificationsFoundOff")
+            #expect(DefaultsConfirmationStore(defaults: defaults).foundOff.isEmpty)
+        }
+    }
+
+    /// Only entries with a UUID and a finite number of seconds count.
+    @Test func damagedFoundOffEntriesAreSkipped() {
+        withScratchDefaults { defaults in
+            defaults.set([
+                idA.uuidString: 100.0, idB.uuidString: true, idC.uuidString: "100", "nope": 5,
+                " \(idC.uuidString)": 7, UUID().uuidString: Double.infinity,
+            ] as [String: Any], forKey: "gmailNotificationsFoundOff")
+            #expect(DefaultsConfirmationStore(defaults: defaults).foundOff == [idA: Date(timeIntervalSince1970: 100)])
+        }
+    }
 }
 
 // MARK: Preferences

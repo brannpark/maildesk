@@ -75,6 +75,32 @@ struct GmailNavScriptTests {
         #expect(try await page.run("return document.querySelectorAll('[data-maildesk-hidden]').length") as? Int == 0)
     }
 
+    /// The cover lifts on the mail list's rows, also with the menu left in the page; a main
+    /// area without rows says nothing.
+    @Test(arguments: [true, false])
+    func rowsOnScreenMeanTheListIsDrawn(menuInSidebar: Bool) async throws {
+        let page = try await TestPage(Header().html + layout(), userScript: Scripts.gmailNav(enabled: menuInSidebar))
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(page.messages.of(type: "drawn").isEmpty)
+        // Rows not shown yet (Gmail builds them hidden) don't count either.
+        try await page.run("""
+            document.getElementById('main').innerHTML =
+              '<table role="grid"><tbody><tr id="r1" style="display:none"><td>…</td></tr></tbody></table>';
+            """)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(page.messages.of(type: "drawn").isEmpty)
+        try await page.run("document.getElementById('r1').style.display = ''")
+        #expect(try await page.wait(2) { page.messages.of(type: "drawn").count == 1 })
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(page.messages.of(type: "drawn").count == 1)
+    }
+
+    @Test func aConversationsMessagesAlsoCount() async throws {
+        let page = try await TestPage(#"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
+                                      userScript: Scripts.gmailNav(enabled: true))
+        #expect(try await page.wait(2) { page.messages.of(type: "drawn").count == 1 })
+    }
+
     @Test func turnedOffLeavesThePageAlone() async throws {
         let page = try await TestPage(Header().html + layout(), userScript: Scripts.gmailNav(enabled: false))
         #expect(try await page.wait { status(page) == "disabled" })

@@ -98,7 +98,7 @@ struct AppCoordinatorTests {
             let coordinator = AppCoordinator(accounts: world.accounts, pages: world.pages, unread: world.unread,
                                              theme: world.theme, setup: world.setup, stores: world.stores,
                                              windows: world.windows, dialogs: world.dialogs, links: world.links,
-                                             preferences: world.preferences, clock: world.clock)
+                                             preferences: world.preferences, clock: world.clock, log: world.pageLog)
             released = coordinator
             coordinator.start()
             world.unread.stopPolling()

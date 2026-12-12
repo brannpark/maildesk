@@ -44,6 +44,10 @@ without a visible cursor).
   signature with Resources/MailDesk.entitlements).
 - macOS 26 and arm64 only. `Package.swift` (string form `.macOS("26.0")`, so tools 5.10 and the
   Swift 5 language mode stay), `LSMinimumSystemVersion`, README and `build-app.sh` must agree.
+- Speed: `WebSession` measures each main page load (signposts and log lines, category
+  `performance`: "menu with n items", "mail list drawn", "uncovered" after n s); read with
+  `/usr/bin/log show --info --last 10m --predicate 'subsystem == "io.github.brannpark.MailDesk" AND category == "performance"'`
+  or Instruments' Points of Interest. Compare before and after a change meant to speed things up.
 - No Xcode project. Logic is verified by `swift test` (Tests/, one target per layer); the page
   scripts by `MailDeskPlatformTests` (a WKWebView on made-up pages, about 15 s); the rest of
   WebKit, AppKit and the views by building and running the app.
@@ -106,7 +110,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   page may load, see Platform), `MailboxCatalog` (sidebar folders; the system folders are listed
   here because those folded under "More" aren't in the page, named in Gmail's page language
   en/ko/ru), `PageTitle`/`UnreadTally`/`FeedSummary`/`NewMailDetector`/`MailNotice`, `PagePool`,
-  `Appearance`, `DownloadName`, `OrphanStores`, `SignInCookies`.
+  `IdlePages`, `Appearance`, `DownloadName`, `OrphanStores`, `SignInCookies`.
 - **Ports** (`Ports/Ports.swift`): storage, `Clock`, `GmailPage` and its factory, `WebsiteDataStores`,
   `UnreadFeedSource`, `GmailSettingReader`, `NoticeCenter`, `DockBadge`, `LinkOpener`,
   `AppWindows`, `Dialogs`, `EventLog`, `PageElementMemory`. All `@MainActor`; time always comes from `Clock` (tests use
@@ -118,6 +122,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   - `PagesInteractor`: Memory: only the 3 most recently selected accounts keep a page (`PagePool`;
     a Gmail page costs 0.5–1.5 GB); others are torn down and checked through the feed. Also each
     page's `GmailMenuSnapshot`, published apart (`menus`) so menu updates only re-render the sidebar.
+    `release` closes a page out of sight, unless it shows Gmail's settings or a message being
+    written (`IdlePages.mayRelease`, by its location hash).
   - `UnreadInteractor`: counts come from Gmail's page title (the inbox view only), which also
     fills `Account.email`; the feed every 60 s for accounts without a page; the Dock badge.
     New-mail notifications: an account with a page gets Gmail's own only (they follow its setting:
@@ -132,16 +138,21 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   - `NotificationSetupInteractor`: whether new mail notifications are fully set up: macOS allows
     MailDesk's, and each account's Gmail "Desktop notifications" is on (without it the account
     gets no notifications, only its count). Accounts found on are saved (`gmailNotificationsOn`)
-    and not read again. Checks are queued, one page at a time: 8 s after launch (then one alert,
-    unless `skipGmailNotificationReminder`), 10 s after selecting an account not yet read this
-    run, and after leaving Gmail's settings. Signed-out stores aren't read.
-  - `PageLoading`: the cover over a main page from `load`/`reload` until the Gmail menu probe
-    reports `active`/`unavailable` (the mail list is drawn) plus 1 s, or 3 s after a title with
-    the address when the probe is off. Leaving mail.google.com, a failed load or 20 s uncover it
-    at once; it shows for at least 0.8 s. Don't uncover on the title alone: Gmail sets it before
-    it draws, and a white page shows meanwhile.
+    and not read again; accounts found off keep the time (`gmailNotificationsFoundOff`) and count
+    as off without a read for a day (a read loads a whole Gmail page). Checks are queued, one
+    page at a time: 8 s after launch (then one alert, unless `skipGmailNotificationReminder`),
+    10 s after selecting an account not yet read this run, and after leaving Gmail's settings
+    (these two always read). Signed-out stores aren't read.
+  - `PageLoading`: the cover over a main page from `load`/`reload` until the page script sees the
+    mail list's rows on screen (`drawn`) plus 0.1 s; else the Gmail menu probe's
+    `active`/`unavailable` plus 1 s, or 3 s after a title with the address when the probe is off.
+    The earliest due wins, whatever order the signs come in. Leaving mail.google.com, a failed
+    load or 20 s uncover it at once; it shows for at least 0.8 s. Don't uncover on the title
+    alone: Gmail sets it before it draws, and a white page shows meanwhile.
   - `AppCoordinator`: ties them together: launch, what a selection, sign-in, sign-out (clears the
     store) and removal (deletes it, retried while a web view still uses it) mean for pages,
+    pages out of sight closed after 10 min (`IdlePages.releaseAfter`; another round while one
+    can't be released) and all but the shown one when macOS is short of memory (`memoryIsLow`),
     counts, themes and checks; stores that belong to no account are deleted at launch, found by
     their folder names (`WKWebsiteDataStore.allDataStoreIdentifiers` crashes inside WebKit while
     the process hasn't opened a store yet, so don't use it); compose; what pages report.
@@ -149,7 +160,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, the Settings keys; the element
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, the Settings keys; the element
   fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
@@ -218,7 +229,10 @@ the List moves its selection by itself when rows change.
     the probe then looks again quietly, less often each time (5 s up to 2 min), never at a column
     that didn't widen the list.
   - A `MutationObserver` reports folders, labels and counts; a 3 s check restores Gmail's menu if the
-    column goes or loses the required links.
+    column goes or loses the required links (skipped while the page is out of sight, run when it
+    comes back).
+  - `drawn`: rows of the mail list (`role="grid"`) or of a conversation (`role="list"`) on screen,
+    one frame later, for the loading cover.
   - Gmail's menu button (before the on-screen logo; a second logo link is off-screen) is hidden with
     the menu: `[data-ogmb]` in the early CSS, then the locator (`data-ogmb`, `aria-expanded`, its
     label, place).
@@ -237,11 +251,12 @@ the List moves its selection by itself when rows change.
   in a hidden web view and reads the checked radio of the group the locator finds (Gmail's
   `sx_ten`; else values `^…`/`""`, the row's label and an "off" option); `""` (or the radio
   labelled off) is off; read only, never changed (a redirect to accounts.google.com counts as
-  signed out).
+  signed out). A content rule list keeps that page from fetching images, media and fonts.
 - **`WebKitDataStores.swift`**: the stores. Before a web view has used a store since launch,
   `allCookies()` returns none, so its data records are listed first to make WebKit open it.
 - **`SystemAdapters.swift`**: clock, `os.Logger` (`EventLog`; accounts appear as their sidebar
-  position; categories `notifications`, `unreadFeed`, `gmailPage`), the feed's ephemeral `URLSession` (no
+  position; categories `notifications`, `unreadFeed`, `gmailPage`, `pages`), `MemoryPressureWatch`
+  (macOS memory warnings → `memoryIsLow`), the feed's ephemeral `URLSession` (no
   cookies or cache of its own, redirects refused), notifications (clicking selects the account;
   shown while MailDesk is in front), Dock badge, links (Chrome if asked), default email app,
   alerts.

@@ -43,6 +43,8 @@ struct PlatformAssembly: Assembly {
         try container.register(EventLog.self, name: "notifications") { _ in OSEventLog(category: "notifications") }
         try container.register(EventLog.self, name: "unreadFeed") { _ in OSEventLog(category: "unreadFeed") }
         try container.register(EventLog.self, name: "gmailPage") { _ in OSEventLog(category: "gmailPage") }
+        try container.register(EventLog.self, name: "pages") { _ in OSEventLog(category: "pages") }
+        try container.register(MemoryPressureWatch.self) { _ in MemoryPressureWatch() }
         try container.register(WebKitDataStores.self) { _ in WebKitDataStores() }
         try container.register(WebsiteDataStores.self) { try $0.resolve(WebKitDataStores.self) }
         try container.register(WebPlatform.self) { r in
@@ -103,12 +105,14 @@ struct DomainAssembly: Assembly {
             let coordinator = AppCoordinator(
                 accounts: try r.resolve(), pages: try r.resolve(), unread: try r.resolve(), theme: try r.resolve(),
                 setup: try r.resolve(), stores: try r.resolve(), windows: try r.resolve(), dialogs: try r.resolve(),
-                links: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve())
-            // Pages and windows report to the coordinator, which needs them first.
+                links: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve(),
+                log: try r.resolve(EventLog.self, name: "pages"))
+            // Pages, windows and the memory watch report to the coordinator, which needs them first.
             try r.resolve(WebPlatform.self).coordinator = coordinator
             try r.resolve(UserNotificationCenter.self).clicked = { [weak coordinator] id in
                 coordinator?.noticeClicked(accountID: id)
             }
+            try r.resolve(MemoryPressureWatch.self).onPressure = { [weak coordinator] in coordinator?.memoryIsLow() }
             return coordinator
         }
     }

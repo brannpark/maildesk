@@ -67,11 +67,17 @@ extension WebSession {
             return
         }
         guard let message = GmailMenuMessage.parse(body) else { return }
+        if case .drawn = message {
+            measure("mail list drawn")
+            loading.finish(after: PageLoading.afterListDrawn)
+            return
+        }
         if case .status(let status) = message {
             // The probe has seen the mail list (or given up on the layout). A second more lets
             // Gmail finish drawing it. "disabled" comes at document start, so it says nothing.
             if status.pageIsDrawn { loading.finish(after: PageLoading.afterDrawn) }
         }
+        if case .menu(let items, _, _) = message { measure("menu with \(items.count) items") }
         platform.coordinator?.menuChanged(for: accountID) { message.apply(to: &$0) }
     }
 }

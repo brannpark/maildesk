@@ -19,6 +19,10 @@ public final class NotificationSetupInteractor: ObservableObject {
 
     /// Selecting an account not yet read this run reads it this long after, once its page loaded.
     public static let checkAfterSelection: TimeInterval = 10
+    /// An account found off is taken as off at launch for this long, without loading its Gmail
+    /// settings again (that costs a whole Gmail page). Leaving Gmail's settings, or the "!",
+    /// reads it at once.
+    public static let offKnownFor: TimeInterval = 24 * 60 * 60
 
     private let accounts: AccountsInteractor
     private let stores: WebsiteDataStores
@@ -73,7 +77,7 @@ public final class NotificationSetupInteractor: ObservableObject {
     /// time. Returns once the queue, including accounts queued by other callers, is worked through.
     public func checkGmail(_ ids: [UUID]? = nil) async {
         let confirmed = confirmations.confirmed
-        let ids = ids ?? accounts.accounts.map(\.id).filter { !confirmed.contains($0) }
+        let ids = ids ?? accounts.accounts.map(\.id).filter { !confirmed.contains($0) && !knownOff($0) }
         for id in ids where !queue.contains(id) { queue.append(id) }
         if worker == nil {
             checking = true
@@ -86,6 +90,16 @@ public final class NotificationSetupInteractor: ObservableObject {
             }
         }
         await worker?.value
+    }
+
+    /// Found off recently (a date ahead of the clock doesn't count): off without reading it.
+    private func knownOff(_ id: UUID) -> Bool {
+        guard let date = confirmations.foundOff[id] else { return false }
+        let age = clock.now.timeIntervalSince(date)
+        guard age >= 0, age < Self.offKnownFor else { return false }
+        gmailOff.insert(id)
+        settled.insert(id)
+        return true
     }
 
     private func check(_ id: UUID) async {
@@ -104,11 +118,14 @@ public final class NotificationSetupInteractor: ObservableObject {
         case .on:
             gmailOff.remove(id)
             confirmations.confirmed.insert(id)
+            confirmations.foundOff[id] = nil
         case .off:
             gmailOff.insert(id)
             confirmations.confirmed.remove(id)
+            confirmations.foundOff[id] = clock.now
         case .signedOut:
             gmailOff.remove(id)
+            confirmations.foundOff[id] = nil
         }
     }
 
@@ -127,6 +144,7 @@ public final class NotificationSetupInteractor: ObservableObject {
     public func forget(_ id: UUID) {
         gmailOff.remove(id)
         confirmations.confirmed.remove(id)
+        confirmations.foundOff[id] = nil
         settled.remove(id)
         queue.removeAll { $0 == id }
     }

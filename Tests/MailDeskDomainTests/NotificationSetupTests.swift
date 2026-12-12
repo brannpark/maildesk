@@ -302,3 +302,60 @@ struct NotificationSetupTests {
         #expect(world.reader.reads == [a, b, a])
     }
 }
+
+/// Accounts found off aren't read again at every launch: that loads a whole Gmail page.
+@MainActor
+struct NotificationOffMemoryTests {
+    private func world(_ ids: [UUID] = [a, b]) -> World {
+        World(accounts: ids.map { Account(id: $0, customName: "Name") })
+    }
+
+    @Test func foundOffIsRememberedWithItsTime() async {
+        let world = world()
+        world.reader.answers = [a: .off, b: .on]
+        await world.setup.checkGmail()
+        #expect(world.confirmations.foundOff == [a: world.clock.now])
+        world.reader.answers[a] = .on
+        await world.setup.checkGmail([a])
+        #expect(world.confirmations.foundOff.isEmpty)
+    }
+
+    @Test func recentlyOffIsOffWithoutReading() async {
+        let world = world()
+        world.confirmations.foundOff = [a: world.clock.now.addingTimeInterval(-3600)]
+        world.reader.answers = [a: .on, b: .on]
+        await world.setup.checkGmail()
+        #expect(world.reader.reads == [b])
+        #expect(world.setup.gmailOff == [a])
+        // Settled: selecting it doesn't read it either.
+        world.setup.accountSelected(a)
+        await world.clock.advance(by: NotificationSetupInteractor.checkAfterSelection)
+        #expect(world.reader.reads == [b])
+        // Asked for by name (leaving Gmail's settings, the "!"), it is read.
+        await world.setup.checkGmail([a])
+        #expect(world.reader.reads == [b, a])
+        #expect(world.setup.gmailOff.isEmpty)
+    }
+
+    /// A day ago (`offKnownFor`), longer, or ahead of the clock.
+    @Test(arguments: [-86_400, -86_401, 60] as [TimeInterval])
+    func staleOrFutureTimesAreReadAgain(offset: TimeInterval) async {
+        #expect(NotificationSetupInteractor.offKnownFor == 86_400)
+        let world = world([a])
+        world.confirmations.foundOff = [a: world.clock.now.addingTimeInterval(offset)]
+        world.reader.answers = [a: .off]
+        await world.setup.checkGmail()
+        #expect(world.reader.reads == [a])
+        #expect(world.confirmations.foundOff == [a: world.clock.now])
+    }
+
+    @Test func signedOutAndForgottenDropTheTime() async {
+        let world = world()
+        world.reader.answers = [a: .off, b: .off]
+        await world.setup.checkGmail()
+        world.reader.answers[a] = .signedOut
+        await world.setup.checkGmail([a])
+        world.setup.forget(b)
+        #expect(world.confirmations.foundOff.isEmpty)
+    }
+}

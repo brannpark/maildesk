@@ -94,10 +94,12 @@ public final class DefaultsThemeStore: ThemeStore {
 }
 
 /// Accounts confirmed to have Gmail's notifications on, as sorted uuid strings under
-/// "gmailNotificationsOn".
+/// "gmailNotificationsOn"; when the others were found off, as uuid string → seconds since 1970
+/// under "gmailNotificationsFoundOff".
 @MainActor
 public final class DefaultsConfirmationStore: NotificationConfirmationStore {
     static let key = "gmailNotificationsOn"
+    static let offKey = "gmailNotificationsFoundOff"
 
     private let defaults: UserDefaults
 
@@ -112,6 +114,24 @@ public final class DefaultsConfirmationStore: NotificationConfirmationStore {
             return Set(saved.compactMap { ($0 as? String).flatMap(UUID.init(uuidString:)) })
         }
         set { defaults.set(newValue.map(\.uuidString).sorted(), forKey: Self.key) }
+    }
+
+    /// Entries with an unknown id or a time that isn't a finite number are skipped.
+    public var foundOff: [UUID: Date] {
+        get {
+            let saved = defaults.dictionary(forKey: Self.offKey) ?? [:]
+            var result: [UUID: Date] = [:]
+            for (key, value) in saved {
+                guard let id = UUID(uuidString: key), let number = value as? NSNumber,
+                      CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite else { continue }
+                result[id] = Date(timeIntervalSince1970: number.doubleValue)
+            }
+            return result
+        }
+        set {
+            let saved = Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.uuidString, $0.value.timeIntervalSince1970) })
+            defaults.set(saved, forKey: Self.offKey)
+        }
     }
 }
 
