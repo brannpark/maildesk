@@ -279,9 +279,9 @@ struct MainWindowViewModelTests {
     }
 
     @Test func titleUpdatesDontReRenderTheWindow() {
-        // Every Gmail title (each count change) reaches `AccountsInteractor.recordAddress`, whose
-        // `awaitingAddress.remove` fires objectWillChange even when nothing was waiting: the
-        // window and its menus re-render on every unread change. A Domain issue, kept visible here.
+        // Every Gmail title (each count change) reaches `AccountsInteractor.recordAddress`. It
+        // must not publish when no address was awaited, or the window and its menus would
+        // re-render on every unread change.
         let (model, world) = make()
         world.showSelected()
         let changes = Counter(model.objectWillChange)
