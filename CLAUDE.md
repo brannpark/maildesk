@@ -39,6 +39,9 @@ show made-up accounts only: take them with the demo copy, then edit names, addre
 in. Stills only: plain screen recordings were tried and dropped (blurry text, hover changes
 without a visible cursor).
 
+- `build-app.sh` signs ad-hoc with a designated requirement of the bundle id, not the default
+  code hash: otherwise every build is another app to macOS, and Notification Center drops clicks
+  on an earlier build's notifications ("Failed to find app … for response" in `usernoted`'s log).
 - `swift build` alone does **not** give a working app: notifications, `mailto:` and the sandbox
   need the signed bundle `build-app.sh` assembles (Resources/Info.plist, AppIcon.icns, ad-hoc
   signature with Resources/MailDesk.entitlements).
@@ -209,7 +212,10 @@ change.
   for the certificate; popups from it get the bar too) so the user sees who asks for the
   password. A fresh store; the account is created when Google hands over to `mail.google.com`
   signed in (that navigation is cancelled; the main window loads Gmail).
-- **`PageScripts.swift`**: `Scripts.notificationShim` (Gmail's web notifications → macOS).
+- **`PageScripts.swift`**: `Scripts.notificationShim` (Gmail's web notifications → macOS). Each
+  is named (`n1`, `n2`, …; the last 50 kept); clicking the macOS notification selects the account
+  and hands the click back to Gmail's notification (`clickNotification`), on which Gmail opens
+  the mail. Feed notifications (accounts without a page) only bring the account up.
 - **`PageLocatorScript.swift`**: `Scripts.pageLocator` (`MailDeskLocator`), how the page scripts
   find the Gmail elements they act on without depending on one detail of Gmail's markup. Each
   candidate is scored by independent signals (ARIA roles and states, form names and values, link

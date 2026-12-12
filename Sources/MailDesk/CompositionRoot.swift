@@ -109,8 +109,8 @@ struct DomainAssembly: Assembly {
                 log: try r.resolve(EventLog.self, name: "pages"))
             // Pages, windows and the memory watch report to the coordinator, which needs them first.
             try r.resolve(WebPlatform.self).coordinator = coordinator
-            try r.resolve(UserNotificationCenter.self).clicked = { [weak coordinator] id in
-                coordinator?.noticeClicked(accountID: id)
+            try r.resolve(UserNotificationCenter.self).clicked = { [weak coordinator] id, note in
+                coordinator?.noticeClicked(accountID: id, pageNote: note)
             }
             try r.resolve(MemoryPressureWatch.self).onPressure = { [weak coordinator] in coordinator?.memoryIsLow() }
             return coordinator

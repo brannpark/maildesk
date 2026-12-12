@@ -94,13 +94,26 @@ public enum GmailMenuMessage: Equatable {
 public struct GmailNotificationMessage: Equatable {
     public let title: String?
     public let body: String?
+    /// What the shim calls this notification, to hand a click back to it: a few letters and
+    /// digits, else nil.
+    public let note: String?
+
+    public init(title: String?, body: String?, note: String? = nil) {
+        self.title = title
+        self.body = body
+        self.note = note
+    }
 
     static let maxText = 500
+    static let maxNote = 32
 
     /// nil unless it is a dictionary; missing or non-text fields are nil.
     public static func parse(_ body: Any?) -> GmailNotificationMessage? {
         guard let note = body as? [String: Any] else { return nil }
         let text = { (key: String) in (note[key] as? String).map { String($0.prefix(maxText)) } }
-        return GmailNotificationMessage(title: text("title"), body: text("body"))
+        let id = (note["id"] as? String).flatMap { id in
+            !id.isEmpty && id.count <= maxNote && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } ? id : nil
+        }
+        return GmailNotificationMessage(title: text("title"), body: text("body"), note: id)
     }
 }

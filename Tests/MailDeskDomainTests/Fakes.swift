@@ -158,6 +158,7 @@ final class FakePage: GmailPage {
     enum Call: Equatable {
         case load(URL), reload, goBack, goForward, tearDown, openMailbox(String), showQuickSettings
         case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool), turnPage(older: Bool)
+        case clickNotification(String)
     }
 
     let accountID: UUID
@@ -181,6 +182,7 @@ final class FakePage: GmailPage {
     }
     func showNotificationSetting() { calls.append(.showNotificationSetting) }
     func turnPage(older: Bool) { calls.append(.turnPage(older: older)) }
+    func clickNotification(_ note: String) { calls.append(.clickNotification(note)) }
     func setGmailMenuInSidebar(_ enabled: Bool) { calls.append(.setGmailMenuInSidebar(enabled)) }
 }
 

@@ -39,6 +39,15 @@ extension WebSession {
             in: nil, in: .gmailNav, completionHandler: nil)
     }
 
+    /// Hands a click on a macOS notification back to the Gmail notification it showed (see
+    /// `Scripts.notificationShim`); Gmail then opens the mail.
+    public func clickNotification(_ note: String) {
+        guard role == .main else { return }
+        webView.callAsyncJavaScript(
+            "window.__mailDeskNotifications && window.__mailDeskNotifications.click(id)", arguments: ["id": note],
+            in: nil, in: .page, completionHandler: nil)
+    }
+
     /// Goes to Gmail's settings, General tab, at "Desktop notifications", once the page is ready.
     public func showNotificationSetting() {
         guard role == .main else { return }

@@ -234,7 +234,7 @@ public final class WebSession: NSObject, GmailPage {
     /// Only Gmail's own top-level page may raise notifications.
     private func handleNotification(_ body: Any, from frame: WKFrameInfo) {
         guard Self.isGmailMainFrame(frame), let note = GmailNotificationMessage.parse(body) else { return }
-        platform.coordinator?.gmailNotification(title: note.title, body: note.body, for: accountID)
+        platform.coordinator?.gmailNotification(title: note.title, body: note.body, note: note.note, for: accountID)
     }
 
     /// Popups stay hidden until their first page commits, so a link that turns out to belong

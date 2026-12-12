@@ -287,3 +287,41 @@ struct ListPagerTests {
     }
 }
 
+// MARK: Gmail's notifications
+
+@MainActor
+struct NotificationShimTests {
+    /// A click on the macOS notification reaches the Gmail notification as its own click, by
+    /// listener and by `onclick`, which is where Gmail opens the mail.
+    @Test func aClickComesBackToItsNotification() async throws {
+        let page = try await TestPage("<div></div>")
+        let result = try await page.run(Scripts.notificationShim + """
+
+            const clicks = [];
+            const first = new Notification('Ann', { body: 'Lunch?' });
+            first.onclick = () => clicks.push('first onclick');
+            first.addEventListener('click', () => clicks.push('first listener'));
+            const second = new Notification('Bob');
+            second.onclick = () => clicks.push('second onclick');
+            const shim = window.__mailDeskNotifications;
+            return [shim.click('n1'), shim.click('n9'), shim.click('x'), clicks.join(', '),
+                    Notification.permission];
+            """) as? [Any]
+        #expect(result?[0] as? Bool == true)
+        #expect(result?[1] as? Bool == false)
+        #expect(result?[2] as? Bool == false)
+        #expect(result?[3] as? String == "first listener, first onclick")
+        #expect(result?[4] as? String == "granted")
+    }
+
+    @Test func onlyTheLastFiftyAreKept() async throws {
+        let page = try await TestPage("<div></div>")
+        let result = try await page.run(Scripts.notificationShim + """
+
+            for (let i = 0; i < 60; i++) new Notification('n');
+            const shim = window.__mailDeskNotifications;
+            return [shim.click('n10'), shim.click('n11'), shim.click('n60')];
+            """) as? [Bool]
+        #expect(result == [false, true, true])
+    }
+}

@@ -399,6 +399,21 @@ struct AppCoordinatorTests {
         #expect(world.windows.broughtToFront == 3)
     }
 
+    @Test func clickingGmailsNotificationOpensItsMail() {
+        let world = world()
+        world.pages.openPage(for: a)
+        world.coordinator.noticeClicked(accountID: a, pageNote: "n3")
+        #expect(world.accounts.selectedID == a)
+        #expect(world.fakePage(a)?.calls.last == .clickNotification("n3"))
+        // The page that raised it is gone: the account still comes up, no page is made for it.
+        world.coordinator.noticeClicked(accountID: b, pageNote: "n4")
+        #expect(world.accounts.selectedID == b)
+        #expect(world.fakePage(b)?.calls.contains(.clickNotification("n4")) != true)
+        // A note without an account goes nowhere.
+        world.coordinator.noticeClicked(accountID: nil, pageNote: "n5")
+        #expect(world.fakePage(a)?.calls.filter { $0 == .clickNotification("n5") }.isEmpty == true)
+    }
+
     @Test func gmailNotificationSettingIsShown() {
         let world = world()
         world.coordinator.showGmailNotificationSetting(b)
@@ -417,8 +432,9 @@ struct AppCoordinatorTests {
         #expect(world.unread.tally.count(for: a) == 2)
         world.coordinator.appearanceChanged(.dark, for: a)
         #expect(world.theme.appearance == .dark)
-        world.coordinator.gmailNotification(title: "T", body: "B", for: a)
+        world.coordinator.gmailNotification(title: "T", body: "B", note: "n1", for: a)
         #expect(world.notices.posted.map(\.title) == ["T"])
+        #expect(world.notices.posted.map(\.pageNote) == ["n1"])
         world.coordinator.setGmailMenuInSidebar(false)
         #expect(!world.preferences.gmailMenuInSidebar)
     }

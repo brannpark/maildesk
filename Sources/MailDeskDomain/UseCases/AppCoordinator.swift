@@ -237,10 +237,12 @@ public final class AppCoordinator {
         dialogs.explainOneAccountPerEntry()
     }
 
-    /// A notification was clicked: its account comes up.
-    public func noticeClicked(accountID: UUID?) {
+    /// A notification was clicked: its account comes up, and a notification Gmail raised gets
+    /// the click, so Gmail opens the mail (if the page that raised it is still open).
+    public func noticeClicked(accountID: UUID?, pageNote: String? = nil) {
         if let accountID { accounts.select(accountID) }
         windows.bringMainWindowToFront()
+        if let accountID, let pageNote, let page = pages.page(for: accountID) { page.clickNotification(pageNote) }
     }
 
     /// The account comes up in the main window at Gmail's "Desktop notifications" setting.
@@ -261,8 +263,8 @@ public final class AppCoordinator {
         theme.pageAppearance(appearance, for: id)
     }
 
-    public func gmailNotification(title: String?, body: String?, for id: UUID) {
-        unread.gmailNotification(title: title, body: body, for: id)
+    public func gmailNotification(title: String?, body: String?, note: String? = nil, for id: UUID) {
+        unread.gmailNotification(title: title, body: body, note: note, for: id)
     }
 
     /// Gmail's menu changed. Leaving Gmail's settings (usually Save Changes) may have changed

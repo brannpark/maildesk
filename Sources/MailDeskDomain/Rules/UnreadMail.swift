@@ -166,12 +166,16 @@ public struct MailNotice: Equatable, Sendable {
     public let subtitle: String
     public let body: String
     public let accountID: UUID
+    /// Gmail's own notification it shows, as its page named it: clicking hands the click back to
+    /// it, and Gmail opens the mail. nil for mail told from the feed.
+    public let pageNote: String?
 
-    public init(title: String, subtitle: String, body: String, accountID: UUID) {
+    public init(title: String, subtitle: String, body: String, accountID: UUID, pageNote: String? = nil) {
         self.title = title
         self.subtitle = subtitle
         self.body = body
         self.accountID = accountID
+        self.pageNote = pageNote
     }
 
     /// One message: its sender and subject. Several: how many, and the newest.

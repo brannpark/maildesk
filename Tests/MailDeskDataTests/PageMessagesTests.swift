@@ -421,6 +421,18 @@ struct GmailNotificationMessageTests {
     @Test func readsTitleAndBody() {
         #expect(GmailNotificationMessage.parse(["title": "Ann", "body": "Lunch?", "icon": "x.png"])
             == GmailNotificationMessage(title: "Ann", body: "Lunch?"))
+        #expect(GmailNotificationMessage.parse(["title": "Ann", "id": "n12"])?.note == "n12")
+    }
+
+    /// The name a click is handed back by: short, letters and digits only.
+    @Test(arguments: [
+        Raw("", "empty"), Raw("n 1", "a space"), Raw("n1');alert(1)//", "script"), Raw("é1", "not ASCII"),
+        Raw(String(repeating: "a", count: 33), "too long"), Raw(12, "a number"), Raw(NSNull(), "null"),
+    ])
+    func unusableNoteNamesAreDropped(_ id: Raw) {
+        var message: [String: Any] = ["title": "Ann"]
+        message["id"] = id.value
+        #expect(GmailNotificationMessage.parse(message) == GmailNotificationMessage(title: "Ann", body: nil))
     }
 
     @Test(arguments: [

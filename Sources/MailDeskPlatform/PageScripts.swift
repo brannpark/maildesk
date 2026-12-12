@@ -7,11 +7,24 @@ enum Scripts {
 
     /// Gmail's desktop notifications (Settings → General) use the web Notification API, which
     /// WKWebView doesn't show. This stand-in reports permission as granted and hands each
-    /// notification to the app, which shows it as a macOS notification.
+    /// notification to the app, which shows it as a macOS notification. A click on that comes
+    /// back through `__mailDeskNotifications.click(id)` as the notification's own click event,
+    /// on which Gmail opens the mail. The last notifications are kept for that.
     static let notificationShim = """
     (() => {
       if (window.__mailDeskNotifications) return;
-      window.__mailDeskNotifications = true;
+      const shown = new Map();
+      let next = 0;
+      window.__mailDeskNotifications = {
+        click(id) {
+          const note = shown.get(id);
+          if (!note) return false;
+          const event = new Event('click', { cancelable: true });
+          note.dispatchEvent(event);
+          if (typeof note.onclick === 'function') note.onclick.call(note, event);
+          return true;
+        },
+      };
 
       const send = (note) => {
         try {
@@ -27,7 +40,10 @@ enum Scripts {
           this.tag = String(options.tag ?? '');
           this.data = options.data ?? null;
           this.onclick = this.onshow = this.onerror = this.onclose = null;
-          send({ title: this.title, body: this.body, tag: this.tag });
+          const id = 'n' + (++next);
+          shown.set(id, this);
+          if (shown.size > 50) shown.delete(shown.keys().next().value);
+          send({ title: this.title, body: this.body, tag: this.tag, id });
         }
         close() {}
         static get permission() { return 'granted'; }

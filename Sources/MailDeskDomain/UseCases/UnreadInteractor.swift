@@ -70,13 +70,13 @@ public final class UnreadInteractor: ObservableObject {
         if let count = title.inboxCount(view: view) { setCount(count, for: id) }
     }
 
-    /// Gmail raised its own desktop notification (forwarded by the page). Without a title it
-    /// says "Gmail", like Gmail's own.
-    public func gmailNotification(title: String?, body: String?, for id: UUID) {
+    /// Gmail raised its own desktop notification (forwarded by the page, which names it
+    /// `note`). Without a title it says "Gmail", like Gmail's own.
+    public func gmailNotification(title: String?, body: String?, note: String? = nil, for id: UUID) {
         guard let account = accounts.account(id) else { return }
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         notices.post(MailNotice(title: title.isEmpty ? "Gmail" : title, subtitle: account.displayName,
-                                body: body ?? "", accountID: id))
+                                body: body ?? "", accountID: id, pageNote: note))
     }
 
     /// The account's page closed: from now on the feed tells about its mail.
