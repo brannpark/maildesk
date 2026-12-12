@@ -273,6 +273,7 @@ struct GmailMenuTests {
         #expect(snapshot.current == "#inbox")
         #expect(snapshot.language == "")
         #expect(snapshot.readingPane == nil)
+        #expect(snapshot.pager == nil)
     }
 
     private var item: GmailMenuSnapshot.Item { .init(hash: "#sent", key: "#sent", name: "Sent", count: 0)! }
@@ -312,6 +313,16 @@ struct GmailMenuTests {
         #expect(snapshot.current == "#drafts")
         snapshot.apply(items: [], current: "", language: nil)
         #expect(snapshot.current == "#drafts")
+    }
+
+    @Test func pagerKeepsGmailsRangeOnOneLine() {
+        let pager = GmailPager(range: "  51–100 of 1,234 ", hasOlder: true, hasNewer: true)
+        #expect(pager.range == "51–100 of 1,234")
+        #expect(pager.hasOlder && pager.hasNewer)
+        #expect(GmailPager(range: "1–50\nof\r\n2", hasOlder: false, hasNewer: false).range == "1–50 of 2")
+        #expect(GmailPager(range: " \n ", hasOlder: true, hasNewer: false).range == "")
+        let long = GmailPager(range: String(repeating: "9", count: 500), hasOlder: false, hasNewer: true)
+        #expect(long.range.count == GmailPager.maxRange)
     }
 
     @Test func readingPaneIds() {

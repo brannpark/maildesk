@@ -470,6 +470,114 @@ extension Scripts {
             }, 100);
           })();
 
+          // MARK: Pages of the mail list
+          //
+          // Gmail shows its mail list a page at a time, and its pager is a pair of small arrows
+          // far from where the list ends. So the end of the list gets a button for older mail
+          // and its top one for newer mail, and the app is told where the list is (its range,
+          // which pages there are) for the toolbar. All of them press Gmail's own buttons,
+          // found by the locator; disabled ones aren't pressed.
+          const MORE = 'data-maildesk-pager';
+          const PAGER_TEXT = {
+            en: { older: 'Older mail', newer: 'Newer mail', loading: 'Loading…' },
+            ko: { older: '이전 메일 보기', newer: '최근 메일 보기', loading: '불러오는 중…' },
+            ru: { older: 'Более старые письма', newer: 'Более новые письма', loading: 'Загрузка…' },
+          };
+          const pagerText = key => (PAGER_TEXT[(document.documentElement.lang || 'en').slice(0, 2)] || PAGER_TEXT.en)[key];
+          const pagerStyle = document.createElement('style');
+          // Important: Gmail's own rules for buttons and its list's flex layout would win otherwise.
+          pagerStyle.textContent = `
+            button[${MORE}] { display: block !important; flex: none !important; box-sizing: border-box !important;
+              width: calc(100% - 32px) !important; height: 40px !important; min-height: 40px !important;
+              margin: 12px 16px !important; padding: 0 16px !important; border-radius: 8px !important;
+              border: 1px solid rgba(128, 128, 128, .35) !important; background: transparent !important;
+              color: inherit !important; font: 500 14px -apple-system, BlinkMacSystemFont, sans-serif !important;
+              cursor: pointer; opacity: .85; }
+            button[${MORE}]:hover { background: rgba(128, 128, 128, .12) !important; opacity: 1; }
+            button[${MORE}]:disabled { cursor: default; opacity: .5; }`;
+          let paging = false;
+
+          // Found once per list shown (looked at again whenever the page may have changed).
+          let found = null;
+          function pager() {
+            const list = L.mailList();
+            if (!list) return null;
+            if (!found || found.list !== list || (found.older && !(found.older.isConnected && found.newer.isConnected))) {
+              const area = L.scrollArea(list);
+              const result = area ? L.pagerButtons(memory.olderPageButton) : { found: null, outcome: 'none', via: [] };
+              report('olderPageButton', result);
+              found = result.found ? { list, area, ...result.found } : { list, older: null };
+            }
+            return found.older ? found : null;
+          }
+
+          function moreButton(p, dir) {
+            const which = dir > 0 ? 'older' : 'newer';
+            let b = p.area.querySelector(`:scope > [${MORE}="${which}"]`);
+            if (!b) {
+              b = document.createElement('button');
+              b.type = 'button';
+              b.setAttribute(MORE, which);
+              b.addEventListener('click', () => turnPage(dir > 0));
+              if (dir > 0) p.area.appendChild(b); else p.area.insertBefore(b, p.area.firstChild);
+            }
+            const text = paging ? pagerText('loading') : (dir > 0 ? pagerText('older') + ' ›' : '‹ ' + pagerText('newer'));
+            if (b.textContent !== text) b.textContent = text;
+            b.disabled = paging;
+            return b;
+          }
+
+          // The buttons in the list, and the state for the app, sent when it changed.
+          let lastPager = '';
+          function updatePager() {
+            const p = pager();
+            for (const b of document.querySelectorAll(`[${MORE}]`))
+              if (!p || b.parentElement !== p.area) b.remove();
+            if (p) {
+              if (!pagerStyle.isConnected) document.documentElement.appendChild(pagerStyle);
+              const older = !L.isDisabled(p.older), newer = !L.isDisabled(p.newer);
+              if (older) moreButton(p, 1); else p.area.querySelector(`:scope > [${MORE}="older"]`)?.remove();
+              if (newer) moreButton(p, -1); else p.area.querySelector(`:scope > [${MORE}="newer"]`)?.remove();
+            }
+            const range = p && p.range && p.range.isConnected ? (p.range.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+            const message = p ? { type: 'pager', range,
+                                  older: !L.isDisabled(p.older), newer: !L.isDisabled(p.newer) }
+                              : { type: 'pager' };
+            const key = JSON.stringify(message);
+            if (key !== lastPager) { lastPager = key; post(message); }
+          }
+
+          // Presses Gmail's button and waits for the other page's list, shown from the top
+          // (Gmail keeps a page it showed before where it was left).
+          async function turnPage(older) {
+            const p = pager();
+            if (paging || !p) return 'not found';
+            const button = older ? p.older : p.newer;
+            if (L.isDisabled(button)) return 'disabled';
+            paging = true;
+            updatePager();
+            const before = p.list;
+            for (const type of ['mousedown', 'mouseup', 'click'])
+              button.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+            const list = await waitFor(() => { const l = L.mailList(); return l && l !== before ? l : null; }, 6000);
+            if (list) {
+              // The button did what it is for: remember it.
+              if (older) learn('olderPageButton', p.older);
+              const area = L.scrollArea(list);
+              if (area) area.scrollTop = 0;
+            }
+            paging = false;
+            updatePager();
+            return list ? 'ok' : 'no new page';
+          }
+
+          // Gmail changes the list on its own (a folder, a search, new mail): look again now and
+          // then, and soon after anything that may have changed it.
+          setInterval(updatePager, 2000);
+          const soon = () => { for (const ms of [300, 1000, 2500]) setTimeout(updatePager, ms); };
+          window.addEventListener('hashchange', soon);
+          soon();
+
           window.addEventListener('hashchange', () => {
             post({ type: 'location', current: decode(location.hash || '#inbox') });
           });
@@ -479,6 +587,7 @@ extension Scripts {
             showReadingPaneSetting,
             showNotificationSetting,
             setReadingPane,
+            turnPage,
             setEnabled(value) {
               enabled = value;
               if (enabled) start();

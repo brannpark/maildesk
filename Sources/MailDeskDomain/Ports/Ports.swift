@@ -78,6 +78,8 @@ public protocol GmailPage: AnyObject {
     func setReadingPane(_ pane: ReadingPane) async -> String?
     /// Goes to Gmail's settings at "Desktop notifications".
     func showNotificationSetting()
+    /// Shows the mail list's next page of older mail, or of newer mail, by Gmail's own pager.
+    func turnPage(older: Bool)
     func setGmailMenuInSidebar(_ enabled: Bool)
 }
 

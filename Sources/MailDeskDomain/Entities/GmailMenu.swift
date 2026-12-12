@@ -49,14 +49,17 @@ public struct GmailMenuSnapshot: Equatable, Sendable {
     public var language: String
     /// Gmail's reading pane layout; nil until the quick settings panel has been open once.
     public var readingPane: ReadingPane?
+    /// The mail list's pages; nil when no paged list is shown (a conversation, settings).
+    public var pager: GmailPager?
 
     public init(status: Status = .pending, items: [Item] = [], current: String = "#inbox",
-                language: String = "", readingPane: ReadingPane? = nil) {
+                language: String = "", readingPane: ReadingPane? = nil, pager: GmailPager? = nil) {
         self.status = status
         self.items = items
         self.current = current
         self.language = language
         self.readingPane = readingPane
+        self.pager = pager
     }
 
     /// At most this many items are kept: a page can't flood the sidebar.
@@ -85,4 +88,22 @@ public enum ReadingPane: String, CaseIterable, Identifiable, Sendable {
     case nosplit, vertical, horizontal
 
     public var id: String { rawValue }
+}
+
+/// Where the shown mail list is among its pages, as Gmail's pager says: its range ("51–100 of
+/// 1,234", in the page's language, shown as is) and whether there are older or newer pages.
+public struct GmailPager: Equatable, Sendable {
+    public let range: String
+    public let hasOlder: Bool
+    public let hasNewer: Bool
+
+    /// Longer ranges are cut; the range is one line, trimmed (it may be empty).
+    public static let maxRange = 40
+
+    public init(range: String, hasOlder: Bool, hasNewer: Bool) {
+        let line = range.split(whereSeparator: \.isNewline).joined(separator: " ")
+        self.range = String(line.trimmingCharacters(in: .whitespaces).prefix(Self.maxRange))
+        self.hasOlder = hasOlder
+        self.hasNewer = hasNewer
+    }
 }

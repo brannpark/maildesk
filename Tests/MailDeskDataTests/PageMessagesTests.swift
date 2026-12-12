@@ -282,6 +282,45 @@ struct GmailMenuMessageTests {
         #expect(GmailMenuMessage.parse(["type": "Drawn"]) == nil)
     }
 
+    // MARK: The pager
+
+    @Test func pagerWithRangeAndButtons() {
+        let message: [String: Any] = ["type": "pager", "range": " 51–100 of 1,234 ", "older": true, "newer": false]
+        #expect(GmailMenuMessage.parse(message) == .pager(GmailPager(range: "51–100 of 1,234", hasOlder: true, hasNewer: false)))
+    }
+
+    @Test func pagerWithoutButtonsIsNoPager() {
+        #expect(GmailMenuMessage.parse(["type": "pager"]) == .pager(nil))
+        #expect(GmailMenuMessage.parse(["type": "pager", "range": "1–50 of 50"]) == .pager(nil))
+    }
+
+    @Test func pagerWithoutARangeKeepsItEmpty() {
+        #expect(GmailMenuMessage.parse(["type": "pager", "older": false, "newer": true])
+                == .pager(GmailPager(range: "", hasOlder: false, hasNewer: true)))
+        #expect(GmailMenuMessage.parse(["type": "pager", "range": 42, "older": true, "newer": true])
+                == .pager(GmailPager(range: "", hasOlder: true, hasNewer: true)))
+    }
+
+    /// Each button must say plainly whether it can be pressed.
+    @Test(arguments: [
+        Raw(["older": true], "older only"), Raw(["newer": false], "newer only"),
+        Raw(["older": 1, "newer": 0], "numbers"), Raw(["older": "true", "newer": "false"], "strings"),
+        Raw(["older": NSNull(), "newer": true], "null"),
+    ])
+    func pagerWithUnclearButtonsIsDropped(_ fields: Raw) {
+        var message = fields.value as? [String: Any] ?? [:]
+        message["type"] = "pager"
+        #expect(GmailMenuMessage.parse(message) == nil)
+    }
+
+    @Test func hostileRangeIsOneShortLine() {
+        let message: [String: Any] = ["type": "pager", "range": "1–50\n" + String(repeating: "x", count: 10_000),
+                                      "older": true, "newer": true]
+        guard case .pager(let pager)? = GmailMenuMessage.parse(message) else { Issue.record("not a pager"); return }
+        #expect(pager?.range.count == GmailPager.maxRange)
+        #expect(pager?.range.hasPrefix("1–50 x") == true)
+    }
+
     // MARK: Applying
 
     private let filled = GmailMenuSnapshot(status: .active, items: [item("#inbox"), item("#sent")],
@@ -335,6 +374,17 @@ struct GmailMenuMessageTests {
         var expected = filled
         expected.readingPane = .horizontal
         #expect(snapshot == expected)
+    }
+
+    @Test func pagerChangesOnlyThePager() {
+        var snapshot = filled
+        let pager = GmailPager(range: "1–50 of 60", hasOlder: true, hasNewer: false)
+        GmailMenuMessage.pager(pager).apply(to: &snapshot)
+        var expected = filled
+        expected.pager = pager
+        #expect(snapshot == expected)
+        GmailMenuMessage.pager(nil).apply(to: &snapshot)
+        #expect(snapshot == filled)
     }
 
     @Test func drawnChangesNothing() {

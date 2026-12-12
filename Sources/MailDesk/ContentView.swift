@@ -11,6 +11,7 @@ struct WindowModels {
     let window: MainWindowViewModel
     let sidebar: SidebarViewModel
     let readingPane: ReadingPaneViewModel
+    let pager: PagerViewModel
     let setup: NotificationSetupViewModel
 }
 
@@ -73,6 +74,9 @@ struct ContentView: View {
                 NotificationSetupButton(setup: models.setup)
             }
             ToolbarItem(placement: .primaryAction) {
+                PagerControl(model: models.pager)
+            }
+            ToolbarItem(placement: .primaryAction) {
                 ReadingPaneControl(model: models.readingPane)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -120,6 +124,44 @@ struct HistoryButtons: View {
             .disabled(!history.canGoForward)
         }
         .controlGroupStyle(.navigation)
+    }
+}
+
+/// Where the mail list is among its pages, and the next page of newer or older mail (Gmail's
+/// pager, as in Gmail: newer on the left). Only while a paged list is shown.
+struct PagerControl: View {
+    @ObservedObject var model: PagerViewModel
+
+    var body: some View {
+        if model.pager != nil {
+            HStack(spacing: 6) {
+                if !model.range.isEmpty {
+                    Text(model.range)
+                        .font(.callout.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
+                ControlGroup {
+                    Button {
+                        model.showNewer()
+                    } label: {
+                        Label("Newer Mail", systemImage: "chevron.left")
+                    }
+                    .help("Newer Mail (⌥⌘←)")
+                    .disabled(!model.canShowNewer)
+                    Button {
+                        model.showOlder()
+                    } label: {
+                        Label("Older Mail", systemImage: "chevron.right")
+                    }
+                    .help("Older Mail (⌥⌘→)")
+                    .disabled(!model.canShowOlder)
+                }
+                .controlGroupStyle(.navigation)
+            }
+            .padding(.leading, 10)
+        }
     }
 }
 

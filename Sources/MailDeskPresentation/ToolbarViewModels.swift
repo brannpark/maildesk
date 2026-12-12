@@ -38,6 +38,34 @@ public final class ReadingPaneViewModel: ObservableObject {
     }
 }
 
+/// The selected account's mail list pages, for the toolbar and the View menu: where the list
+/// is ("51–100 of 1,234", as Gmail says it) and the next page of older or newer mail. Changes
+/// only when the shown pager does, not with every menu update.
+@MainActor
+public final class PagerViewModel: ObservableObject {
+    /// nil while no paged list is shown.
+    @Published public private(set) var pager: GmailPager?
+
+    private let coordinator: AppCoordinator
+
+    public init(coordinator: AppCoordinator) {
+        self.coordinator = coordinator
+        coordinator.accounts.$selectedID.combineLatest(coordinator.pages.$menus)
+            .map { id, menus in id.flatMap { menus[$0]?.pager } }
+            .removeDuplicates()
+            .assign(to: &$pager)
+    }
+
+    private var page: GmailPage? { coordinator.accounts.selectedID.flatMap(coordinator.pages.page(for:)) }
+
+    public var range: String { pager?.range ?? "" }
+    public var canShowOlder: Bool { pager?.hasOlder == true && page != nil }
+    public var canShowNewer: Bool { pager?.hasNewer == true && page != nil }
+
+    public func showOlder() { if canShowOlder { page?.turnPage(older: true) } }
+    public func showNewer() { if canShowNewer { page?.turnPage(older: false) } }
+}
+
 /// The toolbar's "!" while new mail notifications aren't fully set up, and its explanation.
 @MainActor
 public final class NotificationSetupViewModel: ObservableObject {

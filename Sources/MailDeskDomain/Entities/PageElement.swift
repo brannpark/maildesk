@@ -12,6 +12,8 @@ public enum PageElement: String, CaseIterable, Sendable {
     case menuButton
     /// The "Desktop notifications" radios in Gmail's General settings.
     case notificationOptions
+    /// The mail list pager's older-mail button (its newer-mail neighbour is found beside it).
+    case olderPageButton
 }
 
 /// What an element looked like when it was last found: its tag, ARIA role, form name, label,

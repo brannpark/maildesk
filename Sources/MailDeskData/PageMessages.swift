@@ -10,6 +10,8 @@ public enum GmailMenuMessage: Equatable {
     case pane(ReadingPane)
     /// Gmail has drawn its mail list (or whatever the main area shows) since the page loaded.
     case drawn
+    /// The shown list's pager; nil when no paged list is shown.
+    case pager(GmailPager?)
 
     /// Reasons and names are cut at this length.
     static let maxText = 200
@@ -44,6 +46,11 @@ public enum GmailMenuMessage: Equatable {
             return (message["mode"] as? String).flatMap(ReadingPane.init).map(GmailMenuMessage.pane)
         case "drawn":
             return .drawn
+        case "pager":
+            // No buttons: no pager. Otherwise each must say plainly whether it can be pressed.
+            if message["older"] == nil, message["newer"] == nil { return .pager(nil) }
+            guard let older = flag(message["older"]), let newer = flag(message["newer"]) else { return nil }
+            return .pager(GmailPager(range: message["range"] as? String ?? "", hasOlder: older, hasNewer: newer))
         default:
             return nil
         }
@@ -56,6 +63,7 @@ public enum GmailMenuMessage: Equatable {
         case .menu(let items, let current, let language): snapshot.apply(items: items, current: current, language: language)
         case .location(let current): snapshot.apply(items: snapshot.items, current: current, language: nil)
         case .pane(let pane): snapshot.readingPane = pane
+        case .pager(let pager): snapshot.pager = pager
         case .drawn: break
         }
     }
@@ -66,6 +74,12 @@ public enum GmailMenuMessage: Equatable {
         let double = number.doubleValue
         guard double.isFinite, double == double.rounded(), abs(double) < 1e15 else { return 0 }
         return Int(double)
+    }
+
+    /// A JavaScript boolean; numbers (also 0 and 1) and strings don't count.
+    private static func flag(_ value: Any?) -> Bool? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else { return nil }
+        return number.boolValue
     }
 
     /// A location hash (also a menu link's): starts with "#", one line, not absurdly long.

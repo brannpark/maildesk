@@ -160,6 +160,80 @@ struct ReadingPaneViewModelTests {
     }
 }
 
+// MARK: Pager
+
+@MainActor
+struct PagerViewModelTests {
+    private func make() -> (PagerViewModel, World) {
+        let world = World(accounts: [Account(id: a), Account(id: b)])
+        return (PagerViewModel(coordinator: world.coordinator), world)
+    }
+
+    private let middle = GmailPager(range: "51–100 of 1,234", hasOlder: true, hasNewer: true)
+
+    @Test func nothingShownNothingToTurn() {
+        let (model, world) = make()
+        #expect(model.pager == nil)
+        #expect(model.range == "")
+        #expect(!model.canShowOlder && !model.canShowNewer)
+        model.showOlder()
+        model.showNewer()
+        #expect(world.factory.made.isEmpty)
+    }
+
+    @Test func followsTheSelectedAccountsList() throws {
+        let (model, world) = make()
+        world.showSelected()
+        world.menuActive(a, pager: middle)
+        #expect(model.pager == middle)
+        #expect(model.range == "51–100 of 1,234")
+        #expect(model.canShowOlder && model.canShowNewer)
+        // Another account's list isn't this one's.
+        world.pages.openPage(for: b)
+        world.menuActive(b, pager: GmailPager(range: "1–50 of 60", hasOlder: true, hasNewer: false))
+        #expect(model.pager == middle)
+        world.accounts.select(b)
+        #expect(model.range == "1–50 of 60")
+        #expect(model.canShowOlder && !model.canShowNewer)
+    }
+
+    @Test func turnsThePageOfTheSelectedAccount() throws {
+        let (model, world) = make()
+        let page = try #require(world.showSelected())
+        world.menuActive(a, pager: middle)
+        model.showOlder()
+        model.showNewer()
+        #expect(page.calls == [.load(GmailLinks.inbox), .turnPage(older: true), .turnPage(older: false)])
+    }
+
+    @Test func aMissingPageOrButtonTurnsNothing() throws {
+        let (model, world) = make()
+        let page = try #require(world.showSelected())
+        world.menuActive(a, pager: GmailPager(range: "1–20 of 20", hasOlder: false, hasNewer: false))
+        model.showOlder()
+        model.showNewer()
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+        // An account without a page has no list to turn.
+        world.menuActive(b, pager: middle)
+        world.accounts.select(b)
+        #expect(model.pager == nil)
+        #expect(!model.canShowOlder && !model.canShowNewer)
+        model.showOlder()
+        #expect(world.factory.made.count == 1)
+    }
+
+    @Test func changesOnlyWhenThePagerDoes() {
+        let (model, world) = make()
+        world.showSelected()
+        let changes = Counter(model.objectWillChange)
+        world.menuActive(a, pager: middle)
+        #expect(changes.count == 1)
+        // Folders and counts changing don't redraw the pager.
+        world.menuActive(a, current: "#sent", pager: middle)
+        #expect(changes.count == 1)
+    }
+}
+
 // MARK: Notification setup
 
 @MainActor

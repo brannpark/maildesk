@@ -178,3 +178,112 @@ struct GmailNavScriptTests {
         #expect(try await page.run("return document.activeElement.id") as? String == "n0")
     }
 }
+
+/// A mail list a page at a time, with Gmail's pager: pressing a button counts the press and
+/// draws another page in a new list (as Gmail does), scrolled to the top.
+private let pagedList = #"""
+    <div role="main" id="main" style="position:absolute;left:250px;top:60px;width:1000px;height:500px">
+      <div style="display:flex;align-items:center;height:40px">
+        <div role="button" aria-label="Select" style="width:32px;height:32px"></div>
+        <div style="flex:1"></div>
+        <span>51–100 of 1,234</span>
+        <div role="button" id="newer" aria-label="Newer" style="width:32px;height:32px"></div>
+        <div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>
+      </div>
+      <div id="area" style="height:400px;overflow-y:auto">
+        <table role="grid" id="list" style="width:100%;height:2000px"><tr><td>row</td></tr></table>
+      </div>
+    </div>
+    <script>
+      for (const id of ['newer', 'older']) document.getElementById(id).addEventListener('click', () => {
+        document.body.dataset.pressed = (document.body.dataset.pressed || '') + id + ' ';
+        setTimeout(() => {
+          document.getElementById('area').innerHTML =
+            '<table role="grid" style="width:100%;height:2000px"><tr><td>row</td></tr></table>';
+        }, 100);
+      });
+    </script>
+    """#
+
+@MainActor
+private func pressed(_ page: TestPage) async throws -> [String] {
+    let list = try await page.run("return document.body.dataset.pressed || ''") as? String ?? ""
+    return list.split(separator: " ").map(String.init)
+}
+
+/// MailDesk's buttons in the list's scroll area, top to bottom.
+@MainActor
+private func moreButtons(_ page: TestPage) async throws -> [String] {
+    try await page.run("""
+        return [...document.getElementById('area').children].filter(b => b.hasAttribute('data-maildesk-pager'))
+          .map(b => b.getAttribute('data-maildesk-pager'));
+        """) as? [String] ?? []
+}
+
+@MainActor
+private func pagerMessage(_ page: TestPage) -> [String: Any]? { page.messages.of(type: "pager").last }
+
+@MainActor
+@Suite(.serialized)
+struct ListPagerTests {
+    @Test func theListGetsButtonsAndTheAppItsPlace() async throws {
+        let page = try await TestPage(pagedList, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
+        // Big enough to hit, also against the page's own rules for buttons.
+        try await page.run("const s = document.createElement('style'); s.textContent = 'button { height: 20px; }'; document.head.appendChild(s);")
+        #expect(try await page.run("return document.querySelector('[data-maildesk-pager]').offsetHeight") as? Int == 40)
+        let message = try #require(pagerMessage(page))
+        #expect(message["range"] as? String == "51–100 of 1,234")
+        #expect(message["older"] as? Bool == true)
+        #expect(message["newer"] as? Bool == true)
+        // Sent again only when it changes.
+        try await Task.sleep(for: .seconds(2.5))
+        #expect(page.messages.of(type: "pager").count == 1)
+    }
+
+    @Test func olderMailIsShownFromTheTop() async throws {
+        let page = try await TestPage(pagedList, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait(3) { try await moreButtons(page).contains("older") })
+        try await page.run("""
+            const a = document.getElementById('area'); a.scrollTop = a.scrollHeight;
+            a.querySelector('[data-maildesk-pager="older"]').click();
+            """)
+        #expect(try await page.wait(3) { try await pressed(page) == ["older"] })
+        #expect(try await page.wait(3) {
+            try await page.run("return document.getElementById('area').scrollTop") as? Int == 0
+        })
+        // The button that turned the page is remembered; the new list gets buttons again.
+        #expect(page.messages.of(type: "learned").contains { $0["element"] as? String == "olderPageButton" })
+        #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
+    }
+
+    @Test func newerMailIsShownFromTheTopToo() async throws {
+        // Gmail's list for a page shown before comes back where it was left.
+        let left = pagedList.replacingOccurrences(
+            of: "document.getElementById('area').innerHTML =",
+            with: "document.getElementById('area').scrollTop = 500; document.getElementById('area').innerHTML =")
+        let page = try await TestPage(left, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait(3) { try await moreButtons(page).contains("newer") })
+        try await page.run(#"document.querySelector('[data-maildesk-pager="newer"]').click()"#)
+        #expect(try await page.wait(3) { try await pressed(page) == ["newer"] })
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(try await page.run("return document.getElementById('area').scrollTop") as? Int == 0)
+    }
+
+    @Test func aDisabledButtonGetsNoListButton() async throws {
+        // The first page: nothing newer.
+        let first = pagedList.replacingOccurrences(of: #"aria-label="Newer""#, with: #"aria-label="Newer" aria-disabled="true""#)
+        let page = try await TestPage(first, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait(3) { try await moreButtons(page) == ["older"] })
+        #expect(pagerMessage(page)?["newer"] as? Bool == false)
+    }
+
+    @Test func withoutAPagerThereIsNothingToShow() async throws {
+        let page = try await TestPage(#"<div role="main"><div id="area" style="overflow:auto;height:300px"><table role="grid"><tr><td>row</td></tr></table></div></div>"#,
+                                      userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait(3) { pagerMessage(page) != nil })
+        #expect(pagerMessage(page)?.keys.sorted() == ["type"])
+        #expect(try await moreButtons(page).isEmpty)
+    }
+}
+

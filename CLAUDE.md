@@ -175,7 +175,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Presentation (`Sources/MailDeskPresentation/`)
 
 `MainWindowViewModel` (title, theme, toolbar and menu actions, Account menu), `SidebarViewModel`
-(rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `NotificationSetupViewModel`,
+(rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`,
 `SettingsViewModel`, `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
 `SpinnerArc`, icons). The sidebar's `AccountGroup`s: each account with its folders (listed for
 every account whose page has Gmail's menu in the sidebar, unfolded for the selected one only;
@@ -253,6 +253,15 @@ change.
     once the panel has been open, not at load. With "Show reading pane" off Gmail asks to reload
     instead; that is left to Gmail (its own Reload still shows no pane, ⌘R does).
   - **Quick settings** (gear): opens the same panel and scrolls to the reading pane options.
+  - **Pages of the mail list**: Gmail shows its list a page at a time, with a small pager far from
+    where the list ends. The end of the list's scroll area gets an "Older mail" button and its top
+    a "Newer mail" one (only for pages that exist); the script reports the pager (`pager`: Gmail's
+    range text, which buttons can be pressed) for the toolbar's range and ‹ › and the View menu's
+    ⌥⌘← / ⌥⌘→ (`PagerViewModel`, `GmailPage.turnPage`). All press Gmail's own buttons, found by
+    the locator (labels, the "1–50 of n" beside them, the pair above the list's scroll area);
+    either page is shown from the top (Gmail keeps a page it showed before where it was left). Checked every 2 s and after a
+    location change, since Gmail redraws the list on its own. (Paging by scrolling on past the
+    end was tried and dropped: an invisible rule, and macOS's momentum tail made it unreliable.)
   - Navigation sets `location.hash`.
 - **`GmailSettingPage.swift`**: reads Gmail's "Desktop notifications": loads `#settings/general`
   in a hidden web view and reads the checked radio of the group the locator finds (Gmail's
@@ -273,10 +282,10 @@ change.
 - **`MailDeskApp.swift`**: the `@main` app with one `Window` (id `main`) and `Settings`.
   `AppDelegate` takes `mailto:` Apple Events, starts the coordinator, and maps a mouse's
   back/forward buttons over the page to `goBack`/`goForward` (WKWebView ignores them).
-  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
 - **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar`, `WebViewHost` (moves the
   selected account's long-lived web view in, never recreates it), and the toolbar (back/forward,
-  notification setup "!", reading pane, quick settings, New Message). Without accounts the detail
+  notification setup "!", the list's range and ‹ ›, reading pane, quick settings, New Message). Without accounts the detail
   is `WelcomeView` (a picture of made-up accounts around the app icon, three lines, Add Account),
   the sidebar folds away and the toolbar keeps only back/forward.
 - **`NotificationSetupView.swift`**: the yellow toolbar "!" explains what is off and opens System

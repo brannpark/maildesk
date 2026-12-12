@@ -157,7 +157,7 @@ final class MemoryPreferences: Preferences {
 final class FakePage: GmailPage {
     enum Call: Equatable {
         case load(URL), reload, goBack, goForward, tearDown, openMailbox(String), showQuickSettings
-        case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool)
+        case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool), turnPage(older: Bool)
     }
 
     let accountID: UUID
@@ -180,6 +180,7 @@ final class FakePage: GmailPage {
         return readingPaneAnswer
     }
     func showNotificationSetting() { calls.append(.showNotificationSetting) }
+    func turnPage(older: Bool) { calls.append(.turnPage(older: older)) }
     func setGmailMenuInSidebar(_ enabled: Bool) { calls.append(.setGmailMenuInSidebar(enabled)) }
 }
 

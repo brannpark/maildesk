@@ -21,7 +21,7 @@ final class AppServices {
             coordinator = try container.resolve()
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
-                readingPane: try container.resolve(), setup: try container.resolve())
+                readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve())
             settings = try container.resolve()
         } catch {
             // A missing or circular registration is a programming error: fail loudly at launch.
@@ -44,7 +44,7 @@ struct MailDeskApp: App {
         .defaultSize(width: 1280, height: 820)
         .commands {
             SidebarCommands()
-            MenuCommands(model: services.windowModels.window)
+            MenuCommands(model: services.windowModels.window, pager: services.windowModels.pager)
         }
 
         Settings {
@@ -103,6 +103,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct MenuCommands: Commands {
     @ObservedObject var model: MainWindowViewModel
+    @ObservedObject var pager: PagerViewModel
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -121,6 +122,12 @@ struct MenuCommands: Commands {
                 .keyboardShortcut("]")
             Button("Go to Inbox") { model.goToInbox() }
                 .keyboardShortcut("i", modifiers: [.command, .shift])
+            Button("Newer Mail") { pager.showNewer() }
+                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .disabled(!pager.canShowNewer)
+            Button("Older Mail") { pager.showOlder() }
+                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .disabled(!pager.canShowOlder)
             Divider()
         }
 

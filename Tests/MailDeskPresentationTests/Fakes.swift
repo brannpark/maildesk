@@ -160,7 +160,7 @@ final class MemoryPreferences: Preferences {
 final class FakePage: GmailPage {
     enum Call: Equatable {
         case load(URL), reload, goBack, goForward, tearDown, openMailbox(String), showQuickSettings
-        case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool)
+        case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool), turnPage(older: Bool)
     }
 
     let accountID: UUID
@@ -195,6 +195,7 @@ final class FakePage: GmailPage {
         all.forEach { $0.resume() }
     }
     func showNotificationSetting() { calls.append(.showNotificationSetting) }
+    func turnPage(older: Bool) { calls.append(.turnPage(older: older)) }
     func setGmailMenuInSidebar(_ enabled: Bool) { calls.append(.setGmailMenuInSidebar(enabled)) }
 }
 
@@ -459,11 +460,12 @@ final class World {
 
     /// Gmail's menu moved into the sidebar on the account's page, showing `current`.
     func menuActive(_ id: UUID, items: [GmailMenuSnapshot.Item] = [], current: String = "#inbox",
-                    language: String = "en", readingPane: ReadingPane? = nil) {
+                    language: String = "en", readingPane: ReadingPane? = nil, pager: GmailPager? = nil) {
         coordinator.menuChanged(for: id) {
             $0.apply(status: .active)
             $0.apply(items: items, current: current, language: language)
             $0.readingPane = readingPane
+            $0.pager = pager
         }
     }
 

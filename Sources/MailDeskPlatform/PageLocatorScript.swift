@@ -36,6 +36,11 @@ extension Scripts {
         desktopNotifications: ['desktop notifications', '데스크톱 알림', '데스크탑 알림', 'уведомления на рабочем столе',
                                'デスクトップ通知', '桌面通知', 'desktop-benachrichtigungen', 'notifications sur le bureau',
                                'notificaciones de escritorio', 'notificações na área de trabalho', 'notifiche desktop'],
+        // Gmail's list pager. Korean says 이전 ("previous") for older mail and 다음 for newer.
+        olderPage: ['older', '이전', 'более старые', 'старые', '古い', '更早', '较早', '較舊', 'ältere',
+                    'plus ancien*', 'más antiguo*', 'mais antig*', 'più vecch*', 'ouder*'],
+        newerPage: ['newer', '다음', 'более новые', 'новые', '新しい', '较新', '較新', 'neuere',
+                    'plus récent*', 'más reciente*', 'mais recente*', 'più recent*', 'nieuwer*'],
         off: ['off', '사용 안함', '사용 안 함', '끄기', 'выкл*', 'откл*', 'オフ', '关闭', '關閉', 'aus',
               'désactiv*', 'desactivad*', 'desativad*', 'disattivat*'],
       };
@@ -186,6 +191,74 @@ extension Scripts {
         ], { threshold: 4, margin: 2, remembered });
       }
 
+      // MARK: The list's pager
+
+      // The mail list on screen: a grid in the main area with rows.
+      function mailList() {
+        const main = document.querySelector('[role="main"]');
+        if (!main) return null;
+        return [...main.querySelectorAll('table[role="grid"], [role="grid"]')]
+          .find(g => visible(g) && g.querySelector('tr, [role="row"]')) || null;
+      }
+
+      // The list's scroll area: its nearest ancestor that scrolls (or may), inside the main area.
+      function scrollArea(list) {
+        const main = list.closest('[role="main"]');
+        for (let e = list.parentElement; e && e !== main; e = e.parentElement)
+          if (/(auto|scroll)/.test(getComputedStyle(e).overflowY)) return e;
+        return null;
+      }
+
+      // Gmail's "1–50 of 1,234" beside the pager.
+      const RANGE = /\d[\d,.\s]*\s*[–—~-]\s*\d/;
+      function rangeLeftOf(e) {
+        const r = rect(e);
+        let best = null;
+        for (let a = e.parentElement, i = 0; a && i < 4 && !best; a = a.parentElement, i++)
+          for (const t of a.querySelectorAll('span, div')) {
+            if (t.children.length > 2 || !RANGE.test(t.textContent || '') || (t.textContent || '').length > 40) continue;
+            const tr = rect(t);
+            if (tr.width > 0 && tr.right <= r.left + 4 && r.left - tr.right < 260 && Math.abs(tr.top - r.top) < 24) { best = t; break; }
+          }
+        return best;
+      }
+
+      // The button a little to the left of `e`, in its row.
+      function leftNeighbor(e, buttons) {
+        const r = rect(e);
+        return buttons.filter(b => b !== e).map(b => ({ b, r: rect(b) }))
+          .filter(x => x.r.right <= r.left + 4 && r.left - x.r.right < 48 && Math.abs(x.r.top - r.top) < 12)
+          .sort((x, y) => y.r.right - x.r.right).map(x => x.b)[0] || null;
+      }
+
+      // The pager's two buttons above the mail list, and its range text: older mail (on the right) and newer. Found
+      // by their labels, the range beside them and their being a pair; the newer is the older's
+      // left neighbour. Disabled ones count (the first page's newer).
+      function pagerButtons(remembered) {
+        const list = mailList();
+        const area = list && scrollArea(list);
+        if (!area) return { found: null, outcome: 'none', via: [], ranked: [] };
+        // Above the scroll area (the list itself moves up as it scrolls).
+        const main = list.closest('[role="main"]'), top = rect(area).top;
+        const buttons = [...main.querySelectorAll('[role="button"], button')]
+          .filter(b => visible(b) && rect(b).bottom <= top + 4 && !area.contains(b));
+        const result = pick(buttons, [
+          { name: 'label', weight: 4, test: b => says(labelText(b), 'olderPage') },
+          { name: 'newerLabel', weight: -4, test: b => says(labelText(b), 'newerPage') },
+          { name: 'range', weight: 3, test: b => !!rangeLeftOf(b) },
+          { name: 'pair', weight: 2, test: b => !!leftNeighbor(b, buttons) },
+          { name: 'pairLabel', weight: 2, test: b => { const n = leftNeighbor(b, buttons); return !!n && says(labelText(n), 'newerPage'); } },
+          { name: 'iconSized', weight: 1, test: iconSized },
+          { name: 'rightSide', weight: 1, test: b => rect(b).left > rect(main).left + rect(main).width / 2 },
+        ], { threshold: 6, margin: 2, remembered });
+        if (!result.found) return result;
+        const older = result.found, newer = leftNeighbor(older, buttons);
+        if (!newer) return { ...result, found: null, outcome: 'none' };
+        return { ...result, found: { older, newer, range: rangeLeftOf(older) } };
+      }
+
+      const isDisabled = b => b.getAttribute('aria-disabled') === 'true' || b.disabled === true;
+
       // MARK: Radio groups
 
       // A radio's visible label: its <label>, the one pointing at it, or its parent.
@@ -299,6 +372,7 @@ extension Scripts {
 
       return {
         WORDS, PANE_MODES, says, fingerprint, similarity, pick, logo, settingsButton, menuButton,
+        mailList, scrollArea, pagerButtons, isDisabled,
         radioGroups, radioLabel, paneMode, readingPaneOptions, readingPaneSetting, notificationOptions,
       };
     })();

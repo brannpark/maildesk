@@ -124,6 +124,7 @@ struct PresentationAssembly: Assembly {
         try container.register(MainWindowViewModel.self) { r in MainWindowViewModel(coordinator: try r.resolve()) }
         try container.register(SidebarViewModel.self) { r in SidebarViewModel(coordinator: try r.resolve()) }
         try container.register(ReadingPaneViewModel.self) { r in ReadingPaneViewModel(coordinator: try r.resolve()) }
+        try container.register(PagerViewModel.self) { r in PagerViewModel(coordinator: try r.resolve()) }
         try container.register(NotificationSetupViewModel.self) { r in
             NotificationSetupViewModel(coordinator: try r.resolve())
         }

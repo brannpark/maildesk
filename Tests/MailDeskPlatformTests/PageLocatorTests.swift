@@ -436,3 +436,101 @@ struct LocatorScoringTests {
         #expect(try await page.run("return L.says(text, key)", ["text": text, "key": key]) as? Bool == expected)
     }
 }
+
+/// A mail list with Gmail's toolbar above it: select, refresh and more on the left; the range
+/// and the pager (newer, older) on the right.
+private struct MailList {
+    var newer = #"<div role="button" id="newer" aria-label="Newer" style="width:32px;height:32px"></div>"#
+    var older = #"<div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>"#
+    var range = #"<span>1–50 of 1,234</span>"#
+    var extra = ""
+
+    var html: String {
+        """
+        <div role="main" style="position:absolute;left:250px;top:60px;width:1000px;height:700px">
+          <div style="display:flex;align-items:center;height:40px">
+            <div role="button" id="select" aria-label="Select" style="width:32px;height:32px"></div>
+            <div role="button" id="refresh" aria-label="Refresh" style="width:32px;height:32px"></div>
+            <div role="button" id="more" aria-label="More" style="width:32px;height:32px"></div>
+            <div style="flex:1"></div>
+            \(extra)
+            <div style="display:flex;align-items:center;gap:4px">\(range)\(newer)\(older)</div>
+          </div>
+          <div style="height:640px;overflow-y:auto">
+            <table role="grid" style="width:100%">
+              <tr><td><div role="button" id="star" aria-label="Older" style="width:20px;height:20px"></div></td><td>row</td></tr>
+              <tr><td>row</td><td>row</td></tr>
+            </table>
+          </div>
+        </div>
+        """
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct PagerButtonsTests {
+    @Test func findsBothButtons() async throws {
+        let page = try await TestPage(MailList().html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
+        #expect(try await page.run("return L.pagerButtons(null).found.range.textContent") as? String == "1–50 of 1,234")
+    }
+
+    @Test(arguments: [("다음", "이전"), ("Более новые", "Более старые"), ("Neuere", "Ältere")])
+    func findsThemLabelledInOtherLanguages(newer: String, older: String) async throws {
+        var list = MailList()
+        list.newer = #"<div role="button" id="newer" aria-label="\#(newer)" style="width:32px;height:32px"></div>"#
+        list.older = #"<div role="button" id="older" aria-label="\#(older)" style="width:32px;height:32px"></div>"#
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
+    }
+
+    @Test func findsThemByStructureInALanguageItDoesntKnow() async throws {
+        var list = MailList()
+        list.newer = #"<div role="button" id="newer" aria-label="ใหม่กว่า" style="width:32px;height:32px"></div>"#
+        list.older = #"<div role="button" id="older" aria-label="เก่ากว่า" style="width:32px;height:32px"></div>"#
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
+    }
+
+    @Test func aDisabledNewerButtonStillCounts() async throws {
+        // The first page's newer button is disabled, not gone.
+        var list = MailList()
+        list.newer = #"<div role="button" id="newer" aria-label="Newer" aria-disabled="true" style="width:32px;height:32px"></div>"#
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
+        #expect(try await page.run("return L.isDisabled(L.pagerButtons(null).found.newer)") as? Bool == true)
+        #expect(try await page.run("return L.isDisabled(L.pagerButtons(null).found.older)") as? Bool == false)
+    }
+
+    @Test func withoutAPagerNothingIsFound() async throws {
+        // A short list: no range, no pager; the row's button labelled Older is not a candidate.
+        var list = MailList()
+        list.newer = ""
+        list.older = ""
+        list.range = ""
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "none")
+    }
+
+    @Test func aLoneOlderButtonWithoutItsNeighbourIsNotTaken() async throws {
+        var list = MailList()
+        list.newer = ""
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "none")
+    }
+
+    @Test func withoutAMailListNothingIsFound() async throws {
+        let page = try await TestPage(#"<div role="main"><div role="button" aria-label="Older"></div></div>"#)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "none")
+    }
+
+    @Test func twoPagersAreAmbiguous() async throws {
+        var list = MailList()
+        list.extra = #"<div style="display:flex;gap:4px"><span>1–20 of 40</span><div role="button" id="newer2" aria-label="Newer" style="width:32px;height:32px"></div><div role="button" id="older2" aria-label="Older" style="width:32px;height:32px"></div></div>"#
+        let page = try await TestPage(list.html)
+        #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "ambiguous")
+    }
+}

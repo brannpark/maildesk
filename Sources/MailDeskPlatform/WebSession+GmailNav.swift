@@ -31,6 +31,14 @@ extension WebSession {
         return result == "ok" ? nil : (result ?? "Gmail didn't respond")
     }
 
+    /// Presses Gmail's older-mail or newer-mail button, as the list's own buttons do.
+    public func turnPage(older: Bool) {
+        guard role == .main else { return }
+        webView.callAsyncJavaScript(
+            "window.__mailDeskNav && await window.__mailDeskNav.turnPage(older)", arguments: ["older": older],
+            in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
     /// Goes to Gmail's settings, General tab, at "Desktop notifications", once the page is ready.
     public func showNotificationSetting() {
         guard role == .main else { return }
