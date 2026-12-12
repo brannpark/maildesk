@@ -20,7 +20,21 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  publish:
+  test:
+    name: Test
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      # Unit tests of every layer, the page scripts in a WKWebView, and 100 % coverage of DI,
+      # Domain, Data and Presentation.
+      - name: Test
+        run: ./Scripts/coverage.sh
+
+  # The app and its dmg, checked; then attached to a manual run, or published for a tag.
+  package:
+    name: Package
+    needs: test
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5
@@ -33,11 +47,6 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match Info.plist version $plist_version" >&2
             exit 1
           fi
-
-      # Unit tests of every layer, the page scripts in a WKWebView, and 100 % coverage of DI,
-      # Domain, Data and Presentation.
-      - name: Test
-        run: ./Scripts/coverage.sh
 
       - name: Build
         run: ./build-app.sh
@@ -63,7 +72,7 @@ jobs:
           name: MailDesk
           path: MailDesk.dmg
 
-      - name: Publish
+      - name: Publish (tag)
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}

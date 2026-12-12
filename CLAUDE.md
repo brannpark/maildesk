@@ -63,8 +63,8 @@ without a visible cursor).
 ## Release
 
 `.github/workflows/release.yml` ("Build and Test") runs on every push to main, on tags `v*` and
-by hand. Each run tests (`Scripts/coverage.sh`), builds, makes the dmg and checks signature,
-architecture and dmg; the README's badge shows main's latest run (a badge counts the default
+by hand. Its `test` job runs `Scripts/coverage.sh`; then `package` builds, makes the dmg and
+checks signature, architecture and dmg; the README's badge shows main's latest run (a badge counts the default
 branch only, hence the main trigger). On a tag it fails unless the tag is `v` +
 `CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first),
 then runs `gh release create` with `MailDesk.dmg` (the only download). Run by hand
