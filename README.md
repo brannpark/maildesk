@@ -60,7 +60,7 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 ### Reading and writing
 
 - **Reading pane control** in the toolbar: no split, right of the inbox or below it.
-- **Gmail quick settings** from the toolbar's gear button.
+- **Gmail settings** from the toolbar's gear button.
 - **New Message** (⌘N) opens in its own window (or in the main window, if you prefer).
 - **Email links** (`mailto:`) open a new Gmail message once MailDesk is your default email app
   (Settings has a button for that).

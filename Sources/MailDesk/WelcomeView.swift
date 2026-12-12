@@ -36,9 +36,11 @@ struct WelcomeView: View {
                     .buttonStyle(.glassProminent)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
-                    Text("MailDesk talks only to Google. Nothing is collected.")
-                        .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                    Text(
+                        "MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected."
+                    )
+                    .font(.footnote)
+                    .foregroundStyle(.tertiary)
                 }
             }
             .padding(40)

@@ -74,7 +74,7 @@
 "Every account in the sidebar, with its unread count" = "Every account in the sidebar, with its unread count";
 "Separate sign-ins: signing out of one never touches the others" = "Separate sign-ins: signing out of one never touches the others";
 "New mail notifications for each account" = "New mail notifications for each account";
-"MailDesk talks only to Google. Nothing is collected." = "MailDesk talks only to Google. Nothing is collected.";
+"MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected." = "MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected.";
 "Something Didn't Work" = "Something Didn't Work";
 "Something didn't work: report it" = "Something didn't work: report it";
 "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there." = "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there.";

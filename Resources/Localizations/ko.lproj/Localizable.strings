@@ -74,7 +74,7 @@
 "Every account in the sidebar, with its unread count" = "사이드바에 모든 계정과 읽지 않은 메일 수 표시";
 "Separate sign-ins: signing out of one never touches the others" = "로그인 분리: 한 계정에서 로그아웃해도 다른 계정에는 영향이 없습니다";
 "New mail notifications for each account" = "계정별 새 메일 알림";
-"MailDesk talks only to Google. Nothing is collected." = "MailDesk는 Google과만 통신합니다. 수집되는 정보는 없습니다.";
+"MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected." = "MailDesk는 Google과만 통신합니다(업데이트 확인을 켜면 GitHub에도). 수집되는 정보는 없습니다.";
 "Something Didn't Work" = "작동하지 않은 기능이 있습니다";
 "Something didn't work: report it" = "작동하지 않은 기능이 있습니다: 보고하기";
 "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there." = "Gmail이 변경되었을 수 있습니다. 보고해 주시면 수정에 도움이 됩니다. 보고서는 브라우저에서 새 GitHub 이슈로 열리며 MailDesk의 버전과 Gmail 페이지에서 확인한 내용이 포함되지만, 계정, 주소, 메일은 포함되지 않습니다. 해당 페이지에서 제출하기 전에는 아무것도 전송되지 않습니다.";

@@ -74,7 +74,7 @@
 "Every account in the sidebar, with its unread count" = "Todas as contas na barra lateral, com a contagem de não lidas";
 "Separate sign-ins: signing out of one never touches the others" = "Logins separados: sair de uma conta nunca afeta as outras";
 "New mail notifications for each account" = "Notificações de novos e-mails para cada conta";
-"MailDesk talks only to Google. Nothing is collected." = "O MailDesk se comunica apenas com o Google. Nada é coletado.";
+"MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected." = "O MailDesk se comunica apenas com o Google (e com o GitHub, se você ativar a verificação de atualizações). Nada é coletado.";
 "Something Didn't Work" = "Algo não funcionou";
 "Something didn't work: report it" = "Algo não funcionou: relate o problema";
 "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there." = "O Gmail pode ter mudado. Um relatório ajuda a corrigir: ele abre como uma nova issue do GitHub no seu navegador, com a versão do MailDesk e o que foi encontrado na página do Gmail, mas sem contas, endereços ou e-mails. Nada é enviado até você confirmar lá.";

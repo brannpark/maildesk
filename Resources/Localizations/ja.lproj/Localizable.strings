@@ -74,7 +74,7 @@
 "Every account in the sidebar, with its unread count" = "すべてのアカウントをサイドバーに、未読件数とともに表示";
 "Separate sign-ins: signing out of one never touches the others" = "ログインは別々。1つログアウトしても、ほかには影響しません";
 "New mail notifications for each account" = "アカウントごとの新着メール通知";
-"MailDesk talks only to Google. Nothing is collected." = "MailDeskの通信先はGoogleのみ。情報は一切収集しません。";
+"MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected." = "MailDeskの通信先はGoogleのみです（アップデートの確認をオンにした場合はGitHubにも）。情報は一切収集しません。";
 "Something Didn't Work" = "うまく動作しませんでした";
 "Something didn't work: report it" = "うまく動作しませんでした: 報告する";
 "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there." = "Gmailが変更された可能性があります。報告は修正の助けになります。ブラウザで新しいGitHubのissueとして開き、MailDeskのバージョンとGmailのページで見つかった内容が含まれますが、アカウント、メールアドレス、メールの内容は含まれません。そこで送信するまで、何も送られません。";

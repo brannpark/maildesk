@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  # swift-format (Xcode's) and SwiftLint, pinned to the version the code was checked with.
+  # swift-format (the runner's Xcode) and SwiftLint, pinned to the version the code was checked with.
   lint:
     name: Lint
     runs-on: macos-26

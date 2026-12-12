@@ -6,7 +6,7 @@ import PackageDescription
 // Layers, inner to outer. Each target may only use the ones listed as its dependencies, so the
 // compiler keeps the direction: Domain knows nothing of WebKit, AppKit, SwiftUI or storage.
 //   MailDeskDI            dependency injection container
-//   MailDeskDomain        entities, rules, use cases and the ports they need (Foundation only)
+//   MailDeskDomain        entities, rules, use cases and the ports they need (Foundation and Combine only)
 //   MailDeskData          ports implemented on storage and Gmail's data (titles, feed, page messages)
 //   MailDeskPresentation  view models (no SwiftUI)
 //   MailDeskPlatform      WebKit, AppKit and UserNotifications adapters

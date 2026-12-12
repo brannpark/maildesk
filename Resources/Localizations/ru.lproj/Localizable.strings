@@ -74,7 +74,7 @@
 "Every account in the sidebar, with its unread count" = "Все учётные записи в боковой панели, с числом непрочитанных писем";
 "Separate sign-ins: signing out of one never touches the others" = "Раздельные входы: выход из одной учётной записи не затрагивает остальные";
 "New mail notifications for each account" = "Уведомления о новых письмах для каждой учётной записи";
-"MailDesk talks only to Google. Nothing is collected." = "MailDesk обращается только к Google. Никакие данные не собираются.";
+"MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected." = "MailDesk обращается только к Google (и к GitHub, если включить проверку обновлений). Никакие данные не собираются.";
 "Something Didn't Work" = "Что-то не сработало";
 "Something didn't work: report it" = "Что-то не сработало: сообщите об этом";
 "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there." = "Возможно, Gmail изменился. Отчёт поможет это исправить: он откроется в браузере как новый issue на GitHub с версией MailDesk и тем, что найдено на странице Gmail, но без учётных записей, адресов и писем. Ничего не отправляется, пока вы не отправите его там.";

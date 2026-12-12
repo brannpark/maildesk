@@ -74,7 +74,7 @@
 "Every account in the sidebar, with its unread count" = "所有帳號都在側邊欄中，並顯示未讀數量";
 "Separate sign-ins: signing out of one never touches the others" = "各自獨立登入：登出一個帳號不會影響其他帳號";
 "New mail notifications for each account" = "每個帳號都有新郵件通知";
-"MailDesk talks only to Google. Nothing is collected." = "MailDesk 只與 Google 通訊，不收集任何資料。";
+"MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected." = "MailDesk 只與 Google 通訊（若開啟更新檢查，也會與 GitHub 通訊），不收集任何資料。";
 "Something Didn't Work" = "發生問題";
 "Something didn't work: report it" = "發生問題：回報問題";
 "Gmail may have changed. A report helps fix it: it opens as a new GitHub issue in your browser, with MailDesk's version and what it found in Gmail's page, but no accounts, addresses or mail. Nothing is sent until you submit it there." = "Gmail 可能已有變動。回報有助於修正：它會在瀏覽器中以新的 GitHub issue 開啟，包含 MailDesk 的版本和它在 Gmail 頁面中發現的情況，但不含帳號、電子郵件地址或郵件。在你於該處提交之前，不會傳送任何內容。";

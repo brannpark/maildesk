@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Makes "build/MailDesk Demo.app" from the last build and opens it: the same app under another
 # bundle id, so it gets its own sandbox container. Its accounts, sign-ins and settings are
-# separate from the MailDesk you use every day, and both can run at once. For screenshots and
-# recordings with demo accounts only.
+# separate from the MailDesk you use every day, and both can run at once. For screenshots with
+# demo accounts only.
 # Run ./build-app.sh first. Usage: ./Scripts/demo-app.sh
 set -euo pipefail
 cd "${0:A:h:h}"
