@@ -128,14 +128,15 @@ public final class Container: Resolver {
             guard let parent else { throw ContainerError.notRegistered(key.label) }
             return try parent.resolve(type, name: name)
         }
-        if let instance = singletons[key] { return instance as! T }
+        // Stored by resolve(_:name:) for this key, so it is a T.
+        if let instance = singletons[key] { return instance as! T }  // swiftlint:disable:this force_cast
         guard !resolving.contains(key) else {
             throw ContainerError.circularDependency((resolving + [key]).map(\.label))
         }
         resolving.append(key)
         defer { resolving.removeLast() }
         // The factory returns T: register(_:factory:) only stores closures over T.
-        let instance = try registration.factory(self) as! T
+        let instance = try registration.factory(self) as! T  // swiftlint:disable:this force_cast
         if registration.lifetime == .singleton { singletons[key] = instance }
         return instance
     }

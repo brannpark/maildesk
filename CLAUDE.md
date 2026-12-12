@@ -32,6 +32,8 @@ open build/MailDesk.app
 swift build               # compile check only
 swift test                # unit tests (Swift Testing)
 ./Scripts/coverage.sh     # tests with coverage; fails unless DI, Domain, Data, Presentation are 100 %
+./Scripts/format.sh       # formats the Swift code in place (swift-format, from Xcode)
+./Scripts/lint.sh         # swift-format's layout check, then SwiftLint; warnings fail (as in CI)
 ```
 
 Screenshots for the README and the project page live in `docs/images/` (WebP, 2200 px wide) and
@@ -63,7 +65,8 @@ without a visible cursor).
 ## Release
 
 `.github/workflows/release.yml` ("Build and Test") runs on every push to main, on tags `v*` and
-by hand. Its `test` job runs `Scripts/coverage.sh`; then `package` builds, makes the dmg and
+by hand. Its `lint` job runs `Scripts/lint.sh` (SwiftLint pinned by version and checksum) and
+its `test` job `Scripts/coverage.sh`; then `package` builds, makes the dmg and
 checks signature, architecture and dmg; the README's badge shows main's latest run (a badge counts the default
 branch only, hence the main trigger). On a tag it fails unless the tag is `v` +
 `CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first, by
@@ -388,6 +391,13 @@ focus; `focusMailList`), or just the page where no list is shown.
   `MainActor.assumeIsolated` or `Task { @MainActor in … }`.
 - Comments explain *why*, usually a Gmail, Google or WebKit quirk. Keep them when refactoring.
 - Code, comments, commit messages and UI strings are in English.
+- Formatting and lint: swift-format owns the layout (`.swift-format`: 4 spaces, 120 columns;
+  `./Scripts/format.sh`), SwiftLint the rest (`.swiftlint.yml`; its layout rules are off so the
+  two never disagree, and `Tests/.swiftlint.yml` allows forced casts and tries and long suites).
+  Run format, then `./Scripts/lint.sh`, before committing: CI fails on any warning. Turn a rule
+  off for a line only with a reason next to it (`// swiftlint:disable:next force_try` under a
+  comment saying why it can't fail). The one-time reformat is in `.git-blame-ignore-revs`
+  (`git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 - Languages: the UI follows macOS's language order, English where none matches (en, ko, ja,
   zh-Hans, zh-Hant, es, fr, de, it, pt-BR, ru; `CFBundleLocalizations`). The English text is the
   key: SwiftUI literals and `String(localized:)` (Domain, Presentation, Platform) look it up in

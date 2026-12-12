@@ -9,6 +9,8 @@ extension WKContentWorld {
 extension Scripts {
     static let gmailNavHandler = "mailDeskNav"
 
+    // One JavaScript string: the function is as long as the script.
+    // swiftlint:disable function_body_length
     /// Probes Gmail's layout, hides its menu only when the probe passes, and reports the menu.
     /// Elements Gmail draws without a structure to go by (header buttons, settings radios) are
     /// found by `pageLocator`; `memory` is its remembered fingerprints (`pageMemoryLiteral`).
@@ -838,4 +840,5 @@ extension Scripts {
         })();
         """#
     }
+    // swiftlint:enable function_body_length
 }

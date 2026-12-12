@@ -448,7 +448,7 @@ struct SidebarViewModelTests {
         model.remove(b)
         #expect(world.accounts.list.ids == [a, c])
         #expect(accountRows(model).map(\.id) == [a, c])
-        world.coordinator.tasks.forEach { $0.cancel() }
+        for task in world.coordinator.tasks { task.cancel() }
     }
 
     @Test func addAccountOpensSignIn() {
@@ -530,7 +530,7 @@ struct SidebarViewModelTests {
         #expect(model.renaming == nil)
         #expect(world.accountStore.saves.count == saves)
         #expect(world.accounts.list.ids == [a, c])
-        world.coordinator.tasks.forEach { $0.cancel() }
+        for task in world.coordinator.tasks { task.cancel() }
     }
 
     @Test func cancelRenameKeepsTheName() {

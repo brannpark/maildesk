@@ -260,7 +260,7 @@ struct MainWindowViewModelTests {
         model.removeSelected()
         #expect(world.accounts.list.ids == [a, c])
         #expect(model.selectedAccountID == a)
-        world.coordinator.tasks.forEach { $0.cancel() }
+        for task in world.coordinator.tasks { task.cancel() }
     }
 
     @Test func removingTheLastAccountGoesBackToWelcome() {
@@ -271,7 +271,7 @@ struct MainWindowViewModelTests {
         // Again, with nothing selected: nothing more is asked.
         model.removeSelected()
         #expect(world.dialogs.removeAsked.count == 1)
-        world.coordinator.tasks.forEach { $0.cancel() }
+        for task in world.coordinator.tasks { task.cancel() }
     }
 
     // MARK: Updates

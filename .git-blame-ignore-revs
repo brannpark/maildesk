@@ -1,0 +1,5 @@
+# Commits that only reformatted code; `git config blame.ignoreRevsFile .git-blame-ignore-revs`
+# makes `git blame` look through them (GitHub does by itself).
+
+# Format the code with swift-format
+78c9e5a8587fdcfb1fd406b8abb26d490633e325

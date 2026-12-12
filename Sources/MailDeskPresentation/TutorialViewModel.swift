@@ -38,7 +38,7 @@ public final class TutorialViewModel: ObservableObject {
         switch step {
         case .welcome: String(localized: "Start")
         case .finish: String(localized: "Done")
-        default: waitsForKeys ? String(localized: "Skip Step") : String(localized: "Next")
+        default: String(localized: waitsForKeys ? "Skip Step" : "Next")
         }
     }
 

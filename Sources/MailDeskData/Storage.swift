@@ -58,6 +58,7 @@ public final class DefaultsAccountStore: AccountStore {
     public func saveAccounts(_ accounts: [Account]) {
         let records = accounts.map { Record(id: $0.id, customName: $0.customName, email: $0.email) }
         // Encoding plain strings and UUIDs can't fail.
+        // swiftlint:disable:next force_try
         defaults.set(try! JSONEncoder().encode(records), forKey: Self.listKey)
     }
 

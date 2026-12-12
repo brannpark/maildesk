@@ -279,13 +279,14 @@ struct ThemeStoreTests {
                     idC.uuidString: "yes",
                     "not-a-uuid": true,
                     "": false,
-                    UUID().uuidString: 2,
-                    UUID().uuidString: 0.5,
-                    UUID().uuidString: -1,
-                    UUID().uuidString: ["nested": true],
-                    UUID().uuidString: Date(),
-                    UUID().uuidString: Data([1]),
-                    UUID().uuidString: "true",
+                    // Ids of no account, with values that aren't a theme.
+                    "00000000-0000-0000-0000-000000000101": 2,
+                    "00000000-0000-0000-0000-000000000102": 0.5,
+                    "00000000-0000-0000-0000-000000000103": -1,
+                    "00000000-0000-0000-0000-000000000104": ["nested": true],
+                    "00000000-0000-0000-0000-000000000105": Date(),
+                    "00000000-0000-0000-0000-000000000106": Data([1]),
+                    "00000000-0000-0000-0000-000000000107": "true",
                 ] as [String: Any], forKey: "gmailThemeIsDark")
             #expect(DefaultsThemeStore(defaults: defaults).loadThemes() == [idA: .dark, idB: .light])
         }

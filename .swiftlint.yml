@@ -1,0 +1,52 @@
+# SwiftLint checks what the code does; swift-format (.swift-format) owns the layout, so the rules
+# that only format, and could disagree with it, are off. Run ./Scripts/lint.sh (CI runs it too).
+# Tests/.swiftlint.yml relaxes a few rules for tests.
+included:
+  - Package.swift
+  - Sources
+  - Tests
+  - Scripts
+excluded:
+  - .build
+  - build
+
+disabled_rules:
+  # Layout: swift-format decides.
+  - trailing_comma
+  - opening_brace
+  - vertical_parameter_alignment
+  - vertical_whitespace
+  - trailing_whitespace
+  - trailing_newline
+  - comma
+  - colon
+  - statement_position
+  - closure_parameter_position
+  - leading_whitespace
+  - return_arrow_whitespace
+  - function_name_whitespace
+  # swift-format wraps code at 120; a string literal it can't wrap (a localization key, an HTML
+  # fixture) stays one line.
+  - line_length
+  # Its fix, a failable String(data:encoding:), adds an optional where decoding can't fail.
+  - optional_data_string_conversion
+
+
+# Short names where their scope makes them plain: test ids (a, b, c), the DI resolver (r),
+# coordinates, loop indices; `on`, `to` and `os` are words.
+identifier_name:
+  excluded: [a, b, c, d, r, x, y, i, p, t, v, os, on, to, id]
+
+# A Gmail page script is one long JavaScript string, and a view or test suite may be long when
+# it is one thing; much longer than this, it should be split.
+file_length:
+  warning: 900
+  ignore_comment_only_lines: true
+type_body_length:
+  warning: 300
+function_body_length:
+  warning: 60
+cyclomatic_complexity:
+  ignores_case_statements: true
+large_tuple:
+  warning: 3

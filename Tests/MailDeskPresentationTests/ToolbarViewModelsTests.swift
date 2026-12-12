@@ -301,7 +301,7 @@ struct NotificationSetupViewModelTests {
         await model.checkAgain()
         world.coordinator.remove(b)
         #expect(model.gmailOffAccounts.map(\.id) == [a])
-        world.coordinator.tasks.forEach { $0.cancel() }
+        for task in world.coordinator.tasks { task.cancel() }
     }
 
     @Test func unreadableSettingIsNotReportedOff() async {

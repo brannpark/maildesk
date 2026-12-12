@@ -1,7 +1,7 @@
 name: Build and Test
 
-# Every push to main runs the tests (with the coverage check), builds the app and checks the
-# bundle and disk image; the README's badge shows the latest result on main. Pushing a tag such
+# Every push to main lints (swift-format, SwiftLint), runs the tests (with the coverage check),
+# builds the app and checks the bundle and disk image; the README's badge shows the latest result on main. Pushing a tag such
 # as v0.1 does the same, then publishes a GitHub release with MailDesk.dmg; the tag has to match
 # CFBundleShortVersionString in Resources/Info.plist. Running it by hand (Actions → Build and
 # Test → Run workflow) only builds and checks, and attaches the dmg to the run.
@@ -20,6 +20,27 @@ concurrency:
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
+  # swift-format (Xcode's) and SwiftLint, pinned to the version the code was checked with.
+  lint:
+    name: Lint
+    runs-on: macos-26
+    env:
+      SWIFTLINT_VERSION: 0.63.3
+      SWIFTLINT_SHA256: fb045e85e7cb3374f42a4840b6b85a0106302afa69035c0c6f29af4a44c810b6
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: SwiftLint
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
+          echo "$SWIFTLINT_SHA256  $RUNNER_TEMP/swiftlint.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
+
+      - name: Lint
+        run: ./Scripts/lint.sh
+
   test:
     name: Test
     runs-on: macos-26
@@ -34,7 +55,7 @@ jobs:
   # The app and its dmg, checked; then attached to a manual run, or published for a tag.
   package:
     name: Package
-    needs: test
+    needs: [lint, test]
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v5

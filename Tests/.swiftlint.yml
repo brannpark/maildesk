@@ -1,0 +1,6 @@
+# Tests: a forced cast or try that fails is a failed test, and suites hold many cases.
+disabled_rules:
+  - force_cast
+  - force_try
+  - large_tuple
+  - type_body_length

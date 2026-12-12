@@ -33,6 +33,7 @@ public enum FingerprintCoding {
     public static func scriptLiteral(_ prints: [PageElement: ElementFingerprint]) -> String {
         let object = Dictionary(uniqueKeysWithValues: prints.map { ($0.key.rawValue, dictionary($0.value)) })
         // Normalized fingerprints are always valid JSON.
+        // swiftlint:disable:next force_try
         let data = try! JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
         return String(decoding: data, as: UTF8.self)
     }

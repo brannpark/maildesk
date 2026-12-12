@@ -306,7 +306,7 @@ final class FakeSettingReader: GmailSettingReader {
     func release() {
         let all = waiting
         waiting = []
-        all.forEach { $0.resume() }
+        for continuation in all { continuation.resume() }
     }
 }
 
