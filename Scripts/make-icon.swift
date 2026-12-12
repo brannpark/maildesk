@@ -18,7 +18,9 @@ let red = rgb(0xEA4335), blue = rgb(0x4285F4), green = rgb(0x34A853), yellow = r
 let flapGray = rgb(0x5F6368)
 
 /// Draws the icon in a 1024×1024 coordinate space (macOS icon grid: 824 pt tile, 100 pt margin).
-func drawIcon() {
+/// `small` (64 px and less: the Dock's smallest, Notification Center, Finder lists) has a wider
+/// border with wider stripes and a heavier flap: at those sizes the large icon's lines thin out.
+func drawIcon(small: Bool) {
     // Tile with the soft drop shadow macOS icons carry in their artwork.
     let tileRect = NSRect(x: 100, y: 100, width: 824, height: 824)
     let tile = NSBezierPath(roundedRect: tileRect, xRadius: 185, yRadius: 185)
@@ -49,7 +51,7 @@ func drawIcon() {
     // Airmail border: diagonal stripes in the four colours with white gaps.
     NSGraphicsContext.saveGraphicsState()
     body.addClip()
-    let stripe: CGFloat = 46
+    let stripe: CGFloat = small ? 64 : 46
     let colors = [red, blue, green, yellow]
     var x = env.minX - env.height
     var i = 0
@@ -68,13 +70,13 @@ func drawIcon() {
     NSGraphicsContext.restoreGraphicsState()
 
     // Plain paper inside the border. The border is wide enough to stay visible at 16 and 32 px.
-    let inner = env.insetBy(dx: 66, dy: 66)
+    let inner = env.insetBy(dx: small ? 96 : 66, dy: small ? 96 : 66)
     NSColor.white.setFill()
     NSBezierPath(roundedRect: inner, xRadius: 10, yRadius: 10).fill()
 
     // Flap, in neutral grey.
     let flap = NSBezierPath()
-    flap.lineWidth = 26
+    flap.lineWidth = small ? 40 : 26
     flap.lineCapStyle = .round
     flap.lineJoinStyle = .round
     flap.move(to: NSPoint(x: inner.minX + 30, y: inner.maxY - 26))
@@ -98,7 +100,7 @@ for (size, name) in sizes {
     NSGraphicsContext.current = context
     let scale = CGFloat(size) / 1024
     context.cgContext.scaleBy(x: scale, y: scale)
-    drawIcon()
+    drawIcon(small: size <= 64)
     NSGraphicsContext.restoreGraphicsState()
     try rep.representation(using: .png, properties: [:])!
         .write(to: URL(fileURLWithPath: "\(set)/icon_\(name).png"))

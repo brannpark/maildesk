@@ -57,7 +57,8 @@ without a visible cursor).
 - Bundle id `io.github.brannpark.MailDesk`; UserDefaults and website data live in its sandbox
   container (`~/Library/Containers/io.github.brannpark.MailDesk`).
 - App icon: `swift Scripts/make-icon.swift` (from the repo root) draws the icon set and writes
-  `Resources/AppIcon.icns`.
+  `Resources/AppIcon.icns`. Sizes of 64 px and less (Notification Center, the Dock's smallest) are drawn
+  with a wider border and a heavier flap: the large drawing's lines thin out there.
 
 ## Release
 
