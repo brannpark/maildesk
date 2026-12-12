@@ -22,7 +22,7 @@ final class AppServices {
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
                 readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
-                problems: try container.resolve())
+                problems: try container.resolve(), tutorial: try container.resolve())
             settings = try container.resolve()
         } catch {
             // A missing or circular registration is a programming error: fail loudly at launch.
@@ -70,6 +70,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         installMouseHistoryButtons()
         installSearchShortcut()
+        installTutorialReturn()
+    }
+
+    /// Return is Next on a tutorial tip, wherever the keyboard is (the tip may not be key).
+    private func installTutorialReturn() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.keyCode == 36 || event.keyCode == 76,
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.numericPad).isEmpty
+            else { return event }
+            let handled = MainActor.assumeIsolated { AppServices.shared.windowModels.tutorial.returnPressed() }
+            return handled ? nil : event
+        }
     }
 
     /// Back from System Settings: whether notifications are allowed now.
@@ -133,6 +145,8 @@ struct MenuCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .help) {
             // Opens a new GitHub issue in the browser, filled in; nothing is sent from here.
+            Button("MailDesk Tutorial") { model.showTutorial() }
+                .disabled(!model.hasAccounts)
             Button("Report a Problem…") { problems.report() }
         }
         CommandGroup(replacing: .newItem) {

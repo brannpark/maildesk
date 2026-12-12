@@ -23,7 +23,7 @@ public struct Account: Identifiable, Hashable, Sendable {
         customName ?? email.map { String($0.prefix { $0 != "@" }) } ?? Self.unnamed
     }
 
-    public static let unnamed = "New Account"
+    public static var unnamed: String { String(localized: "New Account") }
 
     /// Renames; an empty or blank name, or the address itself, goes back to showing the address.
     public mutating func rename(to name: String?) {

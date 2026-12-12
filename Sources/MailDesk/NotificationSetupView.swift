@@ -67,7 +67,7 @@ struct NotificationSetupGuide: View {
         .frame(width: 380)
     }
 
-    private func issue(title: String, steps: String, button: String, action: @escaping () -> Void) -> some View {
+    private func issue(title: LocalizedStringKey, steps: LocalizedStringKey, button: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)

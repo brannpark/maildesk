@@ -195,54 +195,54 @@ public final class AlertDialogs: Dialogs {
 
     public func confirmSignOut(accountName: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Sign out of \(accountName)?"
-        alert.informativeText = "Other accounts stay signed in. This one stays in the sidebar, so you can sign in to it again."
-        alert.addButton(withTitle: "Sign Out")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Sign out of \(accountName)?")
+        alert.informativeText = String(localized: "Other accounts stay signed in. This one stays in the sidebar, so you can sign in to it again.")
+        alert.addButton(withTitle: String(localized: "Sign Out"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
     public func confirmRemove(accountName: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Remove \(accountName)?"
-        alert.informativeText = "MailDesk deletes this account's cookies and stored data. The Google account itself is not changed."
-        alert.addButton(withTitle: "Remove")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = String(localized: "Remove \(accountName)?")
+        alert.informativeText = String(localized: "MailDesk deletes this account's cookies and stored data. The Google account itself is not changed.")
+        alert.addButton(withTitle: String(localized: "Remove"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.buttons[0].hasDestructiveAction = true
         return alert.runModal() == .alertFirstButtonReturn
     }
 
     public func explainOneAccountPerEntry() {
         let alert = NSAlert()
-        alert.messageText = "One Google account per sidebar entry"
-        alert.informativeText = "Each entry keeps its own sign-in, so signing out of one leaves the others alone. To use another Google account, choose Add Account at the bottom of the sidebar."
+        alert.messageText = String(localized: "One Google account per sidebar entry")
+        alert.informativeText = String(localized: "Each entry keeps its own sign-in, so signing out of one leaves the others alone. To use another Google account, choose Add Account at the bottom of the sidebar.")
         alert.runModal()
     }
 
     public func remindGmailNotificationsOff(accountNames: [String]) -> (openSettings: Bool, dontAskAgain: Bool) {
         let alert = NSAlert()
         alert.messageText = accountNames.count == 1
-            ? "Gmail notifications are off for \(accountNames[0])"
-            : "Gmail notifications are off for \(accountNames.count) accounts"
-        var text = "New mail then shows only as a count, without a notification. Turn on Desktop notifications in Gmail's settings, under General."
+            ? String(localized: "Gmail notifications are off for \(accountNames[0])")
+            : String(localized: "Gmail notifications are off for \(accountNames.count) accounts")
+        var text = String(localized: "New mail then shows only as a count, without a notification. Turn on Desktop notifications in Gmail's settings, under General.")
         if accountNames.count > 1 { text += "\n\n" + accountNames.joined(separator: "\n") }
         alert.informativeText = text
-        alert.addButton(withTitle: "Open Gmail Settings")
-        alert.addButton(withTitle: "Not Now")
+        alert.addButton(withTitle: String(localized: "Open Gmail Settings"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don't remind me at launch"
+        alert.suppressionButton?.title = String(localized: "Don't remind me at launch")
         let choice = alert.runModal()
         return (choice == .alertFirstButtonReturn, alert.suppressionButton?.state == .on)
     }
 
     public func remindSystemNotificationsOff() -> (openSettings: Bool, dontAskAgain: Bool) {
         let alert = NSAlert()
-        alert.messageText = "Notifications are turned off"
-        alert.informativeText = "MailDesk can't tell you about new mail. Turn on Allow Notifications for MailDesk in System Settings."
-        alert.addButton(withTitle: "Open System Settings")
-        alert.addButton(withTitle: "Not Now")
+        alert.messageText = String(localized: "Notifications are turned off")
+        alert.informativeText = String(localized: "MailDesk can't tell you about new mail. Turn on Allow Notifications for MailDesk in System Settings.")
+        alert.addButton(withTitle: String(localized: "Open System Settings"))
+        alert.addButton(withTitle: String(localized: "Not Now"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don't remind me"
+        alert.suppressionButton?.title = String(localized: "Don't remind me")
         let choice = alert.runModal()
         return (choice == .alertFirstButtonReturn, alert.suppressionButton?.state == .on)
     }

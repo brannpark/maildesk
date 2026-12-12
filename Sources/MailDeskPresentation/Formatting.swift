@@ -7,9 +7,9 @@ import MailDeskDomain
 extension ReadingPane {
     public var title: String {
         switch self {
-        case .nosplit: "No Split"
-        case .vertical: "Right of Inbox"
-        case .horizontal: "Below Inbox"
+        case .nosplit: String(localized: "No Split")
+        case .vertical: String(localized: "Right of Inbox")
+        case .horizontal: String(localized: "Below Inbox")
         }
     }
 
@@ -53,7 +53,7 @@ public enum UnreadText {
 
     /// The sidebar header's total, nil at 0.
     public static func total(_ count: Int) -> String? {
-        count > 0 ? "\(count) unread" : nil
+        count > 0 ? String(localized: "\(count) unread") : nil
     }
 }
 

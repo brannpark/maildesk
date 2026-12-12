@@ -14,6 +14,7 @@ struct WindowModels {
     let pager: PagerViewModel
     let setup: NotificationSetupViewModel
     let problems: ProblemReportViewModel
+    let tutorial: TutorialViewModel
 }
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
@@ -33,7 +34,7 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            AccountSidebar(model: models.sidebar, focused: $sidebarFocused)
+            AccountSidebar(model: models.sidebar, tutorial: models.tutorial, focused: $sidebarFocused)
                 .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } detail: {
             detail
@@ -65,6 +66,10 @@ struct ContentView: View {
                             .id(session.accountID)
                     }
                 }
+                .overlay(alignment: .bottom) {
+                    TutorialCard(model: models.tutorial)
+                        .animation(.snappy, value: models.tutorial.showsCard)
+                }
         }
     }
 
@@ -73,6 +78,7 @@ struct ContentView: View {
         ToolbarItem(placement: .navigation) {
             if let session {
                 HistoryButtons(model: model, history: session.history)
+                    .tutorialTip(.history, models.tutorial)
             }
         }
         // Without accounts these have nothing to act on; the welcome screen says what to do.
@@ -88,6 +94,7 @@ struct ContentView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 ReadingPaneControl(model: models.readingPane)
+                    .tutorialTip(.readingPane, models.tutorial)
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -96,6 +103,7 @@ struct ContentView: View {
                     Label("Gmail Settings", systemImage: "gearshape")
                 }
                 .help("Gmail Settings")
+                .tutorialTip(.gmailSettings, models.tutorial)
                 .disabled(!model.hasSelectedPage)
             }
             ToolbarItem(placement: .primaryAction) {
@@ -105,6 +113,7 @@ struct ContentView: View {
                     Label("New Message", systemImage: "square.and.pencil")
                 }
                 .help("New Message (⌘N)")
+                .tutorialTip(.compose, models.tutorial)
                 .disabled(!model.hasSelectedPage)
             }
         }
@@ -199,6 +208,7 @@ struct ReadingPaneControl: View {
 /// only, so page updates don't re-render the web view column.
 struct AccountSidebar: View {
     @ObservedObject var model: SidebarViewModel
+    let tutorial: TutorialViewModel
     /// The keyboard is in the list (⌘1–9 puts it there).
     var focused: FocusState<Bool>.Binding
     /// The row the arrow keys are on, outlined; Return opens it. The arrows don't select (each
@@ -245,6 +255,7 @@ struct AccountSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .tutorialTip(.accounts, tutorial, arrowEdge: .trailing)
         .focused(focused)
         .onKeyPress(keys: [.upArrow, .downArrow, .return]) { press in
             keyPressed(press.key, rows: rowsInOrder(groups))
@@ -271,6 +282,7 @@ struct AccountSidebar: View {
                 }
                 .buttonStyle(.glass)
                 .help("Add Account (⇧⌘N)")
+                .tutorialTip(.addAccount, tutorial, arrowEdge: .top)
                 Spacer()
             }
             .padding(.horizontal, 12)
@@ -322,7 +334,7 @@ struct AccountSidebar: View {
         case .return:
             guard let cursor else { return .ignored }
             self.cursor = nil
-            model.select(cursor, byUser: true)
+            model.openFromKeyboard(cursor)
             return .handled
         default:
             return .ignored
@@ -398,6 +410,7 @@ struct AccountSidebar: View {
                 ForEach(group.folders) { folder in
                     mailboxRow(folder)
                         .overlay { outlined(folder.item) }
+                        .tutorialTip(.folders, tutorial, arrowEdge: .trailing, when: folder.id == group.folders.first?.id)
                         .tag(folder.item)
                         .moveDisabled(true)
                 }
@@ -408,10 +421,19 @@ struct AccountSidebar: View {
                     .contextMenu { menu(for: group.account) }
             }
         } else {
+            // The selected account without Gmail's folders listed: the folders tip says why here.
             accountRow(group.account)
                 .overlay { outlined(.account(group.id)) }
+                .tutorialTip(.folders, tutorial, arrowEdge: .trailing, when: isSelected(group.id))
                 .tag(SidebarItem.account(group.id))
                 .contextMenu { menu(for: group.account) }
+        }
+    }
+
+    private func isSelected(_ id: UUID) -> Bool {
+        switch model.selection {
+        case .account(let selected), .mailbox(let selected, _): selected == id
+        case nil: false
         }
     }
 

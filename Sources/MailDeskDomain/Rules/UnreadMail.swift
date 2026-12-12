@@ -181,11 +181,11 @@ public struct MailNotice: Equatable, Sendable {
     /// One message: its sender and subject. Several: how many, and the newest.
     public init(_ mail: NewMail, accountName: String, accountID: UUID) {
         if mail.count == 1 {
-            self.init(title: mail.newest.sender ?? "New message", subtitle: accountName,
+            self.init(title: mail.newest.sender ?? String(localized: "New message"), subtitle: accountName,
                       body: mail.newest.subject ?? "", accountID: accountID)
         } else {
             let latest = [mail.newest.sender, mail.newest.subject].compactMap { $0 }.joined(separator: ": ")
-            self.init(title: "\(mail.count) new messages", subtitle: accountName, body: latest, accountID: accountID)
+            self.init(title: String(localized: "\(mail.count) new messages"), subtitle: accountName, body: latest, accountID: accountID)
         }
     }
 }

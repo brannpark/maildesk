@@ -10,6 +10,7 @@ public final class AppCoordinator {
     public let unread: UnreadInteractor
     public let theme: ThemeInteractor
     public let setup: NotificationSetupInteractor
+    public let tutorial: TutorialInteractor
 
     /// The selected page's Gmail notification setting check waits this long after launch, so
     /// the selected page loads first (the check loads Gmail once more).
@@ -39,6 +40,7 @@ public final class AppCoordinator {
         self.unread = unread
         self.theme = theme
         self.setup = setup
+        tutorial = TutorialInteractor(preferences: preferences)
         self.stores = stores
         self.windows = windows
         self.dialogs = dialogs
@@ -58,12 +60,19 @@ public final class AppCoordinator {
             if let id { self?.show(id) }
         }.store(in: &subscriptions)
         unread.startPolling()
+        // Accounts from before the tutorial existed (an update): it is shown once all the same.
+        if !accounts.accounts.isEmpty { startTutorialSoon() }
         tasks.append(Task { [weak self] in await self?.deleteOrphanedStores() })
-        tasks.append(Task { [weak self, setup, clock] in
+        tasks.append(Task { [weak self, setup, clock, tutorial] in
+            // Alerts wait for the tutorial: they would cover it, and it would hide behind them.
+            await tutorial.untilOver()
+            guard !Task.isCancelled else { return }
             await setup.remindIfSystemOff()
             guard (try? await clock.sleep(for: Self.setupCheckDelay)) != nil, self != nil else { return }
-            await setup.refreshSystem()
             await setup.checkGmail()
+            await tutorial.untilOver()
+            guard !Task.isCancelled else { return }
+            await setup.refreshSystem()
             setup.remindAboutGmail()
         })
     }
@@ -129,7 +138,23 @@ public final class AppCoordinator {
 
     /// The sign-in window's store (named by `id`) is signed in: it becomes an account.
     public func signInCompleted(_ id: UUID) {
+        let first = accounts.accounts.isEmpty
         accounts.addSignedIn(id)
+        if first { startTutorialSoon() }
+    }
+
+    /// The tutorial, unless it was seen, once Gmail has had a moment to load.
+    private func startTutorialSoon() {
+        guard tutorial.startsByItself else { return }
+        tutorial.isDue = true
+        tasks.append(Task { [weak self, clock, tutorial] in
+            let waited = (try? await clock.sleep(for: TutorialInteractor.startDelay)) != nil
+            guard waited, let self, tutorial.startsByItself, !self.accounts.accounts.isEmpty else {
+                tutorial.isDue = false
+                return
+            }
+            tutorial.start()
+        })
     }
 
     /// The sign-in window closed before signing in: its store goes.

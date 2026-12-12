@@ -149,6 +149,7 @@ final class MemoryPreferences: Preferences {
     var gmailMenuInSidebar = true
     var skipNotificationReminder = false
     var skipGmailNotificationReminder = false
+    var tutorialSeen = false
 }
 
 // MARK: Pages
@@ -413,7 +414,8 @@ final class World {
     let coordinator: AppCoordinator
 
     init(accounts list: [Account] = [], lastSelection: UUID? = nil, themes: [UUID: Appearance] = [:],
-         confirmed: Set<UUID> = [], pageLimit: Int = PagePool.defaultLimit) {
+         confirmed: Set<UUID> = [], pageLimit: Int = PagePool.defaultLimit, tutorialSeen: Bool = true) {
+        preferences.tutorialSeen = tutorialSeen
         accountStore = MemoryAccountStore(list, lastSelection: lastSelection)
         themeStore = MemoryThemeStore(themes)
         confirmations = MemoryConfirmations(confirmed)

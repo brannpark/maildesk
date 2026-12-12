@@ -23,7 +23,7 @@ public final class ProblemReportViewModel: ObservableObject {
 
     /// What went wrong, a line each, for the toolbar's popover.
     public var lines: [String] {
-        let crashes = problems.crashes.isEmpty ? [] : ["MailDesk quit unexpectedly last time."]
+        let crashes = problems.crashes.isEmpty ? [] : [String(localized: "MailDesk quit unexpectedly last time.")]
         return crashes + problems.newFailures.map(Self.describe)
     }
 
@@ -37,13 +37,15 @@ public final class ProblemReportViewModel: ObservableObject {
     static func describe(_ failure: ActionFailure) -> String {
         let what: String
         switch failure.action {
-        case .selectAll: what = "Select All (⌘A)"
-        case .clearSelection: what = "Clearing the selection (Esc)"
-        case .turnPage: what = "Newer or Older Mail"
-        case .toggleRead: what = "Mark as Read or Unread (⇧⌘U)"
-        case .focusSearch: what = "Search Mail (⌘F)"
-        case .readingPane: what = "Reading Pane"
+        case .selectAll: what = String(localized: "Select All (⌘A)")
+        case .clearSelection: what = String(localized: "Clearing the selection (Esc)")
+        case .turnPage: what = String(localized: "Newer or Older Mail")
+        case .toggleRead: what = String(localized: "Mark as Read or Unread (⇧⌘U)")
+        case .focusSearch: what = String(localized: "Search Mail (⌘F)")
+        case .readingPane: what = String(localized: "Reading Pane")
         }
-        return what + " didn't work" + (failure.count > 1 ? " (\(failure.count) times)" : "") + "."
+        return failure.count > 1
+            ? String(localized: "\(what) didn't work (\(failure.count) times).")
+            : String(localized: "\(what) didn't work.")
     }
 }

@@ -131,6 +131,7 @@ struct PresentationAssembly: Assembly {
         try container.register(SidebarViewModel.self) { r in SidebarViewModel(coordinator: try r.resolve()) }
         try container.register(ReadingPaneViewModel.self) { r in ReadingPaneViewModel(coordinator: try r.resolve()) }
         try container.register(PagerViewModel.self) { r in PagerViewModel(coordinator: try r.resolve()) }
+        try container.register(TutorialViewModel.self) { r in TutorialViewModel(coordinator: try r.resolve()) }
         try container.register(ProblemReportViewModel.self) { r in
             ProblemReportViewModel(problems: try r.resolve(), links: try r.resolve(), about: AboutTheApp.current())
         }

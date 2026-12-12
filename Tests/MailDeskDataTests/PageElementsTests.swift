@@ -180,6 +180,15 @@ struct PageElementMessageTests {
         #expect(message?.logLine == "\(action.rawValue) didn't work: noEffect")
     }
 
+    @Test(arguments: PageAction.allCases)
+    func aDoneActionIsRead(action: PageAction) {
+        let message = PageElementMessage.parse(["type": "actionDone", "action": action.rawValue])
+        #expect(message == .done(action))
+        #expect(message?.logLine == "\(action.rawValue) done")
+        #expect(PageElementMessage.parse(["type": "actionDone", "action": "deleteAll"]) == nil)
+        #expect(PageElementMessage.parse(["type": "actionDone"]) == nil)
+    }
+
     @Test func oddSignalsAreDroppedAndCapped() {
         let longest = String(repeating: "b", count: 30)
         let odd: [Any] = ["ok", "", "two words", "x<y>", "é", "s1", 7, String(repeating: "a", count: 31), longest]

@@ -62,8 +62,14 @@ public final class PagerViewModel: ObservableObject {
     public var canShowOlder: Bool { pager?.hasOlder == true && page != nil }
     public var canShowNewer: Bool { pager?.hasNewer == true && page != nil }
 
-    public func showOlder() { if canShowOlder { page?.turnPage(older: true) } }
-    public func showNewer() { if canShowNewer { page?.turnPage(older: false) } }
+    public func showOlder() { turn(older: true) }
+    public func showNewer() { turn(older: false) }
+
+    private func turn(older: Bool) {
+        guard older ? canShowOlder : canShowNewer else { return }
+        page?.turnPage(older: older)
+        coordinator.tutorial.handle(.turnedPage)
+    }
 }
 
 /// The toolbar's "!" while new mail notifications aren't fully set up, and its explanation.
@@ -160,7 +166,7 @@ public final class SettingsViewModel: ObservableObject {
     public func makeDefaultEmailApp() async {
         do {
             try await defaultApp.makeDefault()
-            defaultAppResult = "Email links now open in MailDesk."
+            defaultAppResult = String(localized: "Email links now open in MailDesk.")
         } catch {
             defaultAppResult = error.localizedDescription
         }

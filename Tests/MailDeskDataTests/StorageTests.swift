@@ -362,7 +362,7 @@ struct ConfirmationStoreTests {
 /// The flags, with their keys (shared with the Settings view's @AppStorage) and defaults.
 enum Flag: CaseIterable, Sendable {
     case composeInWindow, openLinksInChrome, gmailMenuInSidebar, skipNotificationReminder,
-         skipGmailNotificationReminder
+         skipGmailNotificationReminder, tutorialSeen
 
     var key: String {
         switch self {
@@ -371,13 +371,14 @@ enum Flag: CaseIterable, Sendable {
         case .gmailMenuInSidebar: "gmailMenuInSidebar"
         case .skipNotificationReminder: "skipNotificationReminder"
         case .skipGmailNotificationReminder: "skipGmailNotificationReminder"
+        case .tutorialSeen: "tutorialSeen"
         }
     }
 
     var defaultValue: Bool {
         switch self {
         case .composeInWindow, .gmailMenuInSidebar: true
-        case .openLinksInChrome, .skipNotificationReminder, .skipGmailNotificationReminder: false
+        case .openLinksInChrome, .skipNotificationReminder, .skipGmailNotificationReminder, .tutorialSeen: false
         }
     }
 
@@ -388,6 +389,7 @@ enum Flag: CaseIterable, Sendable {
         case .gmailMenuInSidebar: \.gmailMenuInSidebar
         case .skipNotificationReminder: \.skipNotificationReminder
         case .skipGmailNotificationReminder: \.skipGmailNotificationReminder
+        case .tutorialSeen: \.tutorialSeen
         }
     }
 }

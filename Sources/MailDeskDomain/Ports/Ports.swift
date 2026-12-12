@@ -40,6 +40,8 @@ public protocol Preferences: AnyObject {
     var skipNotificationReminder: Bool { get set }
     /// The user asked not to be told at launch that Gmail's notifications are off (default off).
     var skipGmailNotificationReminder: Bool { get set }
+    /// The tutorial was shown (it starts by itself only once; default off).
+    var tutorialSeen: Bool { get set }
 }
 
 /// What Gmail's page elements looked like when the page script last found them, kept across

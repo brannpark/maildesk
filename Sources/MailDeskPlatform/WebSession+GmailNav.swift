@@ -110,6 +110,9 @@ extension WebSession {
                 platform.problems.located(element, outcome: outcome.rawValue, signals: signals)
             case .failed(let action, let reason):
                 platform.problems.actionFailed(action, reason: reason)
+            case .done(let action):
+                if let event = TutorialEvent(done: action) { platform.coordinator?.tutorial.handle(event) }
+                return
             }
             platform.pageLog.note(found.logLine)
             return

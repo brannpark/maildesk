@@ -61,6 +61,8 @@ extension Scripts {
           // Something the user asked for didn't work, likely because Gmail changed: the app
           // offers to report it (action and reason are the script's own words, letters only).
           function actionFailed(action, reason) { post({ type: 'actionFailed', action, reason }); }
+          // It did work (the tutorial waits for some).
+          function actionDone(action) { post({ type: 'actionDone', action }); }
 
           // A verified element: remembered here and by the app, so it is recognized after Gmail
           // changes its markup. Once per page load is enough (its place changes as it scrolls).
@@ -709,7 +711,7 @@ extension Scripts {
             if (e.code !== 'KeyA' && (e.key || '').toLowerCase() !== 'a') return;
             if (typing()) return;
             if (clickedInList && L.mailList()) {
-              if (selectAllMail() === 'ok') { e.preventDefault(); e.stopPropagation(); }
+              if (selectAllMail() === 'ok') { e.preventDefault(); e.stopPropagation(); actionDone('selectAll'); }
               return;
             }
             const message = messageToSelect();
@@ -749,7 +751,7 @@ extension Scripts {
 
           window.addEventListener('keydown', e => {
             if (e.key !== 'Escape' || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || typing()) return;
-            if (clearSelection() === 'ok') { e.preventDefault(); e.stopPropagation(); }
+            if (clearSelection() === 'ok') { e.preventDefault(); e.stopPropagation(); actionDone('clearSelection'); }
           }, { capture: true });
 
           // ⌘F: Gmail's search field, its text selected to type over.

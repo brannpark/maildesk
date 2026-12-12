@@ -44,7 +44,7 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
 
     public func openCompose(_ url: URL, accountID: UUID) {
         let session = WebSession(accountID: accountID, role: .compose, platform: self)
-        adopt(session, title: "New Message", addressBar: false, show: true)
+        adopt(session, title: String(localized: "New Message"), addressBar: false, show: true)
         session.load(url)
     }
 
@@ -79,7 +79,7 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
-        window.title = "Add Account"
+        window.title = String(localized: "Add Account")
         window.isReleasedWhenClosed = false
         window.contentView = AddressBarContainer(webView: session.webView)
         window.setFrameAutosaveName("SignInWindow")

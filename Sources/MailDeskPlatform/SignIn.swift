@@ -81,7 +81,7 @@ final class AddressBarContainer: NSView {
         let size = NSFont.systemFontSize
         let text = NSMutableAttributedString()
         if !isSecure {
-            text.append(NSAttributedString(string: "Not Secure  ", attributes: [
+            text.append(NSAttributedString(string: String(localized: "Not Secure") + "  ", attributes: [
                 .font: NSFont.systemFont(ofSize: size, weight: .semibold),
                 .foregroundColor: NSColor.systemRed,
             ]))
@@ -100,11 +100,11 @@ final class AddressBarContainer: NSView {
         label.toolTip = url.absoluteString
 
         let symbol = isSecure ? "lock.fill" : "exclamationmark.triangle.fill"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: isSecure ? "Secure" : "Not Secure")
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: isSecure ? String(localized: "Secure") : String(localized: "Not Secure"))
         lockButton.image = image?.withSymbolConfiguration(
             .init(pointSize: 11, weight: .semibold)
                 .applying(.init(paletteColors: [isSecure ? .secondaryLabelColor : .systemRed])))
-        lockButton.toolTip = webView.serverTrust == nil ? nil : "Show Certificate"
+        lockButton.toolTip = webView.serverTrust == nil ? nil : String(localized: "Show Certificate")
         lockButton.isEnabled = webView.serverTrust != nil
     }
 
@@ -113,7 +113,7 @@ final class AddressBarContainer: NSView {
         let host = webView.url?.host ?? ""
         SFCertificateTrustPanel.shared().beginSheet(
             for: window, modalDelegate: nil, didEnd: nil, contextInfo: nil,
-            trust: trust, message: "The certificate for \(host)")
+            trust: trust, message: String(localized: "The certificate for \(host)"))
     }
 }
 

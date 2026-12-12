@@ -72,13 +72,24 @@ public final class MainWindowViewModel: ObservableObject {
     public func goForward() { selectedPage?.goForward() }
     public func goToInbox() { selectedPage?.load(GmailLinks.inbox) }
     public func toggleRead() { selectedPage?.toggleRead() }
-    public func focusSearch() { selectedPage?.focusSearch() }
+    public func focusSearch() {
+        guard let page = selectedPage else { return }
+        page.focusSearch()
+        coordinator.tutorial.handle(.searched)
+    }
     public func selectNext() { accounts.selectAdjacent(1) }
     public func selectPrevious() { accounts.selectAdjacent(-1) }
     public func select(index: Int) {
         guard accounts.accounts.indices.contains(index) else { return }
         accounts.select(index: index)
         sidebarFocusRequests += 1
+        coordinator.tutorial.handle(.selectedByNumber)
+    }
+
+    /// Help › MailDesk Tutorial (there is something to show only with an account).
+    public func showTutorial() {
+        guard hasAccounts else { return }
+        coordinator.tutorial.start()
     }
 
     public func signOutSelected() {

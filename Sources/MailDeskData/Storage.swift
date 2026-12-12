@@ -144,6 +144,7 @@ public final class DefaultsPreferences: Preferences {
         public static let gmailMenuInSidebar = "gmailMenuInSidebar"
         public static let skipNotificationReminder = "skipNotificationReminder"
         public static let skipGmailNotificationReminder = "skipGmailNotificationReminder"
+        public static let tutorialSeen = "tutorialSeen"
     }
 
     private let defaults: UserDefaults
@@ -165,6 +166,11 @@ public final class DefaultsPreferences: Preferences {
     public var gmailMenuInSidebar: Bool {
         get { flag(Key.gmailMenuInSidebar, default: true) }
         set { defaults.set(newValue, forKey: Key.gmailMenuInSidebar) }
+    }
+
+    public var tutorialSeen: Bool {
+        get { flag(Key.tutorialSeen, default: false) }
+        set { defaults.set(newValue, forKey: Key.tutorialSeen) }
     }
 
     public var skipNotificationReminder: Bool {

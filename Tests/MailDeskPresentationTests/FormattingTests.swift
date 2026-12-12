@@ -46,8 +46,9 @@ struct UnreadTextTests {
         #expect(UnreadText.badge(count) == expected)
     }
 
-    @Test(arguments: [(0, nil), (-5, nil), (Int.min, nil), (1, "1 unread"), (10000, "10000 unread"),
-                      (Int.max, "\(Int.max) unread")] as [(Int, String?)])
+    // The number as the user's locale writes it (10,000 in English).
+    @Test(arguments: [(0, nil), (-5, nil), (Int.min, nil), (1, "1 unread"), (10000, "\(10000.formatted()) unread"),
+                      (Int.max, "\(Int.max.formatted()) unread")] as [(Int, String?)])
     func total(count: Int, expected: String?) {
         #expect(UnreadText.total(count) == expected)
     }

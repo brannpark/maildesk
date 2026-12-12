@@ -14,6 +14,12 @@ install -d "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/MailDesk" "$app/Contents/MacOS/MailDesk"
 install -m 644 Resources/Info.plist "$app/Contents/Info.plist"
 install -m 644 Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# The app's languages (Bundle.main: SwiftUI's text and String(localized:) look there); macOS
+# picks the first of the user's languages found, else English (CFBundleDevelopmentRegion).
+for lproj in Resources/Localizations/*.lproj; do
+  install -d "$app/Contents/Resources/${lproj:t}"
+  install -m 644 "$lproj"/*.strings "$app/Contents/Resources/${lproj:t}/"
+done
 
 # Ad-hoc signature: enough for the sandbox and entitlements, not notarized. An ad-hoc
 # signature's designated requirement is otherwise its code hash, so each build is another app

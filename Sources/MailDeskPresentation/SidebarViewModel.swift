@@ -113,7 +113,7 @@ public final class SidebarViewModel: ObservableObject {
         }
         return AccountRow(
             id: account.id, isAwaitingAddress: accounts.awaitingAddress.contains(account.id),
-            name: account.shortName, detail: account.email ?? "Not signed in",
+            name: account.shortName, detail: account.email ?? String(localized: "Not signed in"),
             help: account.email ?? account.displayName,
             initial: AvatarStyle.initial(of: account.displayName), colorIndex: AvatarStyle.colorIndex(for: account.id),
             unread: UnreadText.badge(unread), isBold: unread > 0, menuUnavailableReason: reason,
@@ -159,7 +159,14 @@ public final class SidebarViewModel: ObservableObject {
     public func focusPage() -> Bool {
         guard let id = accounts.selectedID, let page = coordinator.pages.page(for: id) else { return false }
         page.focusMailList()
+        coordinator.tutorial.handle(.movedToMailList)
         return true
+    }
+
+    /// Return on the row the arrow keys are on: opened as a click would.
+    public func openFromKeyboard(_ item: SidebarItem) {
+        select(item, byUser: true)
+        coordinator.tutorial.handle(.openedFolderByKeyboard)
     }
 
     // MARK: Changes
@@ -187,7 +194,7 @@ public final class SidebarViewModel: ObservableObject {
 
     public func beginRename(_ id: UUID) {
         guard let account = accounts.account(id) else { return }
-        renaming = Rename(id: id, initialText: account.customName ?? "", placeholder: account.email ?? "Name")
+        renaming = Rename(id: id, initialText: account.customName ?? "", placeholder: account.email ?? String(localized: "Name"))
     }
 
     /// An empty name, or the address itself, goes back to showing the address.

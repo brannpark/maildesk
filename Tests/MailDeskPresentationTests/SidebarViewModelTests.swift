@@ -126,7 +126,7 @@ struct SidebarViewModelTests {
         let rows = accountRows(model)
         #expect(rows.map(\.unread) == ["3", nil, "9999+"])
         #expect(rows.map(\.isBold) == [true, false, true])
-        #expect(model.totalUnread == "12348 unread")
+        #expect(model.totalUnread == "\(12348.formatted()) unread")
     }
 
     @Test func negativeCountsShowNothing() async {
@@ -141,7 +141,7 @@ struct SidebarViewModelTests {
         let (model, world) = make()
         await world.feedUnread([a: .max, b: .max, c: 1])
         #expect(accountRows(model).map(\.unread) == ["9999+", "9999+", "1"])
-        #expect(model.totalUnread == "\(Int.max) unread")
+        #expect(model.totalUnread == "\(Int.max.formatted()) unread")
     }
 
     // MARK: Folders

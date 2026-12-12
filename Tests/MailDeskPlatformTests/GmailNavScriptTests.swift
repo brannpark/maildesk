@@ -681,6 +681,15 @@ struct ActionFailureTests {
         #expect(failures(page) == ["selectAll:notFound", "clearSelection:notFound"])
     }
 
+    @Test func selectAllAndEscapeSayWhenTheyWorked() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await commandA(page).taken)
+        #expect(try await escape(page).taken)
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(page.messages.of(type: "actionDone").compactMap { $0["action"] as? String } == ["selectAll", "clearSelection"])
+        #expect(failures(page).isEmpty)
+    }
+
     @Test func markingReadSaysSoOnlyWhenSomethingIsTicked() async throws {
         let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
         // Nothing ticked: Gmail offers neither button, and nothing went wrong.

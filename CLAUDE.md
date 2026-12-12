@@ -157,6 +157,14 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
     page at a time: 8 s after launch (then one alert, unless `skipGmailNotificationReminder`),
     10 s after selecting an account not yet read this run, and after leaving Gmail's settings
     (these two always read). Signed-out stores aren't read.
+  - `TutorialInteractor` (owned by the coordinator): the tutorial's `TutorialStep`s, a tour of
+    MailDesk's controls, then shortcuts to try (each waits for its `TutorialEvent`: ⌘1–9, Return
+    on a folder, Tab, ⌘A and Esc as the page script reports them done (`actionDone`), a page,
+    ⌘F); ⇧⌘U is only described, nothing that changes mail is tried. Starts by itself once
+    (`tutorialSeen`), 5 s after the first account is added or after a launch with accounts (an
+    update from before the tutorial); Help › MailDesk Tutorial at any time; every step can skip
+    the rest. The launch's notification alerts wait until it is neither due nor shown
+    (`untilOver`), so they don't cover it.
   - `PageLoading`: the cover over a main page from `load`/`reload` until the page script sees the
     mail list's rows on screen (`drawn`) plus 0.1 s; else the Gmail menu probe's
     `active`/`unavailable` plus 1 s, or 3 s after a title with the address when the probe is off.
@@ -174,7 +182,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, the Settings keys; the element
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, the Settings keys; the element
   fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
@@ -191,7 +199,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Presentation (`Sources/MailDeskPresentation/`)
 
 `MainWindowViewModel` (title, theme, toolbar and menu actions, Account menu), `SidebarViewModel`
-(rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`, `ProblemReportViewModel`,
+(rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`, `ProblemReportViewModel`, `TutorialViewModel` (its words),
 `SettingsViewModel`, `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
 `SpinnerArc`, icons). The sidebar's `AccountGroup`s: each account with its folders (listed for
 every account whose page has Gmail's menu in the sidebar, unfolded for the selected one only;
@@ -350,6 +358,9 @@ focus; `focusMailList`), or just the page where no list is shown.
 - **`ProblemReportView.swift`**: the toolbar's speech bubble "!", shown while something didn't
   work or MailDesk crashed last time; its popover lists what and offers Report… (the issue in
   the browser) or Dismiss. Help › Report a Problem… opens a report at any time.
+- **`TutorialView.swift`**: the tutorial's tour as popovers beside their controls
+  (`.tutorialTip`; Next or Return goes on, a click elsewhere leaves it open), the rest as a card over the bottom of the page
+  that takes no keys, so the shortcuts it asks for reach the window.
 - **`LoadingView.swift`**: the loading cover and its spinner in the icon's four colours.
 
 ## Conventions and constraints
@@ -364,6 +375,15 @@ focus; `focusMailList`), or just the page where no list is shown.
   `MainActor.assumeIsolated` or `Task { @MainActor in … }`.
 - Comments explain *why*, usually a Gmail, Google or WebKit quirk. Keep them when refactoring.
 - Code, comments, commit messages and UI strings are in English.
+- Languages: the UI follows macOS's language order, English where none matches (en, ko, ja,
+  zh-Hans, zh-Hant, es, fr, de, it, pt-BR, ru; `CFBundleLocalizations`). The English text is the
+  key: SwiftUI literals and `String(localized:)` (Domain, Presentation, Platform) look it up in
+  `Resources/Localizations/<lang>.lproj/Localizable.strings`, which `build-app.sh` copies into
+  the bundle. A new or changed UI string goes into every file (`LocalizationTests` checks keys
+  and format specifiers; interpolations become `%@` / `%lld`, translations may reorder them as
+  `%1$@`). Counts have no plural forms: word them so any number reads right. Tests run without
+  the files, so they see English. Gmail's folder names, the problem report's issue text and
+  the logs aren't translated.
 - Gmail and Google sign-in change without notice; title parsing (`GmailTitleParser`), host lists
   (`LinkPolicy`), the user agent, the `GmailNav` probe and the locator's signals and words
   (`PageLocatorScript.swift`) are where things usually need updating. When Gmail changes, the

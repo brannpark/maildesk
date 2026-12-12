@@ -152,6 +152,7 @@ final class MemoryPreferences: Preferences {
     var gmailMenuInSidebar = true
     var skipNotificationReminder = false
     var skipGmailNotificationReminder = false
+    var tutorialSeen = false
 }
 
 // MARK: Pages
