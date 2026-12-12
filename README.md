@@ -1,5 +1,7 @@
 # MailDesk for Gmail
 
+[![Build and Test](https://github.com/brannpark/maildesk/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/brannpark/maildesk/actions/workflows/release.yml)
+
 A Mac app for people who live in Gmail with more than one account.
 
 MailDesk shows the real Gmail website in a native macOS window, with a Mail-style sidebar: every

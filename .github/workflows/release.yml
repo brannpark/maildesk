@@ -1,16 +1,23 @@
-name: Release
+name: Build and Test
 
-# Pushing a tag such as v0.1 builds the app and publishes it as a GitHub release with
-# MailDesk.dmg. The tag has to match CFBundleShortVersionString in
-# Resources/Info.plist. Running it by hand (Actions → Release → Run workflow) only builds and
-# checks, and attaches the dmg to the run instead of publishing.
+# Every push to main runs the tests (with the coverage check), builds the app and checks the
+# bundle and disk image; the README's badge shows the latest result on main. Pushing a tag such
+# as v0.1 does the same, then publishes a GitHub release with MailDesk.dmg; the tag has to match
+# CFBundleShortVersionString in Resources/Info.plist. Running it by hand (Actions → Build and
+# Test → Run workflow) only builds and checks, and attaches the dmg to the run.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# A newer push to main makes an older run moot; a release always finishes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   publish:
@@ -26,6 +33,11 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match Info.plist version $plist_version" >&2
             exit 1
           fi
+
+      # Unit tests of every layer, the page scripts in a WKWebView, and 100 % coverage of DI,
+      # Domain, Data and Presentation.
+      - name: Test
+        run: ./Scripts/coverage.sh
 
       - name: Build
         run: ./build-app.sh
@@ -45,7 +57,7 @@ jobs:
           hdiutil detach "$mount"
 
       - name: Keep the dmg (manual run)
-        if: github.ref_type != 'tag'
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v7
         with:
           name: MailDesk

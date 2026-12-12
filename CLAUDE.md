@@ -62,11 +62,13 @@ without a visible cursor).
 
 ## Release
 
-`.github/workflows/release.yml` runs on tags `v*` and fails unless the tag is `v` +
-`CFBundleShortVersionString` from Resources/Info.plist. Bump that (and `CFBundleVersion`) first.
-It builds, makes the dmg, checks signature, architecture and dmg, then runs
-`gh release create` with `MailDesk.dmg` (the only download). Run by hand (`workflow_dispatch`) it
-only builds and checks, and attaches the dmg to the run. README links
+`.github/workflows/release.yml` ("Build and Test") runs on every push to main, on tags `v*` and
+by hand. Each run tests (`Scripts/coverage.sh`), builds, makes the dmg and checks signature,
+architecture and dmg; the README's badge shows main's latest run (a badge counts the default
+branch only, hence the main trigger). On a tag it fails unless the tag is `v` +
+`CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first),
+then runs `gh release create` with `MailDesk.dmg` (the only download). Run by hand
+(`workflow_dispatch`) it attaches the dmg to the run. README links
 `releases/latest/download/MailDesk.dmg`, so keep that file name.
 
 The dmg (`Scripts/make-dmg.sh`, layout in `Scripts/dmg-settings.py`) is made by dmgbuild, pinned,
