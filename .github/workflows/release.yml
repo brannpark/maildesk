@@ -28,7 +28,7 @@ jobs:
       SWIFTLINT_VERSION: 0.63.3
       SWIFTLINT_SHA256: fb045e85e7cb3374f42a4840b6b85a0106302afa69035c0c6f29af4a44c810b6
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: SwiftLint
         run: |
@@ -45,7 +45,7 @@ jobs:
     name: Test
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # Unit tests of every layer, the page scripts in a WKWebView, and 100 % coverage of DI,
       # Domain, Data and Presentation.
@@ -58,7 +58,7 @@ jobs:
     needs: [lint, test]
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Tag matches the app version
         if: github.ref_type == 'tag'
