@@ -1,4 +1,5 @@
 import Foundation
+
 @testable import MailDeskDomain
 
 // Test doubles for the Domain's ports: in-memory stores, recorders, and a clock the test moves.
@@ -160,9 +161,16 @@ final class MemoryPreferences: Preferences {
 @MainActor
 final class FakePage: GmailPage {
     enum Call: Equatable {
-        case load(URL), reload, goBack, goForward, tearDown, openMailbox(String), showQuickSettings
-        case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool), turnPage(older: Bool)
-        case clickNotification(String), toggleRead, focusSearch, focusMailList
+        case load(URL)
+        case reload, goBack, goForward, tearDown
+        case openMailbox(String)
+        case showQuickSettings
+        case setReadingPane(ReadingPane)
+        case showNotificationSetting
+        case setGmailMenuInSidebar(Bool)
+        case turnPage(older: Bool)
+        case clickNotification(String)
+        case toggleRead, focusSearch, focusMailList
     }
 
     let accountID: UUID
@@ -432,8 +440,10 @@ final class World {
     let unread: UnreadInteractor
     let coordinator: AppCoordinator
 
-    init(accounts list: [Account] = [], lastSelection: UUID? = nil, themes: [UUID: Appearance] = [:],
-         confirmed: Set<UUID> = [], pageLimit: Int = PagePool.defaultLimit, tutorialSeen: Bool = true) {
+    init(
+        accounts list: [Account] = [], lastSelection: UUID? = nil, themes: [UUID: Appearance] = [:],
+        confirmed: Set<UUID> = [], pageLimit: Int = PagePool.defaultLimit, tutorialSeen: Bool = true
+    ) {
         preferences.tutorialSeen = tutorialSeen
         accountStore = MemoryAccountStore(list, lastSelection: lastSelection)
         themeStore = MemoryThemeStore(themes)
@@ -447,12 +457,14 @@ final class World {
             preferences: preferences, dialogs: dialogs, clock: clock, log: log,
             showGmailSetting: { showSetting($0) })
         let setup = setup
-        unread = UnreadInteractor(accounts: accounts, pages: pages, stores: stores, feed: feed, notices: notices,
-                                  badge: badge, clock: clock, log: log,
-                                  gmailNotificationsOff: { setup.gmailOff.contains($0) })
-        coordinator = AppCoordinator(accounts: accounts, pages: pages, unread: unread, theme: theme, setup: setup,
-                                     stores: stores, windows: windows, dialogs: dialogs, links: links,
-                                     preferences: preferences, clock: clock, log: pageLog)
+        unread = UnreadInteractor(
+            accounts: accounts, pages: pages, stores: stores, feed: feed, notices: notices,
+            badge: badge, clock: clock, log: log,
+            gmailNotificationsOff: { setup.gmailOff.contains($0) })
+        coordinator = AppCoordinator(
+            accounts: accounts, pages: pages, unread: unread, theme: theme, setup: setup,
+            stores: stores, windows: windows, dialogs: dialogs, links: links,
+            preferences: preferences, clock: clock, log: pageLog)
         let coordinator = coordinator
         showSetting = { coordinator.showGmailNotificationSetting($0) }
         for account in list { stores.cookies[account.id] = signedInCookies(account.id) }
@@ -471,5 +483,8 @@ final class FakeProblemReportStore: ProblemReportStore {
     private(set) var saves = 0
     init(version: String = "", signatures: Set<String> = []) { saved = (version, signatures) }
     func handledProblems() -> (version: String, signatures: Set<String>) { saved }
-    func saveHandledProblems(version: String, signatures: Set<String>) { saved = (version, signatures); saves += 1 }
+    func saveHandledProblems(version: String, signatures: Set<String>) {
+        saved = (version, signatures)
+        saves += 1
+    }
 }

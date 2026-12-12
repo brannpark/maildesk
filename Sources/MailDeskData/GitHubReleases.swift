@@ -20,7 +20,8 @@ public final class GitHubReleases: UpdateSource {
     public func latestVersion() async -> AppVersion? {
         guard let (data, response) = try? await http.fetch(Self.request) else { return nil }
         guard response.statusCode == 200, response.url?.host()?.lowercased() == Self.latestURL.host(),
-              data.count <= Self.maxBytes else { return nil }
+            data.count <= Self.maxBytes
+        else { return nil }
         return Self.version(from: data)
     }
 
@@ -34,8 +35,9 @@ public final class GitHubReleases: UpdateSource {
     /// The release's tag as a version; drafts and pre-releases aren't offered.
     static func version(from data: Data) -> AppVersion? {
         guard let release = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              let tag = release["tag_name"] as? String,
-              release["draft"] as? Bool != true, release["prerelease"] as? Bool != true else { return nil }
+            let tag = release["tag_name"] as? String,
+            release["draft"] as? Bool != true, release["prerelease"] as? Bool != true
+        else { return nil }
         return AppVersion(tag)
     }
 }

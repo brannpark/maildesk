@@ -6,9 +6,11 @@ import MailDeskDomain
 public enum FingerprintCoding {
     /// The fingerprint as a dictionary of strings, string arrays and numbers.
     public static func dictionary(_ print: ElementFingerprint) -> [String: Any] {
-        ["tag": print.tag, "role": print.role, "name": print.name, "label": print.label,
-         "attrs": print.attributes, "classes": print.classes,
-         "x": print.x, "y": print.y, "w": print.width, "h": print.height]
+        [
+            "tag": print.tag, "role": print.role, "name": print.name, "label": print.label,
+            "attrs": print.attributes, "classes": print.classes,
+            "x": print.x, "y": print.y, "w": print.width, "h": print.height,
+        ]
     }
 
     /// nil unless it is a dictionary with a plausible tag; other fields of the wrong type are
@@ -71,8 +73,9 @@ public final class DefaultsPageElementMemory: PageElementMemory {
         var prints = fingerprints()
         guard prints[element] != fingerprint else { return }
         prints[element] = fingerprint
-        defaults.set(Dictionary(uniqueKeysWithValues: prints.map { ($0.key.rawValue, FingerprintCoding.dictionary($0.value)) }),
-                     forKey: Self.key)
+        defaults.set(
+            Dictionary(uniqueKeysWithValues: prints.map { ($0.key.rawValue, FingerprintCoding.dictionary($0.value)) }),
+            forKey: Self.key)
     }
 }
 
@@ -108,7 +111,8 @@ public enum PageElementMessage: Equatable {
         }
         if type == "actionFailed" {
             guard let action = (message["action"] as? String).flatMap(PageAction.init),
-                  let reason = message["reason"] as? String, isWord(reason) else { return nil }
+                let reason = message["reason"] as? String, isWord(reason)
+            else { return nil }
             return .failed(action, reason: reason)
         }
         guard let element = (message["element"] as? String).flatMap(PageElement.init) else { return nil }
@@ -140,7 +144,8 @@ public enum PageElementMessage: Equatable {
         case .learned(let element, _):
             return "\(element.rawValue): remembered"
         case .located(let element, let outcome, let signals):
-            return "\(element.rawValue): \(outcome.rawValue)" + (signals.isEmpty ? "" : " by " + signals.joined(separator: ", "))
+            return "\(element.rawValue): \(outcome.rawValue)"
+                + (signals.isEmpty ? "" : " by " + signals.joined(separator: ", "))
         }
     }
 }

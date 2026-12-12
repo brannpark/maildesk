@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskPresentation
 
 struct ReadingPaneFormattingTests {
@@ -23,15 +24,19 @@ struct MailboxIconTests {
     }
 
     @Test func everySystemFolderCategoryAndLabelHasAnIcon() {
-        let entries = MailboxCatalog.entries(from: [item("#category/social"), item("#label/Work"),
-                                                   item("#label/Work/Old")], language: "en")
+        let entries = MailboxCatalog.entries(
+            from: [
+                item("#category/social"), item("#label/Work"),
+                item("#label/Work/Old"),
+            ], language: "en")
         let icons = Dictionary(uniqueKeysWithValues: entries.map { ($0.key, $0.icon) })
-        #expect(icons == [
-            "#inbox": "tray", "#starred": "star", "#snoozed": "clock", "#imp": "exclamationmark.square",
-            "#sent": "paperplane", "#scheduled": "calendar.badge.clock", "#drafts": "doc",
-            "#all": "archivebox", "#spam": "xmark.bin", "#trash": "trash",
-            "#category/social": "square.grid.2x2", "#label/Work": "tag", "#label/Work/Old": "tag",
-        ])
+        #expect(
+            icons == [
+                "#inbox": "tray", "#starred": "star", "#snoozed": "clock", "#imp": "exclamationmark.square",
+                "#sent": "paperplane", "#scheduled": "calendar.badge.clock", "#drafts": "doc",
+                "#all": "archivebox", "#spam": "xmark.bin", "#trash": "trash",
+                "#category/social": "square.grid.2x2", "#label/Work": "tag", "#label/Work/Old": "tag",
+            ])
         // Each system folder looks different.
         let system = entries.filter { if case .system = $0.kind { true } else { false } }
         #expect(system.count == SystemFolder.allCases.count)
@@ -40,15 +45,21 @@ struct MailboxIconTests {
 }
 
 struct UnreadTextTests {
-    @Test(arguments: [(0, nil), (-1, nil), (Int.min, nil), (1, "1"), (42, "42"), (9999, "9999"),
-                      (10000, "9999+"), (123_456, "9999+"), (Int.max, "9999+")] as [(Int, String?)])
+    @Test(
+        arguments: [
+            (0, nil), (-1, nil), (Int.min, nil), (1, "1"), (42, "42"), (9999, "9999"),
+            (10000, "9999+"), (123_456, "9999+"), (Int.max, "9999+"),
+        ] as [(Int, String?)])
     func badge(count: Int, expected: String?) {
         #expect(UnreadText.badge(count) == expected)
     }
 
     // The number as the user's locale writes it (10,000 in English).
-    @Test(arguments: [(0, nil), (-5, nil), (Int.min, nil), (1, "1 unread"), (10000, "\(10000.formatted()) unread"),
-                      (Int.max, "\(Int.max.formatted()) unread")] as [(Int, String?)])
+    @Test(
+        arguments: [
+            (0, nil), (-5, nil), (Int.min, nil), (1, "1 unread"), (10000, "\(10000.formatted()) unread"),
+            (Int.max, "\(Int.max.formatted()) unread"),
+        ] as [(Int, String?)])
     func total(count: Int, expected: String?) {
         #expect(UnreadText.total(count) == expected)
     }
@@ -74,8 +85,10 @@ struct AvatarStyleTests {
 
     @Test func fixedIdsKeepTheirColours() throws {
         // Pinned, so a change to the formula shows here, not on users' screens.
-        let ids = ["00000000-0000-0000-0000-000000000000", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
-                   "E621E1F8-C36C-495A-93FC-0C247A3E6E5F"]
+        let ids = [
+            "00000000-0000-0000-0000-000000000000", "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF",
+            "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
+        ]
         for string in ids {
             let id = try #require(UUID(uuidString: string))
             #expect(AvatarStyle.colorIndex(for: id) == oldIndex(id, count: 10))
@@ -134,8 +147,10 @@ struct SpinnerArcTests {
         #expect(arc == SpinnerArc(start: 0, end: 0.02, colorIndex: 0))
     }
 
-    @Test(arguments: [-1, -0.0001, -1e300, -.infinity, .infinity, .nan, -.nan, .signalingNaN,
-                      -.greatestFiniteMagnitude])
+    @Test(arguments: [
+        -1, -0.0001, -1e300, -.infinity, .infinity, .nan, -.nan, .signalingNaN,
+        -.greatestFiniteMagnitude,
+    ])
     func invalidTimesCountAsZero(time: Double) {
         #expect(SpinnerArc.at(time) == SpinnerArc.at(0))
         #expect(SpinnerArc.at(time, colorCount: 7) == SpinnerArc.at(0, colorCount: 7))

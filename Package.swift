@@ -30,6 +30,7 @@ let package = Package(
         .testTarget(name: "MailDeskDataTests", dependencies: ["MailDeskData", "MailDeskDomain"]),
         .testTarget(name: "MailDeskPresentationTests", dependencies: ["MailDeskPresentation", "MailDeskDomain"]),
         // Runs the page scripts in a WKWebView against made-up pages; not part of the coverage check.
-        .testTarget(name: "MailDeskPlatformTests", dependencies: ["MailDeskPlatform", "MailDeskData", "MailDeskDomain"]),
+        .testTarget(
+            name: "MailDeskPlatformTests", dependencies: ["MailDeskPlatform", "MailDeskData", "MailDeskDomain"]),
     ]
 )

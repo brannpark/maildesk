@@ -50,7 +50,8 @@ public final class DefaultsAccountStore: AccountStore {
 
     public func loadAccounts() -> [Account] {
         guard let data = defaults.data(forKey: Self.listKey),
-              let items = try? JSONDecoder().decode([Lossy].self, from: data) else { return [] }
+            let items = try? JSONDecoder().decode([Lossy].self, from: data)
+        else { return [] }
         return items.compactMap(\.record).map { Account(id: $0.id, customName: $0.customName, email: $0.email) }
     }
 
@@ -123,13 +124,15 @@ public final class DefaultsConfirmationStore: NotificationConfirmationStore {
             var result: [UUID: Date] = [:]
             for (key, value) in saved {
                 guard let id = UUID(uuidString: key), let number = value as? NSNumber,
-                      CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite else { continue }
+                    CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite
+                else { continue }
                 result[id] = Date(timeIntervalSince1970: number.doubleValue)
             }
             return result
         }
         set {
-            let saved = Dictionary(uniqueKeysWithValues: newValue.map { ($0.key.uuidString, $0.value.timeIntervalSince1970) })
+            let saved = Dictionary(
+                uniqueKeysWithValues: newValue.map { ($0.key.uuidString, $0.value.timeIntervalSince1970) })
             defaults.set(saved, forKey: Self.offKey)
         }
     }

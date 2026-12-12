@@ -24,8 +24,10 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
     private var open: [ObjectIdentifier: (session: WebSession, observer: NSObjectProtocol)] = [:]
     private var signIn: (session: WebSession, token: NSObjectProtocol)?
 
-    public init(stores: WebKitDataStores, preferences: Preferences, clock: MailDeskDomain.Clock,
-                elementMemory: PageElementMemory, pageLog: EventLog, problems: ProblemsInteractor) {
+    public init(
+        stores: WebKitDataStores, preferences: Preferences, clock: MailDeskDomain.Clock,
+        elementMemory: PageElementMemory, pageLog: EventLog, problems: ProblemsInteractor
+    ) {
         self.stores = stores
         self.preferences = preferences
         self.clock = clock
@@ -57,7 +59,8 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
     /// (`NSWindow.appearance` has no effect on the SwiftUI window; the view sets the scheme.)
     public func prepareAppearanceFade() {
         guard let window = MainWindow.current, window.isVisible,
-              let layer = window.contentView?.superview?.layer ?? window.contentView?.layer else { return }
+            let layer = window.contentView?.superview?.layer ?? window.contentView?.layer
+        else { return }
         let fade = CATransition()
         fade.type = .fade
         fade.duration = 0.45
@@ -149,7 +152,7 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
     private func release(_ key: ObjectIdentifier) {
         guard let entry = open.removeValue(forKey: key) else { return }
         NotificationCenter.default.removeObserver(entry.observer)
-        entry.session.window = nil // already closing
+        entry.session.window = nil  // already closing
         entry.session.tearDown()
     }
 }

@@ -25,9 +25,11 @@ public final class UpdatesInteractor {
     /// The background check, so tests can wait for or cancel it.
     public private(set) var task: Task<Void, Never>?
 
-    public init(source: UpdateSource, preferences: Preferences, dialogs: Dialogs, links: LinkOpener,
-                accounts: AccountsInteractor, tutorial: TutorialInteractor, clock: Clock, log: EventLog,
-                currentVersion: String) {
+    public init(
+        source: UpdateSource, preferences: Preferences, dialogs: Dialogs, links: LinkOpener,
+        accounts: AccountsInteractor, tutorial: TutorialInteractor, clock: Clock, log: EventLog,
+        currentVersion: String
+    ) {
         self.source = source
         self.preferences = preferences
         self.dialogs = dialogs

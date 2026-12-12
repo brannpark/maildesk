@@ -1,9 +1,11 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskData
 
-private func item(_ hash: String, _ key: String? = nil, _ name: String = "", _ count: Int = 0) -> GmailMenuSnapshot.Item {
+private func item(_ hash: String, _ key: String? = nil, _ name: String = "", _ count: Int = 0) -> GmailMenuSnapshot.Item
+{
     GmailMenuSnapshot.Item(hash: hash, key: key ?? hash, name: name, count: count)!
 }
 
@@ -47,8 +49,9 @@ struct GmailMenuMessageTests {
     }
 
     @Test func unavailableCarriesItsReason() {
-        #expect(GmailMenuMessage.parse(["type": "status", "status": "unavailable", "reason": "no menu column"])
-            == .status(.unavailable("no menu column")))
+        #expect(
+            GmailMenuMessage.parse(["type": "status", "status": "unavailable", "reason": "no menu column"])
+                == .status(.unavailable("no menu column")))
     }
 
     @Test(arguments: [
@@ -61,9 +64,13 @@ struct GmailMenuMessageTests {
     }
 
     @Test func longReasonIsCut() {
-        let message: [String: Any] = ["type": "status", "status": "unavailable",
-                                      "reason": String(repeating: "é", count: 100_000)]
-        #expect(GmailMenuMessage.parse(message) == .status(.unavailable(String(repeating: "é", count: GmailMenuMessage.maxText))))
+        let message: [String: Any] = [
+            "type": "status", "status": "unavailable",
+            "reason": String(repeating: "é", count: 100_000),
+        ]
+        #expect(
+            GmailMenuMessage.parse(message)
+                == .status(.unavailable(String(repeating: "é", count: GmailMenuMessage.maxText))))
     }
 
     @Test(arguments: [
@@ -88,9 +95,11 @@ struct GmailMenuMessageTests {
             "current": "#label/My Work",
             "lang": "ko",
         ]
-        #expect(GmailMenuMessage.parse(message) == .menu(
-            items: [item("#inbox", nil, "Inbox", 12), item("#label/My%20Work", "#label/My Work", "My Work")],
-            current: "#label/My Work", language: "ko"))
+        #expect(
+            GmailMenuMessage.parse(message)
+                == .menu(
+                    items: [item("#inbox", nil, "Inbox", 12), item("#label/My%20Work", "#label/My Work", "My Work")],
+                    current: "#label/My Work", language: "ko"))
     }
 
     @Test(arguments: [
@@ -104,7 +113,8 @@ struct GmailMenuMessageTests {
     }
 
     @Test func emptyTree() {
-        #expect(GmailMenuMessage.parse(["type": "tree", "items": [Any]()]) == .menu(items: [], current: nil, language: nil))
+        #expect(
+            GmailMenuMessage.parse(["type": "tree", "items": [Any]()]) == .menu(items: [], current: nil, language: nil))
     }
 
     @Test(arguments: [
@@ -183,13 +193,14 @@ struct GmailMenuMessageTests {
     func counts(_ count: Raw) {
         var fields: [String: Any] = ["hash": "#inbox", "key": "#inbox"]
         fields["count"] = count.value
-        let expected: Int = switch count.label {
-        case "3", "NSNumber 3": 3
-        case "7.0": 7
-        case "1e14": 100_000_000_000_000
-        case "just under 1e15": 999_999_999_999_999
-        default: 0
-        }
+        let expected: Int =
+            switch count.label {
+            case "3", "NSNumber 3": 3
+            case "7.0": 7
+            case "1e14": 100_000_000_000_000
+            case "just under 1e15": 999_999_999_999_999
+            default: 0
+            }
         #expect(parsedItem(fields)?.count == expected)
     }
 
@@ -220,7 +231,9 @@ struct GmailMenuMessageTests {
     func validCurrentIsKept(_ current: Raw) {
         let message: [String: Any] = ["type": "tree", "items": [Any](), "current": current.value as Any]
         #expect(GmailMenuMessage.parse(message) == .menu(items: [], current: current.value as? String, language: nil))
-        #expect(GmailMenuMessage.parse(["type": "location", "current": current.value as Any]) == .location(current.value as! String))
+        #expect(
+            GmailMenuMessage.parse(["type": "location", "current": current.value as Any])
+                == .location(current.value as! String))
     }
 
     @Test(arguments: [
@@ -286,7 +299,9 @@ struct GmailMenuMessageTests {
 
     @Test func pagerWithRangeAndButtons() {
         let message: [String: Any] = ["type": "pager", "range": " 51–100 of 1,234 ", "older": true, "newer": false]
-        #expect(GmailMenuMessage.parse(message) == .pager(GmailPager(range: "51–100 of 1,234", hasOlder: true, hasNewer: false)))
+        #expect(
+            GmailMenuMessage.parse(message)
+                == .pager(GmailPager(range: "51–100 of 1,234", hasOlder: true, hasNewer: false)))
     }
 
     @Test func pagerWithoutButtonsIsNoPager() {
@@ -295,9 +310,11 @@ struct GmailMenuMessageTests {
     }
 
     @Test func pagerWithoutARangeKeepsItEmpty() {
-        #expect(GmailMenuMessage.parse(["type": "pager", "older": false, "newer": true])
+        #expect(
+            GmailMenuMessage.parse(["type": "pager", "older": false, "newer": true])
                 == .pager(GmailPager(range: "", hasOlder: false, hasNewer: true)))
-        #expect(GmailMenuMessage.parse(["type": "pager", "range": 42, "older": true, "newer": true])
+        #expect(
+            GmailMenuMessage.parse(["type": "pager", "range": 42, "older": true, "newer": true])
                 == .pager(GmailPager(range: "", hasOlder: true, hasNewer: true)))
     }
 
@@ -314,17 +331,23 @@ struct GmailMenuMessageTests {
     }
 
     @Test func hostileRangeIsOneShortLine() {
-        let message: [String: Any] = ["type": "pager", "range": "1–50\n" + String(repeating: "x", count: 10_000),
-                                      "older": true, "newer": true]
-        guard case .pager(let pager)? = GmailMenuMessage.parse(message) else { Issue.record("not a pager"); return }
+        let message: [String: Any] = [
+            "type": "pager", "range": "1–50\n" + String(repeating: "x", count: 10_000),
+            "older": true, "newer": true,
+        ]
+        guard case .pager(let pager)? = GmailMenuMessage.parse(message) else {
+            Issue.record("not a pager")
+            return
+        }
         #expect(pager?.range.count == GmailPager.maxRange)
         #expect(pager?.range.hasPrefix("1–50 x") == true)
     }
 
     // MARK: Applying
 
-    private let filled = GmailMenuSnapshot(status: .active, items: [item("#inbox"), item("#sent")],
-                                           current: "#sent", language: "en", readingPane: .vertical)
+    private let filled = GmailMenuSnapshot(
+        status: .active, items: [item("#inbox"), item("#sent")],
+        current: "#sent", language: "en", readingPane: .vertical)
 
     @Test func activeAndPendingKeepTheItems() {
         for status in [GmailMenuSnapshot.Status.active, .pending] {
@@ -348,8 +371,11 @@ struct GmailMenuMessageTests {
     @Test func menuReplacesItemsLocationAndLanguage() {
         var snapshot = filled
         GmailMenuMessage.menu(items: [item("#starred")], current: "#starred", language: "ko").apply(to: &snapshot)
-        #expect(snapshot == GmailMenuSnapshot(status: .active, items: [item("#starred")], current: "#starred",
-                                              language: "ko", readingPane: .vertical))
+        #expect(
+            snapshot
+                == GmailMenuSnapshot(
+                    status: .active, items: [item("#starred")], current: "#starred",
+                    language: "ko", readingPane: .vertical))
     }
 
     @Test func menuWithoutLocationOrLanguageKeepsThem() {
@@ -398,7 +424,10 @@ struct GmailMenuMessageTests {
         let message: [String: Any] = [
             "type": "tree",
             "items": [
-                ["hash": "#inbox", "key": "#inbox", "name": String(repeating: "A", count: 1_000_000), "count": Double.nan],
+                [
+                    "hash": "#inbox", "key": "#inbox", "name": String(repeating: "A", count: 1_000_000),
+                    "count": Double.nan,
+                ],
                 ["hash": "#x\n<script>", "key": "#x", "name": "Evil", "count": 5],
                 ["hash": "#sent", "key": "#sent", "name": "Sent", "count": -50],
             ],
@@ -419,8 +448,9 @@ struct GmailMenuMessageTests {
 
 struct GmailNotificationMessageTests {
     @Test func readsTitleAndBody() {
-        #expect(GmailNotificationMessage.parse(["title": "Ann", "body": "Lunch?", "icon": "x.png"])
-            == GmailNotificationMessage(title: "Ann", body: "Lunch?"))
+        #expect(
+            GmailNotificationMessage.parse(["title": "Ann", "body": "Lunch?", "icon": "x.png"])
+                == GmailNotificationMessage(title: "Ann", body: "Lunch?"))
         #expect(GmailNotificationMessage.parse(["title": "Ann", "id": "n12"])?.note == "n12")
     }
 
@@ -455,7 +485,8 @@ struct GmailNotificationMessageTests {
     }
 
     @Test func emptyTextsStayEmpty() {
-        #expect(GmailNotificationMessage.parse(["title": "", "body": ""]) == GmailNotificationMessage(title: "", body: ""))
+        #expect(
+            GmailNotificationMessage.parse(["title": "", "body": ""]) == GmailNotificationMessage(title: "", body: ""))
     }
 
     @Test func longTextsAreCut() {

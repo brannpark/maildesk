@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskData
 
 private let gear = ElementFingerprint(
@@ -41,17 +42,21 @@ struct FingerprintCodingTests {
     }
 
     @Test func fieldsOfTheWrongTypeAreLeftOut() throws {
-        let print = try #require(FingerprintCoding.fingerprint([
-            "tag": "a", "role": 3, "name": ["x"], "label": true, "attrs": "role", "classes": [1, "ok", nil as Any? as Any],
-            "x": "0.5", "y": true, "w": Double.nan, "h": Double.infinity,
-        ] as [String: Any]))
+        let print = try #require(
+            FingerprintCoding.fingerprint(
+                [
+                    "tag": "a", "role": 3, "name": ["x"], "label": true, "attrs": "role",
+                    "classes": [1, "ok", nil as Any? as Any],
+                    "x": "0.5", "y": true, "w": Double.nan, "h": Double.infinity,
+                ] as [String: Any]))
         #expect(print == ElementFingerprint(tag: "a", classes: ["ok"]))
     }
 
     @Test func hugeAndNegativeNumbersDontTrap() throws {
-        let print = try #require(FingerprintCoding.fingerprint([
-            "tag": "a", "x": 1e300, "y": -1e300, "w": 1e300, "h": -1e300,
-        ]))
+        let print = try #require(
+            FingerprintCoding.fingerprint([
+                "tag": "a", "x": 1e300, "y": -1e300, "w": 1e300, "h": -1e300,
+            ]))
         #expect(print.x == 1 && print.y == 0)
         #expect(print.width == 10_000 && print.height == 0)
     }
@@ -119,7 +124,8 @@ struct PageElementMemoryTests {
             stored["menuButton"] = "kept as it is"
             defaults.set(stored, forKey: DefaultsPageElementMemory.key)
             memory.remember(gear, for: .settingsButton)
-            #expect(defaults.dictionary(forKey: DefaultsPageElementMemory.key)?["menuButton"] as? String == "kept as it is")
+            #expect(
+                defaults.dictionary(forKey: DefaultsPageElementMemory.key)?["menuButton"] as? String == "kept as it is")
         }
     }
 
@@ -135,12 +141,13 @@ struct PageElementMemoryTests {
 
     @Test func damagedAndUnknownEntriesAreSkippedAndDroppedOnTheNextWrite() throws {
         try withScratchDefaults { defaults in
-            defaults.set([
-                "settingsButton": gearDictionary,
-                "menuButton": ["tag": "1nope"],
-                "notificationOptions": "text",
-                "somethingNew": gearDictionary,
-            ] as [String: Any], forKey: DefaultsPageElementMemory.key)
+            defaults.set(
+                [
+                    "settingsButton": gearDictionary,
+                    "menuButton": ["tag": "1nope"],
+                    "notificationOptions": "text",
+                    "somethingNew": gearDictionary,
+                ] as [String: Any], forKey: DefaultsPageElementMemory.key)
             let memory = DefaultsPageElementMemory(defaults: defaults)
             #expect(memory.fingerprints() == [.settingsButton: gear])
             let pane = try #require(ElementFingerprint(tag: "input", name: "rp"))
@@ -153,7 +160,9 @@ struct PageElementMemoryTests {
 
 struct PageElementMessageTests {
     @Test func learnedCarriesTheFingerprint() {
-        let message = PageElementMessage.parse(["type": "learned", "element": "settingsButton", "fingerprint": gearDictionary])
+        let message = PageElementMessage.parse([
+            "type": "learned", "element": "settingsButton", "fingerprint": gearDictionary,
+        ])
         #expect(message == .learned(.settingsButton, gear))
         #expect(message?.logLine == "settingsButton: remembered")
     }
@@ -175,7 +184,9 @@ struct PageElementMessageTests {
 
     @Test(arguments: PageAction.allCases)
     func aFailedActionCarriesItsReason(action: PageAction) {
-        let message = PageElementMessage.parse(["type": "actionFailed", "action": action.rawValue, "reason": "noEffect"])
+        let message = PageElementMessage.parse([
+            "type": "actionFailed", "action": action.rawValue, "reason": "noEffect",
+        ])
         #expect(message == .failed(action, reason: "noEffect"))
         #expect(message?.logLine == "\(action.rawValue) didn't work: noEffect")
     }
@@ -193,9 +204,14 @@ struct PageElementMessageTests {
         let longest = String(repeating: "b", count: 30)
         let odd: [Any] = ["ok", "", "two words", "x<y>", "é", "s1", 7, String(repeating: "a", count: 31), longest]
         let more = (1...20).map { "s" + String(repeating: "z", count: $0) }
-        guard case .located(_, _, let signals) = PageElementMessage.parse([
-            "type": "locate", "element": "menuButton", "outcome": "none", "via": odd + more,
-        ]) else { Issue.record("not read"); return }
+        guard
+            case .located(_, _, let signals) = PageElementMessage.parse([
+                "type": "locate", "element": "menuButton", "outcome": "none", "via": odd + more,
+            ])
+        else {
+            Issue.record("not read")
+            return
+        }
         #expect(signals == ["ok", longest] + more.prefix(PageElementMessage.maxSignals - 2))
     }
 
@@ -214,7 +230,9 @@ struct PageElementMessageTests {
         Raw(["type": "actionFailed", "action": "selectAll"], "a failure without reason"),
         Raw(["type": "actionFailed", "action": "selectAll", "reason": "not found"], "a reason with a space"),
         Raw(["type": "actionFailed", "action": "selectAll", "reason": "<b>"], "a reason with markup"),
-        Raw(["type": "actionFailed", "action": "selectAll", "reason": String(repeating: "a", count: 31)], "a long reason"),
+        Raw(
+            ["type": "actionFailed", "action": "selectAll", "reason": String(repeating: "a", count: 31)],
+            "a long reason"),
         Raw(["type": "actionFailed", "action": "selectAll", "reason": 3], "a numeric reason"),
     ])
     func whatIsNoElementMessageIsRefused(raw: Raw) {
@@ -222,7 +240,9 @@ struct PageElementMessageTests {
     }
 
     @Test func aViaOfTheWrongTypeIsNoSignals() {
-        let message = PageElementMessage.parse(["type": "locate", "element": "menuButton", "outcome": "found", "via": "label"])
+        let message = PageElementMessage.parse([
+            "type": "locate", "element": "menuButton", "outcome": "found", "via": "label",
+        ])
         #expect(message == .located(.menuButton, outcome: .found, signals: []))
     }
 }

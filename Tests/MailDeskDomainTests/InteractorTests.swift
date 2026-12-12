@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -9,7 +10,9 @@ private let c = UUID()
 
 @MainActor
 struct AccountsInteractorTests {
-    private func make(_ ids: [UUID] = [a, b, c], last: UUID? = nil) -> (AccountsInteractor, MemoryAccountStore, FakeClock) {
+    private func make(_ ids: [UUID] = [a, b, c], last: UUID? = nil) -> (
+        AccountsInteractor, MemoryAccountStore, FakeClock
+    ) {
         let store = MemoryAccountStore(ids.map { Account(id: $0) }, lastSelection: last)
         let clock = FakeClock()
         return (AccountsInteractor(store: store, clock: clock), store, clock)
@@ -351,7 +354,8 @@ struct PagesInteractorTests {
 @MainActor
 struct ThemeInteractorTests {
     private func make(_ themes: [UUID: Appearance] = [a: .dark, b: .light], selected: UUID? = a)
-        -> (ThemeInteractor, MemoryThemeStore, FakeWindows) {
+        -> (ThemeInteractor, MemoryThemeStore, FakeWindows)
+    {
         let store = MemoryThemeStore(themes)
         let windows = FakeWindows()
         return (ThemeInteractor(store: store, windows: windows, selectedID: selected), store, windows)

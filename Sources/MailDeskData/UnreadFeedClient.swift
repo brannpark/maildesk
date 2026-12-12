@@ -59,7 +59,8 @@ public final class UnreadFeedClient: UnreadFeedSource {
     /// left out: a page could set such a value, and it must not add headers of its own.
     static func request(cookies: [SignInCookies.Cookie]) -> URLRequest? {
         let host = feedURL.host()!
-        let pairs = cookies
+        let pairs =
+            cookies
             .filter { $0.applies(to: host) && isSafe($0.name, allowSpace: false) && isSafe($0.value, allowSpace: true) }
             .map { "\($0.name)=\($0.value)" }
         guard !pairs.isEmpty else { return nil }
@@ -71,9 +72,10 @@ public final class UnreadFeedClient: UnreadFeedSource {
     }
 
     private static func isSafe(_ text: String, allowSpace: Bool) -> Bool {
-        !text.isEmpty && text.unicodeScalars.allSatisfy { scalar in
-            scalar.isASCII && scalar.value > 0x20 && scalar.value < 0x7F && !";,".unicodeScalars.contains(scalar)
-                || (allowSpace && scalar == " ")
-        } && !(text.first == " " || text.last == " ")
+        !text.isEmpty
+            && text.unicodeScalars.allSatisfy { scalar in
+                scalar.isASCII && scalar.value > 0x20 && scalar.value < 0x7F && !";,".unicodeScalars.contains(scalar)
+                    || (allowSpace && scalar == " ")
+            } && !(text.first == " " || text.last == " ")
     }
 }

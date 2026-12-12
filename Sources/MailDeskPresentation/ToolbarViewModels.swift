@@ -133,8 +133,10 @@ public final class SettingsViewModel: ObservableObject {
     private let defaultApp: DefaultEmailApp
     private let updates: UpdatesInteractor
 
-    public init(preferences: Preferences, coordinator: AppCoordinator, defaultApp: DefaultEmailApp,
-                updates: UpdatesInteractor) {
+    public init(
+        preferences: Preferences, coordinator: AppCoordinator, defaultApp: DefaultEmailApp,
+        updates: UpdatesInteractor
+    ) {
         self.preferences = preferences
         self.coordinator = coordinator
         self.defaultApp = defaultApp

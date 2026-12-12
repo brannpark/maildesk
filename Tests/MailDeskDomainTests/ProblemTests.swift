@@ -1,13 +1,16 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let about = AppAbout(version: "0.9.3", build: "5", system: "macOS 26.1.0")
 
 struct CrashSummaryTests {
     @Test func textIsOneLineCappedAndWithoutTheHomeFolder() {
-        let crash = CrashSummary(appVersion: " 1.0\n(2) ", exception: "\t", reason: "at /Users/ann.lee/Library and /Users/bob/x " + String(repeating: "z", count: 300),
-                                 frames: ["a", "  ", "b\nc"] + (1...20).map { "f\($0)" })
+        let crash = CrashSummary(
+            appVersion: " 1.0\n(2) ", exception: "\t",
+            reason: "at /Users/ann.lee/Library and /Users/bob/x " + String(repeating: "z", count: 300),
+            frames: ["a", "  ", "b\nc"] + (1...20).map { "f\($0)" })
         #expect(crash.appVersion == "1.0 (2)")
         #expect(crash.exception == "unknown")
         #expect(crash.reason.hasPrefix("at ~/Library and ~/x zzz"))
@@ -26,29 +29,44 @@ struct ProblemReportTests {
     @Test func theTitleIsTheProblemsSignature() {
         let crash = CrashSummary(appVersion: "1", exception: "SIGSEGV", reason: nil, frames: [])
         let one = [ActionFailure(action: .turnPage, reason: "notFound")]
-        let two = [ActionFailure(action: .turnPage, reason: "notFound", count: 3), ActionFailure(action: .focusSearch, reason: "noEffect")]
+        let two = [
+            ActionFailure(action: .turnPage, reason: "notFound", count: 3),
+            ActionFailure(action: .focusSearch, reason: "noEffect"),
+        ]
         #expect(ProblemReport.title(failures: two, crashes: [crash], about: about) == "[report] crash: SIGSEGV · 0.9.3")
         #expect(ProblemReport.title(failures: one, crashes: [], about: about) == "[report] turnPage: notFound · 0.9.3")
         // Sorted: the same problems give the same title, whatever came first.
-        #expect(ProblemReport.title(failures: two, crashes: [], about: about) == "[report] focusSearch: noEffect, turnPage: notFound · 0.9.3")
-        #expect(ProblemReport.title(failures: two.reversed(), crashes: [], about: about)
+        #expect(
+            ProblemReport.title(failures: two, crashes: [], about: about)
+                == "[report] focusSearch: noEffect, turnPage: notFound · 0.9.3")
+        #expect(
+            ProblemReport.title(failures: two.reversed(), crashes: [], about: about)
                 == ProblemReport.title(failures: two, crashes: [], about: about))
         #expect(ProblemReport.title(failures: [], crashes: [], about: about) == "[report] other · 0.9.3")
     }
 
     @Test func longTitlesAreCut() {
-        let many = PageAction.allCases.flatMap { action in ["notFound", "noEffect", "noNewPage"].map { ActionFailure(action: action, reason: $0) } }
+        let many = PageAction.allCases.flatMap { action in
+            ["notFound", "noEffect", "noNewPage"].map { ActionFailure(action: action, reason: $0) }
+        }
         let title = ProblemReport.title(failures: many, crashes: [], about: about)
         #expect(title.count == ProblemReport.maxTitle && title.hasSuffix("…"))
     }
 
     @Test func bodyHoldsTheFailuresElementsAndCrashes() {
         let body = ProblemReport.body(
-            failures: [ActionFailure(action: .selectAll, reason: "notFound", count: 3), ActionFailure(action: .focusSearch, reason: "noEffect")],
-            outcomes: [ElementOutcome(element: .selectAllBox, outcome: "none", signals: ["aboveList"]),
-                       ElementOutcome(element: .searchField, outcome: "found", signals: [])],
-            crashes: [CrashSummary(appVersion: "0.9.2", exception: "SIGABRT", reason: "Abort", frames: ["MailDesk + 1"]),
-                      CrashSummary(appVersion: "0.9.2", exception: "SIGSEGV", reason: nil, frames: [])],
+            failures: [
+                ActionFailure(action: .selectAll, reason: "notFound", count: 3),
+                ActionFailure(action: .focusSearch, reason: "noEffect"),
+            ],
+            outcomes: [
+                ElementOutcome(element: .selectAllBox, outcome: "none", signals: ["aboveList"]),
+                ElementOutcome(element: .searchField, outcome: "found", signals: []),
+            ],
+            crashes: [
+                CrashSummary(appVersion: "0.9.2", exception: "SIGABRT", reason: "Abort", frames: ["MailDesk + 1"]),
+                CrashSummary(appVersion: "0.9.2", exception: "SIGSEGV", reason: nil, frames: []),
+            ],
             about: about)
         #expect(body.contains("**MailDesk** 0.9.3 (5), macOS 26.1.0"))
         #expect(body.contains("- selectAll: notFound (3×)\n- focusSearch: noEffect\n"))
@@ -63,8 +81,9 @@ struct ProblemReportTests {
     }
 
     @Test func theAddressIsTheProblemReportForm() throws {
-        let url = ProblemReport.url(failures: [ActionFailure(action: .readingPane, reason: "notFound")], outcomes: [],
-                                    crashes: [], about: about)
+        let url = ProblemReport.url(
+            failures: [ActionFailure(action: .readingPane, reason: "notFound")], outcomes: [],
+            crashes: [], about: about)
         let components = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false))
         #expect(components.host == "github.com" && components.path == "/brannpark/maildesk/issues/new")
         let items = Dictionary(uniqueKeysWithValues: (components.queryItems ?? []).map { ($0.name, $0.value ?? "") })
@@ -75,7 +94,9 @@ struct ProblemReportTests {
 
     @Test func longBodiesAreCutAtALine() {
         let frames = (1...12).map { "Frame\($0) + " + String(repeating: "9", count: 140) }
-        let crashes = (1...6).map { CrashSummary(appVersion: "\($0)", exception: "SIGSEGV", reason: nil, frames: frames) }
+        let crashes = (1...6).map {
+            CrashSummary(appVersion: "\($0)", exception: "SIGSEGV", reason: nil, frames: frames)
+        }
         let body = ProblemReport.body(failures: [], outcomes: [], crashes: crashes, about: about)
         #expect(body.count <= ProblemReport.maxBody)
         #expect(body.hasSuffix("\n…"))
@@ -100,8 +121,11 @@ struct ProblemsInteractorTests {
         problems.actionFailed(.selectAll, reason: "notFound")
         problems.actionFailed(.selectAll, reason: "notFound")
         problems.actionFailed(.selectAll, reason: "noEffect")
-        #expect(problems.failures == [ActionFailure(action: .selectAll, reason: "notFound", count: 2),
-                                      ActionFailure(action: .selectAll, reason: "noEffect")])
+        #expect(
+            problems.failures == [
+                ActionFailure(action: .selectAll, reason: "notFound", count: 2),
+                ActionFailure(action: .selectAll, reason: "noEffect"),
+            ])
         #expect(problems.hasSomethingToReport)
     }
 
@@ -114,7 +138,9 @@ struct ProblemsInteractorTests {
 
     @Test func onlySoManyKindsOfFailureAreKept() {
         let problems = ProblemsInteractor(store: FakeProblemReportStore(), version: "0.9.3")
-        for index in 0..<50 { problems.actionFailed(.toggleRead, reason: "r" + String(repeating: "a", count: index % 29 + 1)) }
+        for index in 0..<50 {
+            problems.actionFailed(.toggleRead, reason: "r" + String(repeating: "a", count: index % 29 + 1))
+        }
         #expect(problems.failures.count == ProblemsInteractor.maxFailures)
     }
 
@@ -122,7 +148,8 @@ struct ProblemsInteractorTests {
         let problems = ProblemsInteractor(store: FakeProblemReportStore(), version: "0.9.3")
         problems.located(.searchField, outcome: "none", signals: [])
         problems.located(.settingsButton, outcome: "found", signals: ["label", "bad signal", "popup"])
-        problems.located(.searchField, outcome: "found", signals: (1...20).map { "s" + String(repeating: "x", count: $0) })
+        problems.located(
+            .searchField, outcome: "found", signals: (1...20).map { "s" + String(repeating: "x", count: $0) })
         problems.located(.menuButton, outcome: "not a word", signals: [])
         #expect(problems.outcomes.map(\.element) == [.settingsButton, .searchField])
         #expect(problems.outcomes[0].signals == ["label", "popup"])
@@ -149,8 +176,10 @@ struct ProblemsInteractorTests {
         problems.crashed([CrashSummary(appVersion: "1", exception: nil, reason: nil, frames: [])])
         problems.located(.searchField, outcome: "none", signals: [])
         let url = problems.report(about: about)
-        let body = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "details" }?.value)
-        #expect(body.contains("focusSearch: notFound") && body.contains("searchField: none") && body.contains("**Crash**"))
+        let body = try #require(
+            URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "details" }?.value)
+        #expect(
+            body.contains("focusSearch: notFound") && body.contains("searchField: none") && body.contains("**Crash**"))
         #expect(problems.failures.isEmpty && problems.crashes.isEmpty)
         #expect(problems.outcomes.count == 1)
     }

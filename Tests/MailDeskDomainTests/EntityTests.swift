@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -54,9 +55,12 @@ struct AccountTests {
         #expect(account.shortName == "me")
     }
 
-    @Test(arguments: [("", nil), ("   ", nil), ("\n\t", nil), ("  Work  ", "Work"),
-                      ("Line one\nLine two", "Line one Line two"), ("A\r\n\r\nB", "A B"),
-                      ("\nTop\n", "Top")] as [(String, String?)])
+    @Test(
+        arguments: [
+            ("", nil), ("   ", nil), ("\n\t", nil), ("  Work  ", "Work"),
+            ("Line one\nLine two", "Line one Line two"), ("A\r\n\r\nB", "A B"),
+            ("\nTop\n", "Top"),
+        ] as [(String, String?)])
     func namesAreCleanedOnInit(input: String, expected: String?) {
         #expect(Account(customName: input).customName == expected)
     }
@@ -105,7 +109,9 @@ struct AccountListTests {
     private func list(_ ids: UUID...) -> AccountList { AccountList(ids.map { Account(id: $0) }) }
 
     @Test func duplicateIdsKeepTheFirst() {
-        let list = AccountList([Account(id: a, customName: "first"), Account(id: b), Account(id: a, customName: "second")])
+        let list = AccountList([
+            Account(id: a, customName: "first"), Account(id: b), Account(id: a, customName: "second"),
+        ])
         #expect(list.ids == [a, b])
         #expect(list.account(a)?.customName == "first")
         #expect(list.count == 2)
@@ -157,23 +163,24 @@ struct AccountListTests {
         #expect(list.account(a)?.customName == "Work")
     }
 
-    @Test(arguments: [
-        // offsets, destination, expected order (of a b c d)
-        ([0], 2, "bacd"),
-        ([0], 4, "bcda"),
-        ([3], 0, "dabc"),
-        ([1, 2], 4, "adbc"),
-        ([0, 2], 2, "bacd"),
-        ([1], 1, "abcd"),
-        ([1], 2, "abcd"),
-        ([0], -5, "abcd"),
-        ([0], 99, "bcda"),
-        ([0], Int.max, "bcda"),
-        ([3], Int.min, "dabc"),
-        ([4, 7], 0, "abcd"),
-        ([2, 9], 0, "cabd"),
-        ([], 0, "abcd"),
-    ] as [([Int], Int, String)])
+    @Test(
+        arguments: [
+            // offsets, destination, expected order (of a b c d)
+            ([0], 2, "bacd"),
+            ([0], 4, "bcda"),
+            ([3], 0, "dabc"),
+            ([1, 2], 4, "adbc"),
+            ([0, 2], 2, "bacd"),
+            ([1], 1, "abcd"),
+            ([1], 2, "abcd"),
+            ([0], -5, "abcd"),
+            ([0], 99, "bcda"),
+            ([0], Int.max, "bcda"),
+            ([3], Int.min, "dabc"),
+            ([4, 7], 0, "abcd"),
+            ([2, 9], 0, "cabd"),
+            ([], 0, "abcd"),
+        ] as [([Int], Int, String)])
     func moveFromOffsets(offsets: [Int], destination: Int, expected: String) {
         var list = list(a, b, c, d)
         let names: [UUID: Character] = [a: "a", b: "b", c: "c", d: "d"]
@@ -196,17 +203,19 @@ struct AccountListTests {
                     let moving = offsets.map { expected[$0] }
                     let anchor = (destination..<4).first { !offsets.contains($0) }.map { expected[$0] }
                     expected.removeAll { moving.contains($0) }
-                    expected.insert(contentsOf: moving, at: anchor.flatMap { expected.firstIndex(of: $0) } ?? expected.count)
+                    expected.insert(
+                        contentsOf: moving, at: anchor.flatMap { expected.firstIndex(of: $0) } ?? expected.count)
                     #expect(list.ids == expected)
                 }
             }
         }
     }
 
-    @Test(arguments: [
-        (0, 1, "bacd"), (3, -1, "abdc"), (0, -1, "abcd"), (3, 1, "abcd"), (1, 10, "acdb"),
-        (2, -10, "cabd"), (1, 0, "abcd"), (1, Int.max, "acdb"), (2, Int.min, "cabd"),
-    ] as [(Int, Int, String)])
+    @Test(
+        arguments: [
+            (0, 1, "bacd"), (3, -1, "abdc"), (0, -1, "abcd"), (3, 1, "abcd"), (1, 10, "acdb"),
+            (2, -10, "cabd"), (1, 0, "abcd"), (1, Int.max, "acdb"), (2, Int.min, "cabd"),
+        ] as [(Int, Int, String)])
     func moveByStep(index: Int, step: Int, expected: String) {
         let ids = [a, b, c, d]
         var list = list(a, b, c, d)
@@ -222,10 +231,11 @@ struct AccountListTests {
         #expect(list.ids == [a, b])
     }
 
-    @Test(arguments: [
-        (1, 1, 2), (3, 1, 0), (0, -1, 3), (0, 4, 0), (0, -4, 0), (2, 9, 3), (1, -9, 0), (0, 0, 0),
-        (0, Int.max, 3), (0, Int.min, 0), (3, Int.max, 2), (3, Int.min, 3),
-    ] as [(Int, Int, Int)])
+    @Test(
+        arguments: [
+            (1, 1, 2), (3, 1, 0), (0, -1, 3), (0, 4, 0), (0, -4, 0), (2, 9, 3), (1, -9, 0), (0, 0, 0),
+            (0, Int.max, 3), (0, Int.min, 0), (3, Int.max, 2), (3, Int.min, 3),
+        ] as [(Int, Int, Int)])
     func neighborWrapsAround(from: Int, step: Int, expected: Int) {
         let ids = [a, b, c, d]
         #expect(list(a, b, c, d).neighbor(of: ids[from], step: step) == ids[expected])
@@ -248,8 +258,10 @@ struct GmailMenuTests {
         #expect(!GmailMenuSnapshot.Status.disabled.pageIsDrawn)
     }
 
-    @Test(arguments: [("inbox", "#inbox"), ("#inbox", "inbox"), ("", "#inbox"), ("#inbox", ""),
-                      ("#inbox", "#"), (" #inbox", "#inbox")])
+    @Test(arguments: [
+        ("inbox", "#inbox"), ("#inbox", "inbox"), ("", "#inbox"), ("#inbox", ""),
+        ("#inbox", "#"), (" #inbox", "#inbox"),
+    ])
     func itemsNeedHashes(hash: String, key: String) {
         #expect(GmailMenuSnapshot.Item(hash: hash, key: key, name: "Inbox", count: 1) == nil)
     }

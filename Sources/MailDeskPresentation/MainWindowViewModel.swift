@@ -44,8 +44,9 @@ public final class MainWindowViewModel: ObservableObject {
     /// The accounts in the Account menu: ⌘1…⌘9 for the first nine, in sidebar order.
     public var accountMenu: [AccountMenuItem] {
         accounts.accounts.enumerated().map { index, account in
-            AccountMenuItem(id: account.id, index: index, title: account.displayName,
-                            shortcut: index < 9 ? Character(String(index + 1)) : nil)
+            AccountMenuItem(
+                id: account.id, index: index, title: account.displayName,
+                shortcut: index < 9 ? Character(String(index + 1)) : nil)
         }
     }
 

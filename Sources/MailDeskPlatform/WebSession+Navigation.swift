@@ -1,12 +1,14 @@
 import AppKit
-import WebKit
 import MailDeskDomain
+import WebKit
 
 // MARK: - Navigation
 
 extension WebSession: WKNavigationDelegate {
-    public func webView(_ webView: WKWebView,
-                        decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    public func webView(
+        _ webView: WKWebView,
+        decidePolicyFor action: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
         let request = NavigationRequest(
             url: action.request.url, role: role, isDownload: action.shouldPerformDownload,
             isLinkClick: action.navigationType == .linkActivated,
@@ -48,8 +50,10 @@ extension WebSession: WKNavigationDelegate {
         return .cancel
     }
 
-    public func webView(_ webView: WKWebView,
-                 decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+    public func webView(
+        _ webView: WKWebView,
+        decidePolicyFor response: WKNavigationResponse
+    ) async -> WKNavigationResponsePolicy {
         if !response.canShowMIMEType { return .download }
         let disposition = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")
         if disposition?.lowercased().hasPrefix("attachment") == true { return .download }
@@ -66,8 +70,10 @@ extension WebSession: WKNavigationDelegate {
         loading.finish()
     }
 
-    public func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
-                 withError error: Error) {
+    public func webView(
+        _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: Error
+    ) {
         loading.finish()
     }
 
@@ -75,7 +81,8 @@ extension WebSession: WKNavigationDelegate {
         download.delegate = platform.downloads
     }
 
-    public func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+    public func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload)
+    {
         download.delegate = platform.downloads
     }
 
@@ -88,8 +95,10 @@ extension WebSession: WKNavigationDelegate {
 // MARK: - Windows, file picker and JavaScript dialogs
 
 extension WebSession: WKUIDelegate {
-    public func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
-                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+    public func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
         switch NavigationPolicy.newWindow(for: action.request.url) {
         case .accountSwitch(let url):
             Task { [weak self] in
@@ -118,29 +127,36 @@ extension WebSession: WKUIDelegate {
         if role != .main { window?.close() }
     }
 
-    public func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
-                 initiatedByFrame frame: WKFrameInfo) async -> [URL]? {
+    public func webView(
+        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+        initiatedByFrame frame: WKFrameInfo
+    ) async -> [URL]? {
         let panel = NSOpenPanel()
         panel.canChooseFiles = true
         panel.canChooseDirectories = parameters.allowsDirectories
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
-        let response = if let window = webView.window {
-            await panel.beginSheetModal(for: window)
-        } else {
-            panel.runModal()
-        }
+        let response =
+            if let window = webView.window {
+                await panel.beginSheetModal(for: window)
+            } else {
+                panel.runModal()
+            }
         return response == .OK ? panel.urls : nil
     }
 
-    public func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo) async {
+    public func webView(
+        _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo
+    ) async {
         let alert = NSAlert()
         alert.messageText = message
         alert.runModal()
     }
 
-    public func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
-                 initiatedByFrame frame: WKFrameInfo) async -> Bool {
+    public func webView(
+        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo
+    ) async -> Bool {
         let alert = NSAlert()
         alert.messageText = message
         alert.addButton(withTitle: String(localized: "OK"))

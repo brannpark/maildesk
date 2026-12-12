@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskData
 
 private let idA = UUID(uuidString: "11111111-1111-1111-1111-111111111111")!
@@ -60,10 +61,12 @@ struct AccountStoreTests {
     /// The list the old app saved (its `Account` was Codable with these keys) still loads.
     @Test func readsTheOldAppsFormat() {
         withScratchDefaults { defaults in
-            defaults.set(json("""
-            [{"id":"\(idA.uuidString)","customName":"Work","email":"me@work.example"},
-             {"id":"\(idB.uuidString)"}]
-            """), forKey: "accounts.v1")
+            defaults.set(
+                json(
+                    """
+                    [{"id":"\(idA.uuidString)","customName":"Work","email":"me@work.example"},
+                     {"id":"\(idB.uuidString)"}]
+                    """), forKey: "accounts.v1")
             let accounts = DefaultsAccountStore(defaults: defaults).loadAccounts()
             #expect(accounts == [Account(id: idA, customName: "Work", email: "me@work.example"), Account(id: idB)])
         }
@@ -78,15 +81,16 @@ struct AccountStoreTests {
         }
     }
 
-    @Test(arguments: wrongTypes + [
-        Raw(json("not json"), "data that isn't JSON"),
-        Raw(json(""), "empty data"),
-        Raw(json("null"), "JSON null"),
-        Raw(json("{\"id\":\"\(idA.uuidString)\"}"), "a JSON object instead of a list"),
-        Raw(json("\"\(idA.uuidString)\""), "a JSON string"),
-        Raw(json("[{\"id\":\"\(idA.uuidString)\"}"), "truncated JSON"),
-        Raw(json("[1, \"x\", null, true, [], {}]"), "a list of non-accounts"),
-    ])
+    @Test(
+        arguments: wrongTypes + [
+            Raw(json("not json"), "data that isn't JSON"),
+            Raw(json(""), "empty data"),
+            Raw(json("null"), "JSON null"),
+            Raw(json("{\"id\":\"\(idA.uuidString)\"}"), "a JSON object instead of a list"),
+            Raw(json("\"\(idA.uuidString)\""), "a JSON string"),
+            Raw(json("[{\"id\":\"\(idA.uuidString)\"}"), "truncated JSON"),
+            Raw(json("[1, \"x\", null, true, [], {}]"), "a list of non-accounts"),
+        ])
     func damagedListLoadsAsEmpty(stored: Raw) {
         withScratchDefaults { defaults in
             defaults.set(stored.value, forKey: "accounts.v1")
@@ -96,17 +100,19 @@ struct AccountStoreTests {
 
     @Test func oneDamagedEntryDoesNotLoseTheOthers() {
         withScratchDefaults { defaults in
-            defaults.set(json("""
-            [{"id":"\(idA.uuidString)","customName":"First"},
-             {"id":"not-a-uuid","customName":"Bad id"},
-             {"customName":"No id"},
-             {"id":12345},
-             {"id":null},
-             {"id":""},
-             {"id":"\(idB.uuidString)x"},
-             42, "text", null, [],
-             {"id":"\(idB.uuidString)","email":"b@example.com"}]
-            """), forKey: "accounts.v1")
+            defaults.set(
+                json(
+                    """
+                    [{"id":"\(idA.uuidString)","customName":"First"},
+                     {"id":"not-a-uuid","customName":"Bad id"},
+                     {"customName":"No id"},
+                     {"id":12345},
+                     {"id":null},
+                     {"id":""},
+                     {"id":"\(idB.uuidString)x"},
+                     42, "text", null, [],
+                     {"id":"\(idB.uuidString)","email":"b@example.com"}]
+                    """), forKey: "accounts.v1")
             let accounts = DefaultsAccountStore(defaults: defaults).loadAccounts()
             #expect(accounts == [Account(id: idA, customName: "First"), Account(id: idB, email: "b@example.com")])
         }
@@ -116,28 +122,33 @@ struct AccountStoreTests {
     /// its website data (stores without an account are removed at launch).
     @Test func damagedFieldsKeepTheAccount() {
         withScratchDefaults { defaults in
-            defaults.set(json("""
-            [{"id":"\(idA.uuidString)","customName":5,"email":["a@b.com"]},
-             {"id":"\(idB.uuidString)","customName":{"x":1},"email":"b@example.com"},
-             {"id":"\(idC.uuidString)","customName":"Kept","email":false}]
-            """), forKey: "accounts.v1")
+            defaults.set(
+                json(
+                    """
+                    [{"id":"\(idA.uuidString)","customName":5,"email":["a@b.com"]},
+                     {"id":"\(idB.uuidString)","customName":{"x":1},"email":"b@example.com"},
+                     {"id":"\(idC.uuidString)","customName":"Kept","email":false}]
+                    """), forKey: "accounts.v1")
             let accounts = DefaultsAccountStore(defaults: defaults).loadAccounts()
-            #expect(accounts == [
-                Account(id: idA),
-                Account(id: idB, email: "b@example.com"),
-                Account(id: idC, customName: "Kept"),
-            ])
+            #expect(
+                accounts == [
+                    Account(id: idA),
+                    Account(id: idB, email: "b@example.com"),
+                    Account(id: idC, customName: "Kept"),
+                ])
         }
     }
 
     /// Values that are text but not valid are cleaned by the Domain's `Account`.
     @Test func implausibleTextIsCleanedByTheAccount() {
         withScratchDefaults { defaults in
-            defaults.set(json("""
-            [{"id":"\(idA.uuidString)","customName":"   ","email":"not an address"},
-             {"id":"\(idB.uuidString)","customName":"Two\\nlines","email":" b@example.com "},
-             {"id":"\(idC.uuidString)","customName":"","email":"<x@y.com>"}]
-            """), forKey: "accounts.v1")
+            defaults.set(
+                json(
+                    """
+                    [{"id":"\(idA.uuidString)","customName":"   ","email":"not an address"},
+                     {"id":"\(idB.uuidString)","customName":"Two\\nlines","email":" b@example.com "},
+                     {"id":"\(idC.uuidString)","customName":"","email":"<x@y.com>"}]
+                    """), forKey: "accounts.v1")
             let accounts = DefaultsAccountStore(defaults: defaults).loadAccounts()
             #expect(accounts.map(\.customName) == [nil, "Two lines", nil])
             #expect(accounts.map(\.email) == [nil, "b@example.com", nil])
@@ -146,9 +157,11 @@ struct AccountStoreTests {
 
     @Test func unknownFieldsAreIgnoredAndLowercaseIdsRead() {
         withScratchDefaults { defaults in
-            defaults.set(json("""
-            [{"id":"\(idA.uuidString.lowercased())","color":"red","password":"x","customName":"A"}]
-            """), forKey: "accounts.v1")
+            defaults.set(
+                json(
+                    """
+                    [{"id":"\(idA.uuidString.lowercased())","color":"red","password":"x","customName":"A"}]
+                    """), forKey: "accounts.v1")
             #expect(DefaultsAccountStore(defaults: defaults).loadAccounts() == [Account(id: idA, customName: "A")])
         }
     }
@@ -156,9 +169,11 @@ struct AccountStoreTests {
     /// The store reads what is there; `AccountList` drops repeated ids.
     @Test func repeatedIdsAreLeftToTheAccountList() {
         withScratchDefaults { defaults in
-            defaults.set(json("""
-            [{"id":"\(idA.uuidString)","customName":"One"},{"id":"\(idA.uuidString)","customName":"Two"}]
-            """), forKey: "accounts.v1")
+            defaults.set(
+                json(
+                    """
+                    [{"id":"\(idA.uuidString)","customName":"One"},{"id":"\(idA.uuidString)","customName":"Two"}]
+                    """), forKey: "accounts.v1")
             let loaded = DefaultsAccountStore(defaults: defaults).loadAccounts()
             #expect(loaded.map(\.customName) == ["One", "Two"])
             #expect(AccountList(loaded).accounts.map(\.customName) == ["One"])
@@ -188,14 +203,15 @@ struct AccountStoreTests {
         }
     }
 
-    @Test(arguments: wrongTypes + [
-        Raw("", "an empty string"),
-        Raw("not-a-uuid", "a string that isn't a UUID"),
-        Raw(" \(idA.uuidString) ", "a UUID with spaces"),
-        Raw("\(idA.uuidString)\n", "a UUID with a line break"),
-        Raw(String(repeating: "1", count: 100_000), "a huge string"),
-        Raw(json(idA.uuidString), "a UUID as data"),
-    ])
+    @Test(
+        arguments: wrongTypes + [
+            Raw("", "an empty string"),
+            Raw("not-a-uuid", "a string that isn't a UUID"),
+            Raw(" \(idA.uuidString) ", "a UUID with spaces"),
+            Raw("\(idA.uuidString)\n", "a UUID with a line break"),
+            Raw(String(repeating: "1", count: 100_000), "a huge string"),
+            Raw(json(idA.uuidString), "a UUID as data"),
+        ])
     func damagedSelectionIsNone(stored: Raw) {
         withScratchDefaults { defaults in
             defaults.set(stored.value, forKey: "selectedAccount")
@@ -241,9 +257,10 @@ struct ThemeStoreTests {
         }
     }
 
-    @Test(arguments: wrongTypes.filter { !($0.value is [String: String]) } + [
-        Raw(["a", 1], "a mixed array"),
-    ])
+    @Test(
+        arguments: wrongTypes.filter { !($0.value is [String: String]) } + [
+            Raw(["a", 1], "a mixed array")
+        ])
     func damagedValueIsNoThemes(stored: Raw) {
         withScratchDefaults { defaults in
             defaults.set(stored.value, forKey: "gmailThemeIsDark")
@@ -255,20 +272,21 @@ struct ThemeStoreTests {
     /// integer 0 or 1 is how a boolean may come back; any other number isn't one.
     @Test func damagedEntriesAreSkipped() {
         withScratchDefaults { defaults in
-            defaults.set([
-                idA.uuidString: true,
-                idB.uuidString.lowercased(): false,
-                idC.uuidString: "yes",
-                "not-a-uuid": true,
-                "": false,
-                UUID().uuidString: 2,
-                UUID().uuidString: 0.5,
-                UUID().uuidString: -1,
-                UUID().uuidString: ["nested": true],
-                UUID().uuidString: Date(),
-                UUID().uuidString: Data([1]),
-                UUID().uuidString: "true",
-            ] as [String: Any], forKey: "gmailThemeIsDark")
+            defaults.set(
+                [
+                    idA.uuidString: true,
+                    idB.uuidString.lowercased(): false,
+                    idC.uuidString: "yes",
+                    "not-a-uuid": true,
+                    "": false,
+                    UUID().uuidString: 2,
+                    UUID().uuidString: 0.5,
+                    UUID().uuidString: -1,
+                    UUID().uuidString: ["nested": true],
+                    UUID().uuidString: Date(),
+                    UUID().uuidString: Data([1]),
+                    UUID().uuidString: "true",
+                ] as [String: Any], forKey: "gmailThemeIsDark")
             #expect(DefaultsThemeStore(defaults: defaults).loadThemes() == [idA: .dark, idB: .light])
         }
     }
@@ -302,9 +320,10 @@ struct ConfirmationStoreTests {
         }
     }
 
-    @Test(arguments: wrongTypes.filter { !($0.value is [String]) } + [
-        Raw(["not-a-uuid", ""], "strings that aren't UUIDs"),
-    ])
+    @Test(
+        arguments: wrongTypes.filter { !($0.value is [String]) } + [
+            Raw(["not-a-uuid", ""], "strings that aren't UUIDs")
+        ])
     func damagedValueIsNoneConfirmed(stored: Raw) {
         withScratchDefaults { defaults in
             defaults.set(stored.value, forKey: "gmailNotificationsOn")
@@ -315,10 +334,11 @@ struct ConfirmationStoreTests {
     /// One element of another type doesn't lose the list (`stringArray` would give nothing).
     @Test func damagedElementsAreSkipped() {
         withScratchDefaults { defaults in
-            defaults.set([
-                idA.uuidString, 7, "nope", true, ["x"], idB.uuidString.lowercased(), Data([1]),
-                idA.uuidString, " \(idC.uuidString)",
-            ] as [Any], forKey: "gmailNotificationsOn")
+            defaults.set(
+                [
+                    idA.uuidString, 7, "nope", true, ["x"], idB.uuidString.lowercased(), Data([1]),
+                    idA.uuidString, " \(idC.uuidString)",
+                ] as [Any], forKey: "gmailNotificationsOn")
             #expect(DefaultsConfirmationStore(defaults: defaults).confirmed == [idA, idB])
         }
     }
@@ -329,7 +349,10 @@ struct ConfirmationStoreTests {
             #expect(store.foundOff.isEmpty)
             let when = Date(timeIntervalSince1970: 1_800_000_000.5)
             store.foundOff = [idA: when, idB: Date(timeIntervalSince1970: 0)]
-            #expect(DefaultsConfirmationStore(defaults: defaults).foundOff == [idA: when, idB: Date(timeIntervalSince1970: 0)])
+            #expect(
+                DefaultsConfirmationStore(defaults: defaults).foundOff == [
+                    idA: when, idB: Date(timeIntervalSince1970: 0),
+                ])
             store.foundOff[idA] = nil
             #expect(store.foundOff == [idB: Date(timeIntervalSince1970: 0)])
             // The confirmed list is kept apart.
@@ -348,10 +371,11 @@ struct ConfirmationStoreTests {
     /// Only entries with a UUID and a finite number of seconds count.
     @Test func damagedFoundOffEntriesAreSkipped() {
         withScratchDefaults { defaults in
-            defaults.set([
-                idA.uuidString: 100.0, idB.uuidString: true, idC.uuidString: "100", "nope": 5,
-                " \(idC.uuidString)": 7, UUID().uuidString: Double.infinity,
-            ] as [String: Any], forKey: "gmailNotificationsFoundOff")
+            defaults.set(
+                [
+                    idA.uuidString: 100.0, idB.uuidString: true, idC.uuidString: "100", "nope": 5,
+                    " \(idC.uuidString)": 7, UUID().uuidString: Double.infinity,
+                ] as [String: Any], forKey: "gmailNotificationsFoundOff")
             #expect(DefaultsConfirmationStore(defaults: defaults).foundOff == [idA: Date(timeIntervalSince1970: 100)])
         }
     }
@@ -362,7 +386,7 @@ struct ConfirmationStoreTests {
 /// The flags, with their keys (shared with the Settings view's @AppStorage) and defaults.
 enum Flag: CaseIterable, Sendable {
     case composeInWindow, openLinksInChrome, gmailMenuInSidebar, skipNotificationReminder,
-         skipGmailNotificationReminder, tutorialSeen, checkForUpdates, askedAboutUpdates
+        skipGmailNotificationReminder, tutorialSeen, checkForUpdates, askedAboutUpdates
 
     var key: String {
         switch self {
@@ -381,7 +405,8 @@ enum Flag: CaseIterable, Sendable {
         switch self {
         case .composeInWindow, .gmailMenuInSidebar: true
         case .openLinksInChrome, .skipNotificationReminder, .skipGmailNotificationReminder, .tutorialSeen,
-             .checkForUpdates, .askedAboutUpdates: false
+            .checkForUpdates, .askedAboutUpdates:
+            false
         }
     }
 
@@ -458,14 +483,16 @@ struct PreferencesTests {
 
     /// A value of another type counts as unset (`bool(forKey:)` would read "YES" or 2 as true,
     /// and an unreadable value as false whatever the default).
-    @Test(arguments: Flag.allCases, wrongTypes.filter { !($0.value is Bool) } + [
-        Raw("YES", "the string YES"),
-        Raw("true", "the string true"),
-        Raw("0", "the string 0"),
-        Raw(2, "the number 2"),
-        Raw(-1, "the number -1"),
-        Raw(0.5, "the fraction 0.5"),
-    ])
+    @Test(
+        arguments: Flag.allCases,
+        wrongTypes.filter { !($0.value is Bool) } + [
+            Raw("YES", "the string YES"),
+            Raw("true", "the string true"),
+            Raw("0", "the string 0"),
+            Raw(2, "the number 2"),
+            Raw(-1, "the number -1"),
+            Raw(0.5, "the fraction 0.5"),
+        ])
     func damagedValueIsTheDefault(flag: Flag, stored: Raw) {
         withScratchDefaults { defaults in
             defaults.set(stored.value, forKey: flag.key)
@@ -495,7 +522,8 @@ struct ProblemReportStoreTests {
     @Test func savedProblemsComeBack() {
         let (store, _) = make()
         #expect(store.handledProblems().version == "" && store.handledProblems().signatures.isEmpty)
-        store.saveHandledProblems(version: "1.0", signatures: ["selectAll: notFound", "", String(repeating: "x", count: 81)])
+        store.saveHandledProblems(
+            version: "1.0", signatures: ["selectAll: notFound", "", String(repeating: "x", count: 81)])
         #expect(store.handledProblems().version == "1.0")
         #expect(store.handledProblems().signatures == ["selectAll: notFound"])
     }
@@ -506,8 +534,10 @@ struct ProblemReportStoreTests {
         #expect(store.handledProblems().signatures.count == DefaultsProblemReportStore.maxSignatures)
     }
 
-    @Test(arguments: [Raw("text", "a string"), Raw(["version": 3, "signatures": "a"], "wrong types"),
-                      Raw(["signatures": [1, "ok", ""]], "odd signatures")])
+    @Test(arguments: [
+        Raw("text", "a string"), Raw(["version": 3, "signatures": "a"], "wrong types"),
+        Raw(["signatures": [1, "ok", ""]], "odd signatures"),
+    ])
     func damagedValuesReadAsFarAsTheyMakeSense(raw: Raw) {
         let (store, defaults) = make()
         defaults.set(raw.value, forKey: DefaultsProblemReportStore.key)

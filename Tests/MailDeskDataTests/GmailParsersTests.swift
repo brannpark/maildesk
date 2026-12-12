@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskData
 
 // MARK: Titles
@@ -99,8 +100,10 @@ struct GmailTitleParserTests {
         #expect(try #require(GmailTitleParser.parse(title)).unread == 1)
     }
 
-    @Test(arguments: [("5", true), ("0", true), ("9", true), ("٣", false), ("５", false), ("½", false),
-                      ("a", false), (" ", false), ("Ⅻ", false)])
+    @Test(arguments: [
+        ("5", true), ("0", true), ("9", true), ("٣", false), ("５", false), ("½", false),
+        ("a", false), (" ", false), ("Ⅻ", false),
+    ])
     func asciiDigits(_ character: String, _ isDigit: Bool) {
         #expect(Character(character).isASCIIDigit == isDigit)
     }
@@ -110,22 +113,25 @@ struct GmailTitleParserTests {
 
 /// A feed in Gmail's shape; `fullcount` nil leaves it out.
 private func feed(fullcount: String? = "2", head: String = "", entries: [String]) -> Data {
-    Data("""
-    <?xml version="1.0" encoding="UTF-8"?>
-    \(head)<feed version="0.3" xmlns="http://purl.org/atom/ns#">
-    <title>Gmail - Inbox for me@example.com</title>
-    <tagline>New messages in your Gmail Inbox</tagline>
-    \(fullcount.map { "<fullcount>\($0)</fullcount>" } ?? "")
-    <link rel="alternate" href="https://mail.google.com/mail" type="text/html" />
-    <modified>2026-12-11T09:00:00Z</modified>
-    \(entries.joined(separator: "\n"))
-    </feed>
-    """.utf8)
+    Data(
+        """
+        <?xml version="1.0" encoding="UTF-8"?>
+        \(head)<feed version="0.3" xmlns="http://purl.org/atom/ns#">
+        <title>Gmail - Inbox for me@example.com</title>
+        <tagline>New messages in your Gmail Inbox</tagline>
+        \(fullcount.map { "<fullcount>\($0)</fullcount>" } ?? "")
+        <link rel="alternate" href="https://mail.google.com/mail" type="text/html" />
+        <modified>2026-12-11T09:00:00Z</modified>
+        \(entries.joined(separator: "\n"))
+        </feed>
+        """.utf8)
 }
 
-private func entry(id: String? = "tag:gmail.google.com,2004:1", title: String? = "Lunch",
-                   issued: String? = "2026-12-11T08:59:00Z", sender: String? = "Ann",
-                   extra: String = "") -> String {
+private func entry(
+    id: String? = "tag:gmail.google.com,2004:1", title: String? = "Lunch",
+    issued: String? = "2026-12-11T08:59:00Z", sender: String? = "Ann",
+    extra: String = ""
+) -> String {
     """
     <entry>
     \(title.map { "<title>\($0)</title>" } ?? "")
@@ -144,14 +150,21 @@ private let noon = ISO8601DateFormatter().date(from: "2026-12-11T08:59:00Z")!
 
 struct AtomFeedParserTests {
     @Test func readsGmailsFeed() throws {
-        let summary = try #require(AtomFeedParser.parse(feed(entries: [
-            entry(id: "tag:gmail.google.com,2004:2", title: "Tom &amp; Jerry &#x263A;", sender: "Bob"),
-            entry(id: "tag:gmail.google.com,2004:1"),
-        ])))
-        #expect(summary == FeedSummary(unread: 2, entries: [
-            .init(id: "tag:gmail.google.com,2004:2", arrived: noon, sender: "Bob", subject: "Tom & Jerry ☺"),
-            .init(id: "tag:gmail.google.com,2004:1", arrived: noon, sender: "Ann", subject: "Lunch"),
-        ]))
+        let summary = try #require(
+            AtomFeedParser.parse(
+                feed(entries: [
+                    entry(id: "tag:gmail.google.com,2004:2", title: "Tom &amp; Jerry &#x263A;", sender: "Bob"),
+                    entry(id: "tag:gmail.google.com,2004:1"),
+                ])))
+        #expect(
+            summary
+                == FeedSummary(
+                    unread: 2,
+                    entries: [
+                        .init(
+                            id: "tag:gmail.google.com,2004:2", arrived: noon, sender: "Bob", subject: "Tom & Jerry ☺"),
+                        .init(id: "tag:gmail.google.com,2004:1", arrived: noon, sender: "Ann", subject: "Lunch"),
+                    ]))
     }
 
     @Test func emptyInbox() {
@@ -184,8 +197,10 @@ struct AtomFeedParserTests {
         #expect(AtomFeedParser.parse(feed(fullcount: fullcount, entries: [entry()])) == nil)
     }
 
-    @Test(arguments: [("7", 7), (" 7\n", 7), ("+7", 7), ("007", 7), ("-3", 0),
-                      ("9223372036854775807", Int.max), ("-9223372036854775808", 0)])
+    @Test(arguments: [
+        ("7", 7), (" 7\n", 7), ("+7", 7), ("007", 7), ("-3", 0),
+        ("9223372036854775807", Int.max), ("-9223372036854775808", 0),
+    ])
     func countIsReadAndNeverNegative(_ fullcount: String, _ unread: Int) {
         #expect(AtomFeedParser.parse(feed(fullcount: fullcount, entries: []))?.unread == unread)
     }
@@ -197,9 +212,10 @@ struct AtomFeedParserTests {
     }
 
     @Test func firstReadableCountWins() {
-        let data = Data("""
-        <feed><fullcount>x</fullcount><fullcount>5</fullcount><fullcount>9</fullcount></feed>
-        """.utf8)
+        let data = Data(
+            """
+            <feed><fullcount>x</fullcount><fullcount>5</fullcount><fullcount>9</fullcount></feed>
+            """.utf8)
         #expect(AtomFeedParser.parse(data)?.unread == 5)
     }
 
@@ -211,26 +227,28 @@ struct AtomFeedParserTests {
     // MARK: Entries
 
     @Test func entriesWithoutAnIdAreDropped() {
-        let summary = AtomFeedParser.parse(feed(entries: [
-            entry(id: nil, title: "No id"),
-            entry(id: "", title: "Empty id"),
-            entry(id: "   ", title: "Blank id"),
-            entry(id: "kept", title: "Kept"),
-        ]))
+        let summary = AtomFeedParser.parse(
+            feed(entries: [
+                entry(id: nil, title: "No id"),
+                entry(id: "", title: "Empty id"),
+                entry(id: "   ", title: "Blank id"),
+                entry(id: "kept", title: "Kept"),
+            ]))
         #expect(summary?.entries.map(\.id) == ["kept"])
     }
 
     @Test func repeatedIdsKeepTheFirst() {
-        let summary = AtomFeedParser.parse(feed(entries: [
-            entry(id: "a", title: "First"), entry(id: "b"), entry(id: "a", title: "Again"),
-        ]))
+        let summary = AtomFeedParser.parse(
+            feed(entries: [
+                entry(id: "a", title: "First"), entry(id: "b"), entry(id: "a", title: "Again"),
+            ]))
         #expect(summary?.entries.map(\.id) == ["a", "b"])
         #expect(summary?.entries.first?.subject == "First")
     }
 
     @Test(arguments: [
         "yesterday", "", "2026-13-45T00:00:00Z", "2026-12-11", "2026-12-11 08:59:00",
-        "2026-12-11T08:59:00.123Z", "1765443540"
+        "2026-12-11T08:59:00.123Z", "1765443540",
     ])
     func unreadableDatesAreNil(_ issued: String) throws {
         let summary = try #require(AtomFeedParser.parse(feed(entries: [entry(issued: issued)])))
@@ -289,19 +307,26 @@ struct AtomFeedParserTests {
     // MARK: Odd structure
 
     @Test func authorOutsideAnEntryIsIgnored() throws {
-        let data = feed(head: "", entries: [
-            "<author><name>Feed owner</name></author>",
-            entry(sender: nil),
-        ])
+        let data = feed(
+            head: "",
+            entries: [
+                "<author><name>Feed owner</name></author>",
+                entry(sender: nil),
+            ])
         let summary = try #require(AtomFeedParser.parse(data))
         #expect(summary.entries.map(\.sender) == [nil])
     }
 
     @Test func onlyTheAuthorsNameIsTheSender() throws {
-        let summary = try #require(AtomFeedParser.parse(feed(entries: [
-            entry(id: "real", title: "Subject", sender: nil,
-                  extra: "<name>Not in author</name><author><id>fake</id><title>Fake</title><name>Ann</name></author>"),
-        ])))
+        let summary = try #require(
+            AtomFeedParser.parse(
+                feed(entries: [
+                    entry(
+                        id: "real", title: "Subject", sender: nil,
+                        extra:
+                            "<name>Not in author</name><author><id>fake</id><title>Fake</title><name>Ann</name></author>"
+                    )
+                ])))
         #expect(summary.entries == [.init(id: "real", arrived: noon, sender: "Ann", subject: "Subject")])
     }
 
@@ -320,9 +345,11 @@ struct AtomFeedParserTests {
     /// like any other text, markup characters and all, and still cut at the limit.
     @Test func cdataIsReadAsText() throws {
         let long = String(repeating: "c", count: 1000)
-        let summary = try #require(AtomFeedParser.parse(feed(entries: [
-            entry(id: "a", title: "<![CDATA[Hi <there>]]>"), entry(id: "b", title: "<![CDATA[\(long)]]>"),
-        ])))
+        let summary = try #require(
+            AtomFeedParser.parse(
+                feed(entries: [
+                    entry(id: "a", title: "<![CDATA[Hi <there>]]>"), entry(id: "b", title: "<![CDATA[\(long)]]>"),
+                ])))
         #expect(summary.entries.map(\.subject) == ["Hi <there>", String(long.prefix(AtomFeedParser.maxText))])
     }
 
@@ -351,9 +378,11 @@ struct AtomFeedParserTests {
         try Data(secret.utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
         let head = "<!DOCTYPE feed [<!ENTITY xxe SYSTEM \"\(file.absoluteString)\">]>\n"
-        let data = feed(fullcount: "1", head: head, entries: [
-            entry(id: "a&xxe;", title: "Hi &xxe;", sender: "&xxe;"),
-        ])
+        let data = feed(
+            fullcount: "1", head: head,
+            entries: [
+                entry(id: "a&xxe;", title: "Hi &xxe;", sender: "&xxe;")
+            ])
         let summary = AtomFeedParser.parse(data)
         let texts = (summary?.entries ?? []).flatMap { [$0.id, $0.subject ?? "", $0.sender ?? ""] }
         #expect(!texts.contains { $0.contains(secret) })
@@ -363,11 +392,12 @@ struct AtomFeedParserTests {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("xxe-\(UUID().uuidString).txt")
         try Data("42".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
-        let data = Data("""
-        <?xml version="1.0"?>
-        <!DOCTYPE feed [<!ENTITY n SYSTEM "\(file.absoluteString)">]>
-        <feed><fullcount>&n;</fullcount></feed>
-        """.utf8)
+        let data = Data(
+            """
+            <?xml version="1.0"?>
+            <!DOCTYPE feed [<!ENTITY n SYSTEM "\(file.absoluteString)">]>
+            <feed><fullcount>&n;</fullcount></feed>
+            """.utf8)
         #expect(AtomFeedParser.parse(data)?.unread != 42)
     }
 

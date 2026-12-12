@@ -34,12 +34,14 @@ public enum GmailMenuMessage: Equatable {
             guard let raw = message["items"] as? [Any] else { return nil }
             let items = raw.prefix(GmailMenuSnapshot.maxItems).compactMap { element -> GmailMenuSnapshot.Item? in
                 guard let item = element as? [String: Any],
-                      let link = hash(item["hash"]), let key = hash(item["key"]) else { return nil }
+                    let link = hash(item["hash"]), let key = hash(item["key"])
+                else { return nil }
                 let name = (item["name"] as? String).map { String($0.prefix(maxText)) } ?? ""
                 return GmailMenuSnapshot.Item(hash: link, key: key, name: name, count: count(item["count"]))
             }
-            return .menu(items: items, current: hash(message["current"]),
-                         language: (message["lang"] as? String).map { String($0.prefix(16)) })
+            return .menu(
+                items: items, current: hash(message["current"]),
+                language: (message["lang"] as? String).map { String($0.prefix(16)) })
         case "location":
             return hash(message["current"]).map(GmailMenuMessage.location)
         case "pane":
@@ -60,7 +62,8 @@ public enum GmailMenuMessage: Equatable {
     public func apply(to snapshot: inout GmailMenuSnapshot) {
         switch self {
         case .status(let status): snapshot.apply(status: status)
-        case .menu(let items, let current, let language): snapshot.apply(items: items, current: current, language: language)
+        case .menu(let items, let current, let language):
+            snapshot.apply(items: items, current: current, language: language)
         case .location(let current): snapshot.apply(items: snapshot.items, current: current, language: nil)
         case .pane(let pane): snapshot.readingPane = pane
         case .pager(let pager): snapshot.pager = pager
@@ -85,7 +88,8 @@ public enum GmailMenuMessage: Equatable {
     /// A location hash (also a menu link's): starts with "#", one line, not absurdly long.
     private static func hash(_ value: Any?) -> String? {
         guard let text = value as? String, text.hasPrefix("#"), text.count <= 2000,
-              !text.contains(where: \.isNewline) else { return nil }
+            !text.contains(where: \.isNewline)
+        else { return nil }
         return text
     }
 }
@@ -112,7 +116,8 @@ public struct GmailNotificationMessage: Equatable {
         guard let note = body as? [String: Any] else { return nil }
         let text = { (key: String) in (note[key] as? String).map { String($0.prefix(maxText)) } }
         let id = (note["id"] as? String).flatMap { id in
-            !id.isEmpty && id.count <= maxNote && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) } ? id : nil
+            !id.isEmpty && id.count <= maxNote && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+                ? id : nil
         }
         return GmailNotificationMessage(title: text("title"), body: text("body"), note: id)
     }

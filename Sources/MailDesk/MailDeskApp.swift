@@ -45,8 +45,9 @@ struct MailDeskApp: App {
         .defaultSize(width: 1280, height: 820)
         .commands {
             SidebarCommands()
-            MenuCommands(model: services.windowModels.window, pager: services.windowModels.pager,
-                         problems: services.windowModels.problems, settings: services.settings)
+            MenuCommands(
+                model: services.windowModels.window, pager: services.windowModels.pager,
+                problems: services.windowModels.problems, settings: services.settings)
         }
 
         Settings {
@@ -78,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installTutorialReturn() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.keyCode == 36 || event.keyCode == 76,
-                  event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.numericPad).isEmpty
+                event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.numericPad).isEmpty
             else { return event }
             let handled = MainActor.assumeIsolated { AppServices.shared.windowModels.tutorial.returnPressed() }
             return handled ? nil : event
@@ -94,7 +95,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let text = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue,
-              let url = URL(string: text), url.scheme?.lowercased() == "mailto" else { return }
+            let url = URL(string: text), url.scheme?.lowercased() == "mailto"
+        else { return }
         MainActor.assumeIsolated { AppServices.shared.coordinator.compose(mailto: url) }
     }
 
@@ -103,12 +105,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installSearchShortcut() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                  event.charactersIgnoringModifiers?.lowercased() == "f" else { return event }
+                event.charactersIgnoringModifiers?.lowercased() == "f"
+            else { return event }
             let windowNumber = event.windowNumber
             let handled = MainActor.assumeIsolated { () -> Bool in
                 let model = AppServices.shared.windowModels.window
                 guard let webView = (model.selectedPage as? WebSession)?.webView,
-                      webView.window?.windowNumber == windowNumber else { return false }
+                    webView.window?.windowNumber == windowNumber
+                else { return false }
                 model.focusSearch()
                 return true
             }
@@ -127,9 +131,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // Local monitors run on the main thread.
             let handled = MainActor.assumeIsolated { () -> Bool in
                 guard let webView = (AppServices.shared.windowModels.window.selectedPage as? WebSession)?.webView,
-                      let window = webView.window, window.windowNumber == windowNumber,
-                      let hit = window.contentView?.hitTest(point),
-                      hit === webView || hit.isDescendant(of: webView) else { return false }
+                    let window = webView.window, window.windowNumber == windowNumber,
+                    let hit = window.contentView?.hitTest(point),
+                    hit === webView || hit.isDescendant(of: webView)
+                else { return false }
                 if back { webView.goBack() } else { webView.goForward() }
                 return true
             }
@@ -247,8 +252,10 @@ struct SettingsView: View {
                     Text(result).foregroundStyle(.secondary)
                 }
             } footer: {
-                Text("For notifications with sender and subject, turn on Desktop notifications in each account's Gmail settings (General).")
-                    .foregroundStyle(.secondary)
+                Text(
+                    "For notifications with sender and subject, turn on Desktop notifications in each account's Gmail settings (General)."
+                )
+                .foregroundStyle(.secondary)
             }
             Section {
                 Toggle("Check for updates", isOn: $model.checkForUpdates)

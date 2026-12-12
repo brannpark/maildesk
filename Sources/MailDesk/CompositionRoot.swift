@@ -1,6 +1,6 @@
 import Foundation
-import MailDeskData
 import MailDeskDI
+import MailDeskData
 import MailDeskDomain
 import MailDeskPlatform
 import MailDeskPresentation
@@ -30,7 +30,8 @@ struct StorageAssembly: Assembly {
         let defaults = defaults
         try container.register(AccountStore.self) { _ in DefaultsAccountStore(defaults: defaults) }
         try container.register(ThemeStore.self) { _ in DefaultsThemeStore(defaults: defaults) }
-        try container.register(NotificationConfirmationStore.self) { _ in DefaultsConfirmationStore(defaults: defaults) }
+        try container.register(NotificationConfirmationStore.self) { _ in DefaultsConfirmationStore(defaults: defaults)
+        }
         try container.register(Preferences.self) { _ in DefaultsPreferences(defaults: defaults) }
         try container.register(PageElementMemory.self) { _ in DefaultsPageElementMemory(defaults: defaults) }
         try container.register(ProblemReportStore.self) { _ in DefaultsProblemReportStore(defaults: defaults) }
@@ -49,9 +50,10 @@ struct PlatformAssembly: Assembly {
         try container.register(WebKitDataStores.self) { _ in WebKitDataStores() }
         try container.register(WebsiteDataStores.self) { try $0.resolve(WebKitDataStores.self) }
         try container.register(WebPlatform.self) { r in
-            WebPlatform(stores: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve(),
-                        elementMemory: try r.resolve(), pageLog: try r.resolve(EventLog.self, name: "gmailPage"),
-                        problems: try r.resolve())
+            WebPlatform(
+                stores: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve(),
+                elementMemory: try r.resolve(), pageLog: try r.resolve(EventLog.self, name: "gmailPage"),
+                problems: try r.resolve())
         }
         try container.register(GmailPageFactory.self) { try $0.resolve(WebPlatform.self) }
         try container.register(CrashWatch.self) { r in CrashWatch(problems: try r.resolve()) }
@@ -63,8 +65,9 @@ struct PlatformAssembly: Assembly {
         try container.register(Dialogs.self) { _ in AlertDialogs() }
         try container.register(DefaultEmailApp.self) { _ in WorkspaceDefaultEmailApp() }
         try container.register(GmailSettingReader.self) { r in
-            GmailSettingPage(stores: try r.resolve(), memory: try r.resolve(),
-                             pageLog: try r.resolve(EventLog.self, name: "gmailPage"))
+            GmailSettingPage(
+                stores: try r.resolve(), memory: try r.resolve(),
+                pageLog: try r.resolve(EventLog.self, name: "gmailPage"))
         }
         try container.register(UpdateSource.self) { _ in GitHubReleases(http: URLSessionHTTP()) }
         try container.register(UnreadFeedSource.self) { r in
@@ -86,8 +89,9 @@ struct DomainAssembly: Assembly {
             PagesInteractor(factory: try r.resolve(), preferences: try r.resolve())
         }
         try container.register(ThemeInteractor.self) { r in
-            ThemeInteractor(store: try r.resolve(), windows: try r.resolve(),
-                            selectedID: try r.resolve(AccountsInteractor.self).selectedID)
+            ThemeInteractor(
+                store: try r.resolve(), windows: try r.resolve(),
+                selectedID: try r.resolve(AccountsInteractor.self).selectedID)
         }
         // The coordinator brings an account up at Gmail's setting; it exists only after this
         // interactor, so the call goes through the container's late lookup.
@@ -95,7 +99,8 @@ struct DomainAssembly: Assembly {
             NotificationSetupInteractor(
                 accounts: try r.resolve(), stores: try r.resolve(), reader: try r.resolve(),
                 notices: try r.resolve(), confirmations: try r.resolve(), preferences: try r.resolve(),
-                dialogs: try r.resolve(), clock: try r.resolve(), log: try r.resolve(EventLog.self, name: "notifications"),
+                dialogs: try r.resolve(), clock: try r.resolve(),
+                log: try r.resolve(EventLog.self, name: "notifications"),
                 showGmailSetting: { [weak container] id in
                     (try? container?.resolve(AppCoordinator.self))?.showGmailNotificationSetting(id)
                 })
@@ -147,8 +152,9 @@ struct PresentationAssembly: Assembly {
             NotificationSetupViewModel(coordinator: try r.resolve())
         }
         try container.register(SettingsViewModel.self) { r in
-            SettingsViewModel(preferences: try r.resolve(), coordinator: try r.resolve(), defaultApp: try r.resolve(),
-                              updates: try r.resolve())
+            SettingsViewModel(
+                preferences: try r.resolve(), coordinator: try r.resolve(), defaultApp: try r.resolve(),
+                updates: try r.resolve())
         }
     }
 }

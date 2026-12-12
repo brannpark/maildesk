@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskPresentation
 
 private let a = UUID()
@@ -17,9 +18,13 @@ private func item(_ key: String, hash: String? = nil, name: String = "", count: 
 
 @MainActor
 struct SidebarViewModelTests {
-    private func make(_ accounts: [Account] = [Account(id: a, customName: "Work", email: "me@work.com"),
-                                               Account(id: b, email: "me@home.com"), Account(id: c)],
-                      last: UUID? = nil) -> (SidebarViewModel, World) {
+    private func make(
+        _ accounts: [Account] = [
+            Account(id: a, customName: "Work", email: "me@work.com"),
+            Account(id: b, email: "me@home.com"), Account(id: c),
+        ],
+        last: UUID? = nil
+    ) -> (SidebarViewModel, World) {
         let world = World(accounts: accounts, lastSelection: last)
         return (SidebarViewModel(coordinator: world.coordinator), world)
     }
@@ -35,7 +40,8 @@ struct SidebarViewModelTests {
 
     /// The selected account `a` with its page and Gmail's menu in the sidebar.
     private func withFolders(_ items: [GmailMenuSnapshot.Item] = [], current: String = "#inbox")
-        -> (SidebarViewModel, World, FakePage) {
+        -> (SidebarViewModel, World, FakePage)
+    {
         let (model, world) = make()
         let page = world.showSelected()!
         world.menuActive(a, items: items, current: current)
@@ -380,7 +386,8 @@ struct SidebarViewModelTests {
         #expect(world.accountStore.saves.isEmpty)
     }
 
-    @Test(arguments: [(-1, [c, a, b]), (Int.min, [c, a, b]), (99, [a, b, c]), (Int.max, [a, b, c])] as [(Int, [UUID])])
+    @Test(
+        arguments: [(-1, [c, a, b]), (Int.min, [c, a, b]), (99, [a, b, c]), (Int.max, [a, b, c])] as [(Int, [UUID])])
     func dropOutsideTheListIsClamped(destination: Int, expected: [UUID]) {
         let (model, world) = make()
         model.moveAccounts(from: [2], to: destination)

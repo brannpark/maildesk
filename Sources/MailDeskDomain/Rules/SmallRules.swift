@@ -61,7 +61,8 @@ public enum OrphanStores {
         var found: [UUID] = []
         for name in folderNames {
             guard let id = UUID(uuidString: name), !accounts.contains(id), !open.contains(id),
-                  !found.contains(id) else { continue }
+                !found.contains(id)
+            else { continue }
             found.append(id)
         }
         return found

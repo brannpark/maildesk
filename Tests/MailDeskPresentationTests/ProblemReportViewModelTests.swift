@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskPresentation
 
 @MainActor
@@ -34,15 +35,16 @@ struct ProblemReportViewModelTests {
         problems.crashed([CrashSummary(appVersion: "1", exception: nil, reason: nil, frames: [])])
         for action in PageAction.allCases { problems.actionFailed(action, reason: "notFound") }
         problems.actionFailed(.turnPage, reason: "notFound")
-        #expect(model.lines == [
-            "MailDesk quit unexpectedly last time.",
-            "Select All (⌘A) didn't work.",
-            "Clearing the selection (Esc) didn't work.",
-            "Newer or Older Mail didn't work (2 times).",
-            "Mark as Read or Unread (⇧⌘U) didn't work.",
-            "Search Mail (⌘F) didn't work.",
-            "Reading Pane didn't work.",
-        ])
+        #expect(
+            model.lines == [
+                "MailDesk quit unexpectedly last time.",
+                "Select All (⌘A) didn't work.",
+                "Clearing the selection (Esc) didn't work.",
+                "Newer or Older Mail didn't work (2 times).",
+                "Mark as Read or Unread (⇧⌘U) didn't work.",
+                "Search Mail (⌘F) didn't work.",
+                "Reading Pane didn't work.",
+            ])
     }
 
     @Test func reportingOpensTheIssueInTheBrowserAndStartsOver() throws {

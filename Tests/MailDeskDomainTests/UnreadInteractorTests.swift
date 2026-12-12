@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -20,7 +21,9 @@ struct UnreadInteractorTests {
         FeedSummary(unread: unread, entries: entries)
     }
 
-    private func entry(_ id: String, _ arrived: Date, sender: String = "Ann", subject: String = "Hi") -> FeedSummary.Entry {
+    private func entry(_ id: String, _ arrived: Date, sender: String = "Ann", subject: String = "Hi")
+        -> FeedSummary.Entry
+    {
         .init(id: id, arrived: arrived, sender: sender, subject: subject)
     }
 
@@ -42,7 +45,8 @@ struct UnreadInteractorTests {
     @Test func otherViewsAndLoadingTitlesKeepTheCount() {
         let world = world()
         world.unread.titleChanged(title(5), view: "inbox", for: a)
-        world.unread.titleChanged(PageTitle(unread: 0, hasCount: false, email: "me@example.com"), view: "starred", for: a)
+        world.unread.titleChanged(
+            PageTitle(unread: 0, hasCount: false, email: "me@example.com"), view: "starred", for: a)
         world.unread.titleChanged(PageTitle(unread: 0, hasCount: false, email: nil), view: "inbox", for: a)
         world.unread.titleChanged(nil, view: "inbox", for: a)
         #expect(world.unread.tally.count(for: a) == 5)
@@ -58,7 +62,8 @@ struct UnreadInteractorTests {
     @Test func zeroUnreadClearsTheBadge() {
         let world = world()
         world.unread.titleChanged(title(2), view: "inbox", for: a)
-        world.unread.titleChanged(PageTitle(unread: -4, hasCount: false, email: "me@example.com"), view: "inbox", for: a)
+        world.unread.titleChanged(
+            PageTitle(unread: -4, hasCount: false, email: "me@example.com"), view: "inbox", for: a)
         #expect(world.badge.current == nil)
         #expect(world.unread.tally.count(for: a) == 0)
     }
@@ -102,8 +107,10 @@ struct UnreadInteractorTests {
         let world = world()
         let now = world.clock.now
         world.accounts.rename(a, to: "Work")
-        world.feed.answers[a.uuidString] = [feed(1, [entry("1", now)]),
-                                            feed(2, [entry("2", now.addingTimeInterval(30)), entry("1", now)])]
+        world.feed.answers[a.uuidString] = [
+            feed(1, [entry("1", now)]),
+            feed(2, [entry("2", now.addingTimeInterval(30)), entry("1", now)]),
+        ]
         await world.unread.checkAccountsWithoutPage()
         // The first check is a baseline.
         #expect(world.unread.tally.count(for: a) == 1)
@@ -151,7 +158,9 @@ struct UnreadInteractorTests {
         let world = world([a])
         world.unread.pageClosed(a)
         let later = world.clock.now.addingTimeInterval(5)
-        world.feed.answers[a.uuidString] = [feed(7, [entry("new", later), entry("old", later.addingTimeInterval(-600))])]
+        world.feed.answers[a.uuidString] = [
+            feed(7, [entry("new", later), entry("old", later.addingTimeInterval(-600))])
+        ]
         await world.clock.advance(by: 10)
         await world.unread.checkAccountsWithoutPage()
         // Mail after the page closed is new right away; no count was known before.

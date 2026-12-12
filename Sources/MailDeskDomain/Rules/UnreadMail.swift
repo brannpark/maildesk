@@ -143,8 +143,9 @@ public struct NewMailDetector: Sendable {
     /// there is no telling when they came.
     public mutating func check(_ summary: FeedSummary, for id: UUID, at now: Date) -> NewMail? {
         let before = seen[id]
-        seen[id] = Seen(ids: Set(summary.entries.map(\.id)), unread: summary.unread,
-                        since: now.addingTimeInterval(-Self.clockSlack))
+        seen[id] = Seen(
+            ids: Set(summary.entries.map(\.id)), unread: summary.unread,
+            since: now.addingTimeInterval(-Self.clockSlack))
         guard let before else { return nil }
         let new = summary.entries.filter { entry in
             !before.ids.contains(entry.id) && (entry.arrived.map { $0 > before.since } ?? false)
@@ -181,11 +182,14 @@ public struct MailNotice: Equatable, Sendable {
     /// One message: its sender and subject. Several: how many, and the newest.
     public init(_ mail: NewMail, accountName: String, accountID: UUID) {
         if mail.count == 1 {
-            self.init(title: mail.newest.sender ?? String(localized: "New message"), subtitle: accountName,
-                      body: mail.newest.subject ?? "", accountID: accountID)
+            self.init(
+                title: mail.newest.sender ?? String(localized: "New message"), subtitle: accountName,
+                body: mail.newest.subject ?? "", accountID: accountID)
         } else {
             let latest = [mail.newest.sender, mail.newest.subject].compactMap { $0 }.joined(separator: ": ")
-            self.init(title: String(localized: "\(mail.count) new messages"), subtitle: accountName, body: latest, accountID: accountID)
+            self.init(
+                title: String(localized: "\(mail.count) new messages"), subtitle: accountName, body: latest,
+                accountID: accountID)
         }
     }
 }

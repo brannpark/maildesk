@@ -31,8 +31,9 @@ public enum AboutTheApp {
     public static func current(bundle: Bundle = .main) -> AppAbout {
         let info = bundle.infoDictionary ?? [:]
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        return AppAbout(version: info["CFBundleShortVersionString"] as? String ?? "unknown",
-                        build: info["CFBundleVersion"] as? String ?? "unknown",
-                        system: "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")
+        return AppAbout(
+            version: info["CFBundleShortVersionString"] as? String ?? "unknown",
+            build: info["CFBundleVersion"] as? String ?? "unknown",
+            system: "macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)")
     }
 }

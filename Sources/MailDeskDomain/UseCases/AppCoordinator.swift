@@ -32,9 +32,11 @@ public final class AppCoordinator {
     /// Background work started here (store deletion, launch checks), so tests can wait for it.
     public private(set) var tasks: [Task<Void, Never>] = []
 
-    public init(accounts: AccountsInteractor, pages: PagesInteractor, unread: UnreadInteractor,
-                theme: ThemeInteractor, setup: NotificationSetupInteractor, stores: WebsiteDataStores,
-                windows: AppWindows, dialogs: Dialogs, links: LinkOpener, preferences: Preferences, clock: Clock, log: EventLog) {
+    public init(
+        accounts: AccountsInteractor, pages: PagesInteractor, unread: UnreadInteractor,
+        theme: ThemeInteractor, setup: NotificationSetupInteractor, stores: WebsiteDataStores,
+        windows: AppWindows, dialogs: Dialogs, links: LinkOpener, preferences: Preferences, clock: Clock, log: EventLog
+    ) {
         self.accounts = accounts
         self.pages = pages
         self.unread = unread
@@ -63,18 +65,19 @@ public final class AppCoordinator {
         // Accounts from before the tutorial existed (an update): it is shown once all the same.
         if !accounts.accounts.isEmpty { startTutorialSoon() }
         tasks.append(Task { [weak self] in await self?.deleteOrphanedStores() })
-        tasks.append(Task { [weak self, setup, clock, tutorial] in
-            // Alerts wait for the tutorial: they would cover it, and it would hide behind them.
-            await tutorial.untilOver()
-            guard !Task.isCancelled else { return }
-            await setup.remindIfSystemOff()
-            guard (try? await clock.sleep(for: Self.setupCheckDelay)) != nil, self != nil else { return }
-            await setup.checkGmail()
-            await tutorial.untilOver()
-            guard !Task.isCancelled else { return }
-            await setup.refreshSystem()
-            setup.remindAboutGmail()
-        })
+        tasks.append(
+            Task { [weak self, setup, clock, tutorial] in
+                // Alerts wait for the tutorial: they would cover it, and it would hide behind them.
+                await tutorial.untilOver()
+                guard !Task.isCancelled else { return }
+                await setup.remindIfSystemOff()
+                guard (try? await clock.sleep(for: Self.setupCheckDelay)) != nil, self != nil else { return }
+                await setup.checkGmail()
+                await tutorial.untilOver()
+                guard !Task.isCancelled else { return }
+                await setup.refreshSystem()
+                setup.remindAboutGmail()
+            })
     }
 
     /// Back from System Settings: show whether notifications are allowed now.
@@ -147,14 +150,15 @@ public final class AppCoordinator {
     private func startTutorialSoon() {
         guard tutorial.startsByItself else { return }
         tutorial.isDue = true
-        tasks.append(Task { [weak self, clock, tutorial] in
-            let waited = (try? await clock.sleep(for: TutorialInteractor.startDelay)) != nil
-            guard waited, let self, tutorial.startsByItself, !self.accounts.accounts.isEmpty else {
-                tutorial.isDue = false
-                return
-            }
-            tutorial.start()
-        })
+        tasks.append(
+            Task { [weak self, clock, tutorial] in
+                let waited = (try? await clock.sleep(for: TutorialInteractor.startDelay)) != nil
+                guard waited, let self, tutorial.startsByItself, !self.accounts.accounts.isEmpty else {
+                    tutorial.isDue = false
+                    return
+                }
+                tutorial.start()
+            })
     }
 
     /// The sign-in window closed before signing in: its store goes.
@@ -164,7 +168,9 @@ public final class AppCoordinator {
     }
 
     public func confirmSignOut(_ id: UUID) {
-        guard let account = accounts.account(id), dialogs.confirmSignOut(accountName: account.displayName) else { return }
+        guard let account = accounts.account(id), dialogs.confirmSignOut(accountName: account.displayName) else {
+            return
+        }
         signOut(id)
     }
 
@@ -173,15 +179,18 @@ public final class AppCoordinator {
         guard accounts.account(id) != nil else { return }
         forgetPage(of: id)
         accounts.clearAddress(id)
-        tasks.append(Task { [weak self, stores] in
-            await stores.clear(id)
-            guard let self, self.accounts.selectedID == id else { return }
-            self.show(id)
-        })
+        tasks.append(
+            Task { [weak self, stores] in
+                await stores.clear(id)
+                guard let self, self.accounts.selectedID == id else { return }
+                self.show(id)
+            })
     }
 
     public func confirmRemove(_ id: UUID) {
-        guard let account = accounts.account(id), dialogs.confirmRemove(accountName: account.displayName) else { return }
+        guard let account = accounts.account(id), dialogs.confirmRemove(accountName: account.displayName) else {
+            return
+        }
         remove(id)
     }
 
@@ -203,13 +212,15 @@ public final class AppCoordinator {
     /// WebKit refuses to delete a store a web view still uses: try a few times.
     private func deleteStoreSoon(_ id: UUID) {
         stores.close(id)
-        tasks.append(Task { [weak self, stores, clock] in
-            for delay in OrphanStores.removalDelays {
-                guard (try? await clock.sleep(for: delay)) != nil,
-                      let self, self.accounts.account(id) == nil else { return }
-                if (try? await stores.remove(id)) != nil { return }
-            }
-        })
+        tasks.append(
+            Task { [weak self, stores, clock] in
+                for delay in OrphanStores.removalDelays {
+                    guard (try? await clock.sleep(for: delay)) != nil,
+                        let self, self.accounts.account(id) == nil
+                    else { return }
+                    if (try? await stores.remove(id)) != nil { return }
+                }
+            })
     }
 
     /// A sign-in window still open at quit leaves a store behind; one that belongs to no

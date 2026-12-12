@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskPresentation
 
 private let a = UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!
@@ -20,7 +21,9 @@ struct TutorialViewModelTests {
         let world = World()
         let model = TutorialViewModel(coordinator: world.coordinator)
         #expect(!model.returnPressed())
-        #expect(!model.showsCard && model.title.isEmpty && model.message.isEmpty && model.keys == nil && model.progress.isEmpty)
+        #expect(
+            !model.showsCard && model.title.isEmpty && model.message.isEmpty && model.keys == nil
+                && model.progress.isEmpty)
         world.coordinator.tutorial.start()
         #expect(model.showsCard && model.title == "Welcome to MailDesk" && model.nextTitle == "Start")
         #expect(model.message.hasPrefix("A quick look"))
@@ -82,7 +85,9 @@ struct TutorialEventTests {
         practising(.turnPage, world)
         pager.showOlder()
         #expect(world.coordinator.tutorial.step == .turnPage)
-        world.coordinator.menuChanged(for: a) { $0.pager = GmailPager(range: "1–50 of 80", hasOlder: true, hasNewer: false) }
+        world.coordinator.menuChanged(for: a) {
+            $0.pager = GmailPager(range: "1–50 of 80", hasOlder: true, hasNewer: false)
+        }
         pager.showNewer()
         #expect(world.coordinator.tutorial.step == .turnPage)
         pager.showOlder()

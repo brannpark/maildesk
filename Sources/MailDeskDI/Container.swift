@@ -95,8 +95,10 @@ public final class Container: Resolver {
     /// - Throws: `ContainerError.alreadyRegistered` when this container already has `type`
     ///   under `name` (a second registration is almost always a mistake; use `replace`), or
     ///   `.invalidName` for an empty or blank name.
-    public func register<T>(_ type: T.Type = T.self, name: String? = nil, lifetime: Lifetime = .singleton,
-                            factory: @escaping (Resolver) throws -> T) throws {
+    public func register<T>(
+        _ type: T.Type = T.self, name: String? = nil, lifetime: Lifetime = .singleton,
+        factory: @escaping (Resolver) throws -> T
+    ) throws {
         let key = Key(type, name: try Self.checked(name))
         guard registrations[key] == nil else { throw ContainerError.alreadyRegistered(key.label) }
         registrations[key] = Registration(lifetime: lifetime) { try factory($0) }
@@ -105,8 +107,10 @@ public final class Container: Resolver {
     /// Registers a factory in place of an existing one (or as the first), dropping an
     /// instance already built from the old one.
     /// - Throws: `ContainerError.invalidName` for an empty or blank name.
-    public func replace<T>(_ type: T.Type = T.self, name: String? = nil, lifetime: Lifetime = .singleton,
-                           factory: @escaping (Resolver) throws -> T) throws {
+    public func replace<T>(
+        _ type: T.Type = T.self, name: String? = nil, lifetime: Lifetime = .singleton,
+        factory: @escaping (Resolver) throws -> T
+    ) throws {
         let key = Key(type, name: try Self.checked(name))
         singletons[key] = nil
         registrations[key] = Registration(lifetime: lifetime) { try factory($0) }

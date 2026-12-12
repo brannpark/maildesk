@@ -48,10 +48,12 @@ public final class WebSession: NSObject, GmailPage {
         loading = PageLoading(clock: platform.clock)
         ownsConfiguration = configuration == nil
         showsAddressBar = role == .signIn
-        let configuration = configuration ?? Self.configuration(
-            store: platform.stores.store(for: accountID), role: role,
-            gmailMenu: platform.preferences.gmailMenuInSidebar,
-            memory: Scripts.pageMemoryLiteral(platform.elementMemory))
+        let configuration =
+            configuration
+            ?? Self.configuration(
+                store: platform.stores.store(for: accountID), role: role,
+                gmailMenu: platform.preferences.gmailMenuInSidebar,
+                memory: Scripts.pageMemoryLiteral(platform.elementMemory))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 
@@ -62,7 +64,7 @@ public final class WebSession: NSObject, GmailPage {
             if role == .main { scripts.add(relay, contentWorld: .gmailNav, name: Scripts.gmailNavHandler) }
         }
         webView.customUserAgent = ClientIdentity.userAgent
-        webView.isInspectable = false // signed-in pages stay closed to Web Inspector
+        webView.isInspectable = false  // signed-in pages stay closed to Web Inspector
         webView.allowsBackForwardNavigationGestures = true
         webView.navigationDelegate = self
         webView.uiDelegate = self
@@ -73,8 +75,10 @@ public final class WebSession: NSObject, GmailPage {
         }
     }
 
-    private static func configuration(store: WKWebsiteDataStore, role: PageRole,
-                                      gmailMenu: Bool, memory: String) -> WKWebViewConfiguration {
+    private static func configuration(
+        store: WKWebsiteDataStore, role: PageRole,
+        gmailMenu: Bool, memory: String
+    ) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
         let preferences = configuration.preferences
@@ -85,12 +89,14 @@ public final class WebSession: NSObject, GmailPage {
         preferences.inactiveSchedulingPolicy = .throttle
 
         let scripts = configuration.userContentController
-        scripts.addUserScript(WKUserScript(
-            source: Scripts.notificationShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        scripts.addUserScript(
+            WKUserScript(
+                source: Scripts.notificationShim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         if role == .main {
-            scripts.addUserScript(WKUserScript(
-                source: Scripts.gmailNav(enabled: gmailMenu, memory: memory), injectionTime: .atDocumentStart,
-                forMainFrameOnly: true, in: .gmailNav))
+            scripts.addUserScript(
+                WKUserScript(
+                    source: Scripts.gmailNav(enabled: gmailMenu, memory: memory), injectionTime: .atDocumentStart,
+                    forMainFrameOnly: true, in: .gmailNav))
         }
         return configuration
     }
@@ -152,10 +158,11 @@ public final class WebSession: NSObject, GmailPage {
     }
 
     private func observe() {
-        observations.append(webView.observe(\.title, options: [.new]) { [weak self] webView, _ in
-            let title = webView.title ?? ""
-            Task { @MainActor in self?.titleChanged(title) }
-        })
+        observations.append(
+            webView.observe(\.title, options: [.new]) { [weak self] webView, _ in
+                let title = webView.title ?? ""
+                Task { @MainActor in self?.titleChanged(title) }
+            })
         guard role == .main else { return }
         // Gmail's dark theme is an account setting and ignores prefers-color-scheme, so the
         // window follows the page's background rather than the system.
@@ -197,9 +204,11 @@ public final class WebSession: NSObject, GmailPage {
     /// system themselves, and following them back would loop).
     private var gmailAppearance: Appearance? {
         guard !webView.isLoading, LinkPolicy.isGmail(webView.url),
-              let color = webView.underPageBackgroundColor.usingColorSpace(.sRGB) else { return nil }
-        return Appearance.of(red: color.redComponent, green: color.greenComponent,
-                             blue: color.blueComponent, alpha: color.alphaComponent)
+            let color = webView.underPageBackgroundColor.usingColorSpace(.sRGB)
+        else { return nil }
+        return Appearance.of(
+            red: color.redComponent, green: color.greenComponent,
+            blue: color.blueComponent, alpha: color.alphaComponent)
     }
 
     /// While Gmail loads, WebKit briefly reports a default background; a colour counts only

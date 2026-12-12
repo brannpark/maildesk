@@ -81,26 +81,37 @@ final class AddressBarContainer: NSView {
         let size = NSFont.systemFontSize
         let text = NSMutableAttributedString()
         if !isSecure {
-            text.append(NSAttributedString(string: String(localized: "Not Secure") + "  ", attributes: [
-                .font: NSFont.systemFont(ofSize: size, weight: .semibold),
-                .foregroundColor: NSColor.systemRed,
-            ]))
+            text.append(
+                NSAttributedString(
+                    string: String(localized: "Not Secure") + "  ",
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: size, weight: .semibold),
+                        .foregroundColor: NSColor.systemRed,
+                    ]))
         }
-        text.append(NSAttributedString(string: host, attributes: [
-            .font: NSFont.systemFont(ofSize: size, weight: .semibold),
-            .foregroundColor: NSColor.labelColor,
-        ]))
+        text.append(
+            NSAttributedString(
+                string: host,
+                attributes: [
+                    .font: NSFont.systemFont(ofSize: size, weight: .semibold),
+                    .foregroundColor: NSColor.labelColor,
+                ]))
         if url.path.count > 1 {
-            text.append(NSAttributedString(string: url.path, attributes: [
-                .font: NSFont.systemFont(ofSize: size),
-                .foregroundColor: NSColor.secondaryLabelColor,
-            ]))
+            text.append(
+                NSAttributedString(
+                    string: url.path,
+                    attributes: [
+                        .font: NSFont.systemFont(ofSize: size),
+                        .foregroundColor: NSColor.secondaryLabelColor,
+                    ]))
         }
         label.attributedStringValue = text
         label.toolTip = url.absoluteString
 
         let symbol = isSecure ? "lock.fill" : "exclamationmark.triangle.fill"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: isSecure ? String(localized: "Secure") : String(localized: "Not Secure"))
+        let image = NSImage(
+            systemSymbolName: symbol,
+            accessibilityDescription: isSecure ? String(localized: "Secure") : String(localized: "Not Secure"))
         lockButton.image = image?.withSymbolConfiguration(
             .init(pointSize: 11, weight: .semibold)
                 .applying(.init(paletteColors: [isSecure ? .secondaryLabelColor : .systemRed])))

@@ -27,9 +27,11 @@ public final class UnreadInteractor: ObservableObject {
     private var detector = NewMailDetector()
     private var polling: Task<Void, Never>?
 
-    public init(accounts: AccountsInteractor, pages: PagesInteractor, stores: WebsiteDataStores,
-                feed: UnreadFeedSource, notices: NoticeCenter, badge: DockBadge, clock: Clock, log: EventLog,
-                gmailNotificationsOff: @escaping (UUID) -> Bool) {
+    public init(
+        accounts: AccountsInteractor, pages: PagesInteractor, stores: WebsiteDataStores,
+        feed: UnreadFeedSource, notices: NoticeCenter, badge: DockBadge, clock: Clock, log: EventLog,
+        gmailNotificationsOff: @escaping (UUID) -> Bool
+    ) {
         self.accounts = accounts
         self.pages = pages
         self.stores = stores
@@ -75,8 +77,10 @@ public final class UnreadInteractor: ObservableObject {
     public func gmailNotification(title: String?, body: String?, note: String? = nil, for id: UUID) {
         guard let account = accounts.account(id) else { return }
         let title = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        notices.post(MailNotice(title: title.isEmpty ? "Gmail" : title, subtitle: account.displayName,
-                                body: body ?? "", accountID: id, pageNote: note))
+        notices.post(
+            MailNotice(
+                title: title.isEmpty ? "Gmail" : title, subtitle: account.displayName,
+                body: body ?? "", accountID: id, pageNote: note))
     }
 
     /// The account's page closed: from now on the feed tells about its mail.
@@ -103,8 +107,9 @@ public final class UnreadInteractor: ObservableObject {
             let position = accounts.list.position(of: id)
             let cookies = await stores.cookies(for: id)
             guard let summary = await feed.summary(cookies: cookies, position: position),
-                  // The account may have gone, or got a page, while the feed was read.
-                  let current = accounts.account(id), !pages.hasPage(id) else { continue }
+                // The account may have gone, or got a page, while the feed was read.
+                let current = accounts.account(id), !pages.hasPage(id)
+            else { continue }
             setCount(summary.unread, for: id)
             feedChecked(summary, for: current)
         }

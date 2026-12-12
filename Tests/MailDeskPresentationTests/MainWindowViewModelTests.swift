@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskPresentation
 
 private let a = UUID()
@@ -10,9 +11,13 @@ private let c = UUID()
 
 @MainActor
 struct MainWindowViewModelTests {
-    private func make(_ accounts: [Account] = [Account(id: a, customName: "Work", email: "me@work.com"),
-                                               Account(id: b, email: "me@home.com"), Account(id: c)],
-                      last: UUID? = nil, themes: [UUID: Appearance] = [:]) -> (MainWindowViewModel, World) {
+    private func make(
+        _ accounts: [Account] = [
+            Account(id: a, customName: "Work", email: "me@work.com"),
+            Account(id: b, email: "me@home.com"), Account(id: c),
+        ],
+        last: UUID? = nil, themes: [UUID: Appearance] = [:]
+    ) -> (MainWindowViewModel, World) {
         let world = World(accounts: accounts, lastSelection: last, themes: themes)
         return (MainWindowViewModel(coordinator: world.coordinator), world)
     }
@@ -193,8 +198,11 @@ struct MainWindowViewModelTests {
         model.goToInbox()
         model.toggleRead()
         model.focusSearch()
-        #expect(page.calls == [.load(GmailLinks.inbox), .openMailbox("#settings/general"), .reload, .goBack, .goForward,
-                               .load(GmailLinks.inbox), .toggleRead, .focusSearch])
+        #expect(
+            page.calls == [
+                .load(GmailLinks.inbox), .openMailbox("#settings/general"), .reload, .goBack, .goForward,
+                .load(GmailLinks.inbox), .toggleRead, .focusSearch,
+            ])
     }
 
     @Test func pageActionsGoToTheSelectedAccountsPageOnly() throws {

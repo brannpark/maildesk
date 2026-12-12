@@ -3,6 +3,7 @@ import MailDeskData
 import MailDeskDomain
 import Testing
 import WebKit
+
 @testable import MailDeskPlatform
 
 // The whole menu script, injected at document start as the app does, on made-up Gmail pages.
@@ -49,7 +50,8 @@ struct GmailNavScriptTests {
     @Test func hidesGmailsMenuAndItsButtonAndReportsTheFolders() async throws {
         let page = try await TestPage(Header().html + layout(), userScript: Scripts.gmailNav(enabled: true))
         #expect(try await page.wait { status(page) == "active" })
-        let hidden = try await page.run("return [...document.querySelectorAll('[data-maildesk-hidden]')].map(e => e.id).sort().join()")
+        let hidden = try await page.run(
+            "return [...document.querySelectorAll('[data-maildesk-hidden]')].map(e => e.id).sort().join()")
         #expect(hidden as? String == "col,menu")
         let tree = try #require(page.messages.of(type: "tree").last)
         let items = try #require(tree["items"] as? [[String: Any]])
@@ -58,13 +60,15 @@ struct GmailNavScriptTests {
         // The menu button was found visible before it was hidden, so it is remembered.
         let learned = page.messages.of(type: "learned").first { $0["element"] as? String == "menuButton" }
         #expect(FingerprintCoding.fingerprint(learned?["fingerprint"])?.classes == ["gb_Ic"])
-        #expect(page.messages.of(type: "locate").contains {
-            $0["element"] as? String == "menuButton" && $0["outcome"] as? String == "found"
-        })
+        #expect(
+            page.messages.of(type: "locate").contains {
+                $0["element"] as? String == "menuButton" && $0["outcome"] as? String == "found"
+            })
     }
 
     @Test func aLayoutThatDoesntAdaptGetsItsMenuBackForGood() async throws {
-        let page = try await TestPage(Header().html + layout(adapts: false), userScript: Scripts.gmailNav(enabled: true))
+        let page = try await TestPage(
+            Header().html + layout(adapts: false), userScript: Scripts.gmailNav(enabled: true))
         #expect(try await page.wait { status(page) == "unavailable" })
         #expect(page.messages.of(type: "status").last?["reason"] as? String == "Gmail layout did not adapt")
         let hidden = try await page.run("return document.querySelectorAll('[data-maildesk-hidden]').length")
@@ -83,7 +87,8 @@ struct GmailNavScriptTests {
         try await Task.sleep(for: .milliseconds(400))
         #expect(page.messages.of(type: "drawn").isEmpty)
         // Rows not shown yet (Gmail builds them hidden) don't count either.
-        try await page.run("""
+        try await page.run(
+            """
             document.getElementById('main').innerHTML =
               '<table role="grid"><tbody><tr id="r1" style="display:none"><td>…</td></tr></tbody></table>';
             """)
@@ -96,8 +101,9 @@ struct GmailNavScriptTests {
     }
 
     @Test func aConversationsMessagesAlsoCount() async throws {
-        let page = try await TestPage(#"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
-                                      userScript: Scripts.gmailNav(enabled: true))
+        let page = try await TestPage(
+            #"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
+            userScript: Scripts.gmailNav(enabled: true))
         #expect(try await page.wait(2) { page.messages.of(type: "drawn").count == 1 })
     }
 
@@ -111,11 +117,15 @@ struct GmailNavScriptTests {
     @Test func setsTheReadingPaneThroughTheGear() async throws {
         var panel = QuickSettings()
         panel.style = "display:none;position:absolute;right:0;top:64px;width:300px"
-        let html = Header().html + layout() + panel.html.replacingOccurrences(of: #"<div role="menu""#, with: #"<div role="menu" id="qs""#) + panelBehaviour
+        let html =
+            Header().html + layout()
+            + panel.html.replacingOccurrences(of: #"<div role="menu""#, with: #"<div role="menu" id="qs""#)
+            + panelBehaviour
         let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: true))
         #expect(try await page.wait { status(page) == "active" })
         let result = try await page.webView.callAsyncJavaScript(
-            "return await window.__mailDeskNav.setReadingPane('vertical')", arguments: [:], in: nil, contentWorld: .gmailNav)
+            "return await window.__mailDeskNav.setReadingPane('vertical')", arguments: [:], in: nil,
+            contentWorld: .gmailNav)
         #expect(result as? String == "ok")
         #expect(try await page.run("return document.getElementById('pane1').checked") as? Bool == true)
         #expect(page.messages.of(type: "pane").last?["mode"] as? String == "vertical")
@@ -127,11 +137,16 @@ struct GmailNavScriptTests {
         // Support and the gear can't be told apart: Support is tried first, opens only its own
         // menu and is closed again; the gear shows the radios and is the one remembered.
         var header = Header()
-        header.support = #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
-        header.settings = #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
+        header.support =
+            #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
         var panel = QuickSettings()
         panel.style = "display:none;position:absolute;right:0;top:64px;width:300px"
-        let html = header.html + layout() + panel.html.replacingOccurrences(of: #"<div role="menu""#, with: #"<div role="menu" id="qs""#) + panelBehaviour
+        let html =
+            header.html + layout()
+            + panel.html.replacingOccurrences(of: #"<div role="menu""#, with: #"<div role="menu" id="qs""#)
+            + panelBehaviour
         let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: true))
         #expect(try await page.wait { status(page) == "active" })
         let result = try await page.webView.callAsyncJavaScript(
@@ -140,22 +155,29 @@ struct GmailNavScriptTests {
         #expect(try await page.run("return document.getElementById('supmenu').style.display") as? String == "none")
         let learned = page.messages.of(type: "learned").first { $0["element"] as? String == "settingsButton" }
         #expect(FingerprintCoding.fingerprint(learned?["fingerprint"])?.classes == ["FH"])
-        #expect(page.messages.of(type: "locate").contains {
-            $0["element"] as? String == "settingsButton" && $0["outcome"] as? String == "failed"
-        })
+        #expect(
+            page.messages.of(type: "locate").contains {
+                $0["element"] as? String == "settingsButton" && $0["outcome"] as? String == "failed"
+            })
     }
 
     @Test func rememberedGearIsUsedFromTheStart() async throws {
         var header = Header()
-        header.support = #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
-        header.settings = #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
+        header.support =
+            #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
         var panel = QuickSettings()
         panel.style = "display:none;position:absolute;right:0;top:64px;width:300px"
-        let html = header.html + layout() + panel.html.replacingOccurrences(of: #"<div role="menu""#, with: #"<div role="menu" id="qs""#) + panelBehaviour
+        let html =
+            header.html + layout()
+            + panel.html.replacingOccurrences(of: #"<div role="menu""#, with: #"<div role="menu" id="qs""#)
+            + panelBehaviour
         // What the app would have kept from an earlier visit.
         let first = try await TestPage(html)
-        let print = try #require(FingerprintCoding.fingerprint(
-            try await first.run("return L.fingerprint(document.getElementById('gear'))")))
+        let print = try #require(
+            FingerprintCoding.fingerprint(
+                try await first.run("return L.fingerprint(document.getElementById('gear'))")))
         let memory = FingerprintCoding.scriptLiteral([.settingsButton: print])
         let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: true, memory: memory))
         #expect(try await page.wait { status(page) == "active" })
@@ -173,7 +195,8 @@ struct GmailNavScriptTests {
         settings.name = "zz_new"
         let page = try await TestPage(Header().html + settings.html, userScript: Scripts.gmailNav(enabled: false))
         let result = try await page.webView.callAsyncJavaScript(
-            "return await window.__mailDeskNav.showNotificationSetting()", arguments: [:], in: nil, contentWorld: .gmailNav)
+            "return await window.__mailDeskNav.showNotificationSetting()", arguments: [:], in: nil,
+            contentWorld: .gmailNav)
         #expect(result as? String == "ok")
         #expect(try await page.run("return document.activeElement.id") as? String == "n0")
     }
@@ -214,7 +237,8 @@ private func pressed(_ page: TestPage) async throws -> [String] {
 /// MailDesk's buttons in the list's scroll area, top to bottom.
 @MainActor
 private func moreButtons(_ page: TestPage) async throws -> [String] {
-    try await page.run("""
+    try await page.run(
+        """
         return [...document.getElementById('area').children].filter(b => b.hasAttribute('data-maildesk-pager'))
           .map(b => b.getAttribute('data-maildesk-pager'));
         """) as? [String] ?? []
@@ -230,7 +254,9 @@ struct ListPagerTests {
         let page = try await TestPage(pagedList, userScript: Scripts.gmailNav(enabled: false))
         #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
         // Big enough to hit, also against the page's own rules for buttons.
-        try await page.run("const s = document.createElement('style'); s.textContent = 'button { height: 20px; }'; document.head.appendChild(s);")
+        try await page.run(
+            "const s = document.createElement('style'); s.textContent = 'button { height: 20px; }'; document.head.appendChild(s);"
+        )
         #expect(try await page.run("return document.querySelector('[data-maildesk-pager]').offsetHeight") as? Int == 40)
         let message = try #require(pagerMessage(page))
         #expect(message["range"] as? String == "51–100 of 1,234")
@@ -244,14 +270,16 @@ struct ListPagerTests {
     @Test func olderMailIsShownFromTheTop() async throws {
         let page = try await TestPage(pagedList, userScript: Scripts.gmailNav(enabled: false))
         #expect(try await page.wait(3) { try await moreButtons(page).contains("older") })
-        try await page.run("""
+        try await page.run(
+            """
             const a = document.getElementById('area'); a.scrollTop = a.scrollHeight;
             a.querySelector('[data-maildesk-pager="older"]').click();
             """)
         #expect(try await page.wait(3) { try await pressed(page) == ["older"] })
-        #expect(try await page.wait(3) {
-            try await page.run("return document.getElementById('area').scrollTop") as? Int == 0
-        })
+        #expect(
+            try await page.wait(3) {
+                try await page.run("return document.getElementById('area').scrollTop") as? Int == 0
+            })
         // The button that turned the page is remembered; the new list gets buttons again.
         #expect(page.messages.of(type: "learned").contains { $0["element"] as? String == "olderPageButton" })
         #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
@@ -272,7 +300,8 @@ struct ListPagerTests {
 
     @Test func aDisabledButtonGetsNoListButton() async throws {
         // The first page: nothing newer.
-        let first = pagedList.replacingOccurrences(of: #"aria-label="Newer""#, with: #"aria-label="Newer" aria-disabled="true""#)
+        let first = pagedList.replacingOccurrences(
+            of: #"aria-label="Newer""#, with: #"aria-label="Newer" aria-disabled="true""#)
         let page = try await TestPage(first, userScript: Scripts.gmailNav(enabled: false))
         #expect(try await page.wait(3) { try await moreButtons(page) == ["older"] })
         #expect(pagerMessage(page)?["newer"] as? Bool == false)
@@ -281,28 +310,33 @@ struct ListPagerTests {
     // MARK: By the address
 
     /// Gmail's own buttons change the address (`#inbox/p2`); so does MailDesk, without them.
-    private static let routedList = pagedList.replacingOccurrences(of: "</script>", with: """
-          addEventListener('hashchange', () => {
-            document.body.dataset.routed = (document.body.dataset.routed || '') + location.hash + ' ';
-            document.getElementById('area').innerHTML =
-              '<table role="grid" style="width:100%;height:2000px"><tr><td>row</td></tr></table>';
-          });
-        </script>
-        """)
+    private static let routedList = pagedList.replacingOccurrences(
+        of: "</script>",
+        with: """
+              addEventListener('hashchange', () => {
+                document.body.dataset.routed = (document.body.dataset.routed || '') + location.hash + ' ';
+                document.getElementById('area').innerHTML =
+                  '<table role="grid" style="width:100%;height:2000px"><tr><td>row</td></tr></table>';
+              });
+            </script>
+            """)
 
     @Test func pagesTurnByTheAddress() async throws {
         let page = try await TestPage(Self.routedList, userScript: Scripts.gmailNav(enabled: false))
         try await page.run("location.hash = '#search/from%3Aann/p2'")
         #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
         try await page.run(#"document.querySelector('[data-maildesk-pager="older"]').click()"#)
-        #expect(try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann/p3" })
+        #expect(
+            try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann/p3" })
         #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
         try await page.run(#"document.querySelector('[data-maildesk-pager="newer"]').click()"#)
-        #expect(try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann/p2" })
+        #expect(
+            try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann/p2" })
         try await Task.sleep(for: .milliseconds(300))
         try await page.run(#"document.querySelector('[data-maildesk-pager="newer"]').click()"#)
         // Page 1 has no number.
-        #expect(try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann" })
+        #expect(
+            try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann" })
         #expect(try await pressed(page).isEmpty)
     }
 
@@ -317,8 +351,12 @@ struct ListPagerTests {
 
     @Test func withoutGmailsButtonsTheRangeSaysWhichPagesThereAre() async throws {
         let bare = Self.routedList
-            .replacingOccurrences(of: #"<div role="button" id="newer" aria-label="Newer" style="width:32px;height:32px"></div>"#, with: "")
-            .replacingOccurrences(of: #"<div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>"#, with: "")
+            .replacingOccurrences(
+                of: #"<div role="button" id="newer" aria-label="Newer" style="width:32px;height:32px"></div>"#, with: ""
+            )
+            .replacingOccurrences(
+                of: #"<div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>"#, with: ""
+            )
             .replacingOccurrences(of: "for (const id of ['newer', 'older'])", with: "for (const id of [])")
         let page = try await TestPage(bare, userScript: Scripts.gmailNav(enabled: false))
         try await page.run("location.hash = '#inbox/p2'")
@@ -329,16 +367,20 @@ struct ListPagerTests {
     }
 
     @Test(arguments: [
-        ("#inbox/FMfcgzQXJWDsKhbPrlSHMfFmzNvRXjTQ", "1–50 of 1,234"),   // a conversation
+        ("#inbox/FMfcgzQXJWDsKhbPrlSHMfFmzNvRXjTQ", "1–50 of 1,234"),  // a conversation
         ("#search/from%3Aann/FMfcgzQXJWDsKhbPrlSHMfFmzNvRXjTQ", "1–50 of 1,234"),
         ("#settings/general", "1–50 of 1,234"),
-        ("#label/p2", "1–50 of 1,234"),                                  // the label "p2"
-        ("#inbox", "1–50 of 50"),                                        // one page only
+        ("#label/p2", "1–50 of 1,234"),  // the label "p2"
+        ("#inbox", "1–50 of 50"),  // one page only
     ])
     func withoutGmailsButtonsSomeListsHaveNoPages(hash: String, range: String) async throws {
         let bare = Self.routedList
-            .replacingOccurrences(of: #"<div role="button" id="newer" aria-label="Newer" style="width:32px;height:32px"></div>"#, with: "")
-            .replacingOccurrences(of: #"<div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>"#, with: "")
+            .replacingOccurrences(
+                of: #"<div role="button" id="newer" aria-label="Newer" style="width:32px;height:32px"></div>"#, with: ""
+            )
+            .replacingOccurrences(
+                of: #"<div role="button" id="older" aria-label="Older" style="width:32px;height:32px"></div>"#, with: ""
+            )
             .replacingOccurrences(of: "51–100 of 1,234", with: range)
         let page = try await TestPage(bare, userScript: Scripts.gmailNav(enabled: false))
         try await page.run("location.hash = '\(hash)'")
@@ -348,8 +390,9 @@ struct ListPagerTests {
     }
 
     @Test func withoutAPagerThereIsNothingToShow() async throws {
-        let page = try await TestPage(#"<div role="main"><div id="area" style="overflow:auto;height:300px"><table role="grid"><tr><td>row</td></tr></table></div></div>"#,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            #"<div role="main"><div id="area" style="overflow:auto;height:300px"><table role="grid"><tr><td>row</td></tr></table></div></div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await page.wait(3) { pagerMessage(page) != nil })
         #expect(pagerMessage(page)?.keys.sorted() == ["type"])
         #expect(try await moreButtons(page).isEmpty)
@@ -364,18 +407,20 @@ struct NotificationShimTests {
     /// listener and by `onclick`, which is where Gmail opens the mail.
     @Test func aClickComesBackToItsNotification() async throws {
         let page = try await TestPage("<div></div>")
-        let result = try await page.run(Scripts.notificationShim + """
+        let result =
+            try await page.run(
+                Scripts.notificationShim + """
 
-            const clicks = [];
-            const first = new Notification('Ann', { body: 'Lunch?' });
-            first.onclick = () => clicks.push('first onclick');
-            first.addEventListener('click', () => clicks.push('first listener'));
-            const second = new Notification('Bob');
-            second.onclick = () => clicks.push('second onclick');
-            const shim = window.__mailDeskNotifications;
-            return [shim.click('n1'), shim.click('n9'), shim.click('x'), clicks.join(', '),
-                    Notification.permission];
-            """) as? [Any]
+                    const clicks = [];
+                    const first = new Notification('Ann', { body: 'Lunch?' });
+                    first.onclick = () => clicks.push('first onclick');
+                    first.addEventListener('click', () => clicks.push('first listener'));
+                    const second = new Notification('Bob');
+                    second.onclick = () => clicks.push('second onclick');
+                    const shim = window.__mailDeskNotifications;
+                    return [shim.click('n1'), shim.click('n9'), shim.click('x'), clicks.join(', '),
+                            Notification.permission];
+                    """) as? [Any]
         #expect(result?[0] as? Bool == true)
         #expect(result?[1] as? Bool == false)
         #expect(result?[2] as? Bool == false)
@@ -385,12 +430,14 @@ struct NotificationShimTests {
 
     @Test func onlyTheLastFiftyAreKept() async throws {
         let page = try await TestPage("<div></div>")
-        let result = try await page.run(Scripts.notificationShim + """
+        let result =
+            try await page.run(
+                Scripts.notificationShim + """
 
-            for (let i = 0; i < 60; i++) new Notification('n');
-            const shim = window.__mailDeskNotifications;
-            return [shim.click('n10'), shim.click('n11'), shim.click('n60')];
-            """) as? [Bool]
+                    for (let i = 0; i < 60; i++) new Notification('n');
+                    const shim = window.__mailDeskNotifications;
+                    return [shim.click('n10'), shim.click('n11'), shim.click('n60')];
+                    """) as? [Bool]
         #expect(result == [false, true, true])
     }
 }
@@ -434,18 +481,22 @@ private let selectableList = #"""
 /// Presses ⌘A in the page (after `before`); whether MailDesk took it, and how many rows are ticked.
 @MainActor
 private func commandA(_ page: TestPage, before: String = "") async throws -> (taken: Bool, ticked: Int) {
-    let result = try await page.run("""
-        \(before)
-        const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
-        (document.activeElement || document.body).dispatchEvent(event);
-        const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
-        return [event.defaultPrevented, ticked];
-        """) as? [Any]
+    let result =
+        try await page.run(
+            """
+            \(before)
+            const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
+            (document.activeElement || document.body).dispatchEvent(event);
+            const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
+            return [event.defaultPrevented, ticked];
+            """) as? [Any]
     return (result?[0] as? Bool ?? false, result?[1] as? Int ?? -1)
 }
 
-private let clickPane = "document.getElementById('pane').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
-private let clickRow = "document.querySelector('#list td:last-child').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
+private let clickPane =
+    "document.getElementById('pane').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
+private let clickRow =
+    "document.querySelector('#list td:last-child').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
 
 @MainActor
 @Suite(.serialized)
@@ -461,7 +512,8 @@ struct SelectAllMailTests {
 
     @Test func someTickedBecomeAll() async throws {
         let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
-        let pressed = try await commandA(page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'true');")
+        let pressed = try await commandA(
+            page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'true');")
         #expect(pressed.taken && pressed.ticked == 3)
     }
 
@@ -480,17 +532,22 @@ struct SelectAllMailTests {
         #expect(inList.taken && inList.ticked == 3)
         // Another view (also chosen in the sidebar) starts in the list.
         _ = try await page.run(clickPane + "location.hash = '#sent'; await new Promise(r => setTimeout(r, 50));")
-        #expect(try await commandA(page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'false');").taken)
+        #expect(
+            try await commandA(
+                page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'false');"
+            ).taken)
     }
 
     @Test func otherShortcutsAreLeftAlone() async throws {
         let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
-        let taken = try await page.run("""
-            const send = init => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
-              document.body.dispatchEvent(e); return e.defaultPrevented; };
-            return [send({ key: 'a', code: 'KeyA' }), send({ key: 'a', code: 'KeyA', metaKey: true, shiftKey: true }),
-                    send({ key: 'c', code: 'KeyC', metaKey: true }), send({ key: 'a', code: 'KeyA', ctrlKey: true })];
-            """) as? [Bool]
+        let taken =
+            try await page.run(
+                """
+                const send = init => { const e = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+                  document.body.dispatchEvent(e); return e.defaultPrevented; };
+                return [send({ key: 'a', code: 'KeyA' }), send({ key: 'a', code: 'KeyA', metaKey: true, shiftKey: true }),
+                        send({ key: 'c', code: 'KeyC', metaKey: true }), send({ key: 'a', code: 'KeyA', ctrlKey: true })];
+                """) as? [Bool]
         #expect(taken == [false, false, false, false])
     }
 
@@ -499,9 +556,10 @@ struct SelectAllMailTests {
         let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
         let pressed = try await commandA(page)
         #expect(!pressed.taken && pressed.ticked == 0)
-        #expect(page.messages.of(type: "locate").contains {
-            $0["element"] as? String == "selectAllBox" && $0["outcome"] as? String == "none"
-        })
+        #expect(
+            page.messages.of(type: "locate").contains {
+                $0["element"] as? String == "selectAllBox" && $0["outcome"] as? String == "none"
+            })
     }
 }
 
@@ -525,13 +583,15 @@ private let conversation = #"""
 
 @MainActor
 private func selectText(_ page: TestPage, before: String = "") async throws -> (taken: Bool, selected: String) {
-    let result = try await page.run("""
-        \(before)
-        window.getSelection().removeAllRanges();
-        const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
-        (document.activeElement || document.body).dispatchEvent(event);
-        return [event.defaultPrevented, window.getSelection().toString().trim()];
-        """) as? [Any]
+    let result =
+        try await page.run(
+            """
+            \(before)
+            window.getSelection().removeAllRanges();
+            const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
+            (document.activeElement || document.body).dispatchEvent(event);
+            return [event.defaultPrevented, window.getSelection().toString().trim()];
+            """) as? [Any]
     return (result?[0] as? Bool ?? false, result?[1] as? String ?? "")
 }
 
@@ -547,30 +607,39 @@ struct SelectMessageTextTests {
 
     @Test func selectsTheBodyOfTheMessageClickedLast() async throws {
         let page = try await TestPage(conversation, userScript: Scripts.gmailNav(enabled: false))
-        let pressed = try await selectText(page, before: """
-            document.querySelector('#m1 .header span').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
-            """)
+        let pressed = try await selectText(
+            page,
+            before: """
+                document.querySelector('#m1 .header span').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+                """)
         #expect(pressed.taken)
         #expect(pressed.selected == "First message body, long enough to be the body.")
     }
 
     @Test func typingIsLeftAlone() async throws {
-        let page = try await TestPage(#"<input id="field" value="draft">"# + conversation,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            #"<input id="field" value="draft">"# + conversation,
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await selectText(page, before: "document.getElementById('field').focus();").taken == false)
     }
 
     @Test func withoutAConversationTheEditMenuDecides() async throws {
-        let page = try await TestPage(#"<div role="main"><p>Settings</p></div>"#, userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            #"<div role="main"><p>Settings</p></div>"#, userScript: Scripts.gmailNav(enabled: false))
         #expect(try await selectText(page).taken == false)
     }
 
     @Test func inTheReadingPaneAfterAClickThere() async throws {
         // The list and a conversation side by side: a click in the pane makes ⌘A select text.
-        let html = selectableList.replacingOccurrences(of: #"<div id="pane" style="width:500px;height:400px">A message</div>"#,
-            with: #"<div id="pane" style="width:500px;height:400px"><div role="list"><div role="listitem"><div><span email="a@b.c">A</span></div><div><div id="b">The pane's message body.</div></div></div></div></div>"#)
+        let html = selectableList.replacingOccurrences(
+            of: #"<div id="pane" style="width:500px;height:400px">A message</div>"#,
+            with:
+                #"<div id="pane" style="width:500px;height:400px"><div role="list"><div role="listitem"><div><span email="a@b.c">A</span></div><div><div id="b">The pane's message body.</div></div></div></div></div>"#
+        )
         let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
-        let pressed = try await selectText(page, before: "document.getElementById('b').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));")
+        let pressed = try await selectText(
+            page,
+            before: "document.getElementById('b').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));")
         #expect(pressed.taken)
         #expect(pressed.selected == "The pane's message body.")
     }
@@ -578,17 +647,20 @@ struct SelectMessageTextTests {
 
 @MainActor
 private func escape(_ page: TestPage, before: String = "") async throws -> (taken: Bool, ticked: Int) {
-    let result = try await page.run("""
-        \(before)
-        const event = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
-        (document.activeElement || document.body).dispatchEvent(event);
-        const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
-        return [event.defaultPrevented, ticked];
-        """) as? [Any]
+    let result =
+        try await page.run(
+            """
+            \(before)
+            const event = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+            (document.activeElement || document.body).dispatchEvent(event);
+            const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
+            return [event.defaultPrevented, ticked];
+            """) as? [Any]
     return (result?[0] as? Bool ?? false, result?[1] as? Int ?? -1)
 }
 
-private let tickTwo = "[...document.querySelectorAll('#list [role=checkbox]')].slice(0, 2).forEach(b => b.setAttribute('aria-checked', 'true'));"
+private let tickTwo =
+    "[...document.querySelectorAll('#list [role=checkbox]')].slice(0, 2).forEach(b => b.setAttribute('aria-checked', 'true'));"
 
 @MainActor
 @Suite(.serialized)
@@ -608,11 +680,13 @@ struct ClearSelectionTests {
     }
 
     @Test func anOpenMenuOrTypingKeepsTheSelection() async throws {
-        let page = try await TestPage(selectableList + #"<div role="menu" id="menu" style="height:40px">Archive</div>"#,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            selectableList + #"<div role="menu" id="menu" style="height:40px">Archive</div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         let menu = try await escape(page, before: tickTwo)
         #expect(!menu.taken && menu.ticked == 2)
-        let typing = try await escape(page, before: "document.getElementById('menu').remove(); document.getElementById('search').focus();")
+        let typing = try await escape(
+            page, before: "document.getElementById('menu').remove(); document.getElementById('search').focus();")
         #expect(!typing.taken && typing.ticked == 2)
     }
 
@@ -625,11 +699,13 @@ struct ClearSelectionTests {
         #expect(try await page.run(focused) as? Bool == false)
         // Where the keyboard was before is kept.
         _ = try await commandA(page)
-        let refocused = try await page.run("""
-            const area = document.getElementById('area'); area.tabIndex = 0; area.focus();
-            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-            return document.activeElement === area
-            """) as? Bool
+        let refocused =
+            try await page.run(
+                """
+                const area = document.getElementById('area'); area.tabIndex = 0; area.focus();
+                document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                return document.activeElement === area
+                """) as? Bool
         #expect(refocused == true)
     }
 
@@ -638,18 +714,21 @@ struct ClearSelectionTests {
         "visibility:hidden", "opacity:0", "position:absolute;top:-9999px", "display:none",
     ])
     func aMenuNoOneSeesDoesntStopIt(style: String) async throws {
-        let page = try await TestPage(selectableList + #"<div role="dialog" style="height:40px;width:200px;\#(style)">Card</div>"#,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            selectableList + #"<div role="dialog" style="height:40px;width:200px;\#(style)">Card</div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         let pressed = try await escape(page, before: tickTwo)
         #expect(pressed.taken && pressed.ticked == 0)
     }
 
     @Test func modifiedEscapeIsLeftAlone() async throws {
         let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
-        let taken = try await page.run(tickTwo + """
-            const e = new KeyboardEvent('keydown', { key: 'Escape', metaKey: true, bubbles: true, cancelable: true });
-            document.body.dispatchEvent(e); return e.defaultPrevented;
-            """) as? Bool
+        let taken =
+            try await page.run(
+                tickTwo + """
+                    const e = new KeyboardEvent('keydown', { key: 'Escape', metaKey: true, bubbles: true, cancelable: true });
+                    document.body.dispatchEvent(e); return e.defaultPrevented;
+                    """) as? Bool
         #expect(taken == false)
     }
 }
@@ -661,16 +740,26 @@ struct ClearSelectionTests {
 struct ActionFailureTests {
     /// The list without Gmail's select-all checkbox (as if Gmail had changed it beyond recognition).
     private let withoutTheBox = selectableList.replacingOccurrences(
-        of: #"<span role="checkbox" id="all" aria-checked="false" style="display:block;width:20px;height:20px"></span>"#, with: "")
-        .replacingOccurrences(of: "document.getElementById('all').addEventListener('mousedown'", with: "document.body.addEventListener('nothing'")
-        .replacingOccurrences(of: "document.getElementById('all').addEventListener('click'", with: "document.body.addEventListener('nothing'")
+        of:
+            #"<span role="checkbox" id="all" aria-checked="false" style="display:block;width:20px;height:20px"></span>"#,
+        with: ""
+    )
+    .replacingOccurrences(
+        of: "document.getElementById('all').addEventListener('mousedown'",
+        with: "document.body.addEventListener('nothing'"
+    )
+    .replacingOccurrences(
+        of: "document.getElementById('all').addEventListener('click'", with: "document.body.addEventListener('nothing'")
 
     private func failures(_ page: TestPage) -> [String] {
-        page.messages.of(type: "actionFailed").map { "\($0["action"] as? String ?? "?"):\($0["reason"] as? String ?? "?")" }
+        page.messages.of(type: "actionFailed").map {
+            "\($0["action"] as? String ?? "?"):\($0["reason"] as? String ?? "?")"
+        }
     }
 
     private func nav(_ page: TestPage, _ call: String) async throws -> Any? {
-        try await page.webView.callAsyncJavaScript("return await window.__mailDeskNav.\(call)", arguments: [:], in: nil, contentWorld: .gmailNav)
+        try await page.webView.callAsyncJavaScript(
+            "return await window.__mailDeskNav.\(call)", arguments: [:], in: nil, contentWorld: .gmailNav)
     }
 
     @Test func selectAllAndEscapeSayWhenGmailsCheckboxIsGone() async throws {
@@ -686,7 +775,10 @@ struct ActionFailureTests {
         #expect(try await commandA(page).taken)
         #expect(try await escape(page).taken)
         try await Task.sleep(for: .milliseconds(200))
-        #expect(page.messages.of(type: "actionDone").compactMap { $0["action"] as? String } == ["selectAll", "clearSelection"])
+        #expect(
+            page.messages.of(type: "actionDone").compactMap { $0["action"] as? String } == [
+                "selectAll", "clearSelection",
+            ])
         #expect(failures(page).isEmpty)
     }
 
@@ -701,16 +793,18 @@ struct ActionFailureTests {
     }
 
     @Test func searchSaysWhenThereIsNoField() async throws {
-        let page = try await TestPage(#"<div role="main"><input id="to" name="to" aria-label="To"></div>"#,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            #"<div role="main"><input id="to" name="to" aria-label="To"></div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await nav(page, "focusSearch()") as? String == "not found")
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(page) == ["focusSearch:notFound"])
     }
 
     @Test func turningAPageSaysWhenThereIsNoPager() async throws {
-        let page = try await TestPage(#"<div role="main"><div style="overflow:auto;height:300px"><table role="grid"><tr><td>row</td></tr></table></div></div>"#,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            #"<div role="main"><div style="overflow:auto;height:300px"><table role="grid"><tr><td>row</td></tr></table></div></div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await nav(page, "turnPage(true)") as? String == "not found")
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(page) == ["turnPage:notFound"])
@@ -723,8 +817,9 @@ struct ActionFailureTests {
 @Suite(.serialized)
 struct FocusMailListTests {
     private func focusList(_ page: TestPage) async throws -> String? {
-        try await page.webView.callAsyncJavaScript("return window.__mailDeskNav.focusMailList()", arguments: [:],
-                                                   in: nil, contentWorld: .gmailNav) as? String
+        try await page.webView.callAsyncJavaScript(
+            "return window.__mailDeskNav.focusMailList()", arguments: [:],
+            in: nil, contentWorld: .gmailNav) as? String
     }
 
     private let list = #"""
@@ -746,7 +841,8 @@ struct FocusMailListTests {
 
     @Test func scrolledItIsTheFirstOneOnScreen() async throws {
         let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
-        _ = try await page.webView.callAsyncJavaScript("""
+        _ = try await page.webView.callAsyncJavaScript(
+            """
             document.getElementById('area').scrollTop = 200;
             return window.__mailDeskNav.focusMailList()
             """, arguments: [:], in: nil, contentWorld: .gmailNav)
@@ -756,18 +852,21 @@ struct FocusMailListTests {
     }
 
     @Test func rowsWithoutTabindexGetOne() async throws {
-        let page = try await TestPage(list.replacingOccurrences(of: #" tabindex="-1""#, with: ""),
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            list.replacingOccurrences(of: #" tabindex="-1""#, with: ""),
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await focusList(page) == "ok")
         #expect(try await page.run("return document.activeElement.id") as? String == "r1")
     }
 
     @Test func withoutAListNothingIsFocused() async throws {
-        let page = try await TestPage(#"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
-                                      userScript: Scripts.gmailNav(enabled: false))
+        let page = try await TestPage(
+            #"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await focusList(page) == "no list")
-        let empty = try await TestPage(#"<div role="main"><div style="overflow:auto;height:300px"><table role="grid"></table></div></div>"#,
-                                       userScript: Scripts.gmailNav(enabled: false))
+        let empty = try await TestPage(
+            #"<div role="main"><div style="overflow:auto;height:300px"><table role="grid"></table></div></div>"#,
+            userScript: Scripts.gmailNav(enabled: false))
         #expect(try await focusList(empty) == "no list")
     }
 }

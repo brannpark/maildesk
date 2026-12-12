@@ -73,9 +73,11 @@ public final class URLSessionHTTP: HTTPFetching {
 }
 
 private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse,
-                    newRequest request: URLRequest) async -> URLRequest? {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest
+    ) async -> URLRequest? {
         nil
     }
 }
@@ -106,7 +108,7 @@ public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotific
         content.subtitle = notice.subtitle
         content.body = notice.body
         content.sound = .default
-        content.threadIdentifier = notice.accountID.uuidString // grouped per account
+        content.threadIdentifier = notice.accountID.uuidString  // grouped per account
         var info = ["account": notice.accountID.uuidString]
         if let note = notice.pageNote { info["note"] = note }
         content.userInfo = info
@@ -143,8 +145,10 @@ public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotific
         [.banner, .list, .sound]
     }
 
-    public nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                                   didReceive response: UNNotificationResponse) async {
+    public nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
         let info = response.notification.request.content.userInfo
         let account = (info["account"] as? String).flatMap(UUID.init(uuidString:))
         let note = info["note"] as? String
@@ -166,7 +170,8 @@ public final class WorkspaceLinkOpener: LinkOpener {
     public init() {}
 
     public func openInBrowser(_ url: URL, preferChrome: Bool) {
-        let chrome = preferChrome ? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") : nil
+        let chrome =
+            preferChrome ? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.google.Chrome") : nil
         if let chrome {
             NSWorkspace.shared.open([url], withApplicationAt: chrome, configuration: NSWorkspace.OpenConfiguration())
         } else {
@@ -196,7 +201,8 @@ public final class AlertDialogs: Dialogs {
     public func confirmSignOut(accountName: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Sign out of \(accountName)?")
-        alert.informativeText = String(localized: "Other accounts stay signed in. This one stays in the sidebar, so you can sign in to it again.")
+        alert.informativeText = String(
+            localized: "Other accounts stay signed in. This one stays in the sidebar, so you can sign in to it again.")
         alert.addButton(withTitle: String(localized: "Sign Out"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
@@ -205,7 +211,9 @@ public final class AlertDialogs: Dialogs {
     public func confirmRemove(accountName: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Remove \(accountName)?")
-        alert.informativeText = String(localized: "MailDesk deletes this account's cookies and stored data. The Google account itself is not changed.")
+        alert.informativeText = String(
+            localized:
+                "MailDesk deletes this account's cookies and stored data. The Google account itself is not changed.")
         alert.addButton(withTitle: String(localized: "Remove"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         alert.buttons[0].hasDestructiveAction = true
@@ -215,16 +223,23 @@ public final class AlertDialogs: Dialogs {
     public func explainOneAccountPerEntry() {
         let alert = NSAlert()
         alert.messageText = String(localized: "One Google account per sidebar entry")
-        alert.informativeText = String(localized: "Each entry keeps its own sign-in, so signing out of one leaves the others alone. To use another Google account, choose Add Account at the bottom of the sidebar.")
+        alert.informativeText = String(
+            localized:
+                "Each entry keeps its own sign-in, so signing out of one leaves the others alone. To use another Google account, choose Add Account at the bottom of the sidebar."
+        )
         alert.runModal()
     }
 
     public func remindGmailNotificationsOff(accountNames: [String]) -> (openSettings: Bool, dontAskAgain: Bool) {
         let alert = NSAlert()
-        alert.messageText = accountNames.count == 1
+        alert.messageText =
+            accountNames.count == 1
             ? String(localized: "Gmail notifications are off for \(accountNames[0])")
             : String(localized: "Gmail notifications are off for \(accountNames.count) accounts")
-        var text = String(localized: "New mail then shows only as a count, without a notification. Turn on Desktop notifications in Gmail's settings, under General.")
+        var text = String(
+            localized:
+                "New mail then shows only as a count, without a notification. Turn on Desktop notifications in Gmail's settings, under General."
+        )
         if accountNames.count > 1 { text += "\n\n" + accountNames.joined(separator: "\n") }
         alert.informativeText = text
         alert.addButton(withTitle: String(localized: "Open Gmail Settings"))
@@ -238,7 +253,9 @@ public final class AlertDialogs: Dialogs {
     public func remindSystemNotificationsOff() -> (openSettings: Bool, dontAskAgain: Bool) {
         let alert = NSAlert()
         alert.messageText = String(localized: "Notifications are turned off")
-        alert.informativeText = String(localized: "MailDesk can't tell you about new mail. Turn on Allow Notifications for MailDesk in System Settings.")
+        alert.informativeText = String(
+            localized:
+                "MailDesk can't tell you about new mail. Turn on Allow Notifications for MailDesk in System Settings.")
         alert.addButton(withTitle: String(localized: "Open System Settings"))
         alert.addButton(withTitle: String(localized: "Not Now"))
         alert.showsSuppressionButton = true
@@ -250,7 +267,10 @@ public final class AlertDialogs: Dialogs {
     public func askToCheckForUpdates() -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Check for updates automatically?")
-        alert.informativeText = String(localized: "MailDesk can ask GitHub once a day whether a new version is out. Only that question is sent: nothing about you, your accounts or your mail. You can change this in Settings.")
+        alert.informativeText = String(
+            localized:
+                "MailDesk can ask GitHub once a day whether a new version is out. Only that question is sent: nothing about you, your accounts or your mail. You can change this in Settings."
+        )
         alert.addButton(withTitle: String(localized: "Check Automatically"))
         alert.addButton(withTitle: String(localized: "Don't Check"))
         return alert.runModal() == .alertFirstButtonReturn
@@ -259,7 +279,10 @@ public final class AlertDialogs: Dialogs {
     public func announceUpdate(version: String, current: String) -> (download: Bool, skip: Bool) {
         let alert = NSAlert()
         alert.messageText = String(localized: "MailDesk \(version) is available")
-        alert.informativeText = String(localized: "You have \(current). The download page opens in your browser; install it as you did MailDesk the first time.")
+        alert.informativeText = String(
+            localized:
+                "You have \(current). The download page opens in your browser; install it as you did MailDesk the first time."
+        )
         alert.addButton(withTitle: String(localized: "Download…"))
         alert.addButton(withTitle: String(localized: "Later"))
         alert.showsSuppressionButton = true

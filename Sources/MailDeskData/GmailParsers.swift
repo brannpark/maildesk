@@ -11,17 +11,22 @@ public enum GmailTitleParser {
     /// nil for sign-in and error pages, which have other titles and say nothing about mail.
     public static func parse(_ title: String?) -> PageTitle? {
         guard let title, title.count <= maxLength,
-              title.localizedCaseInsensitiveContains("gmail") || title.contains("@") else { return nil }
+            title.localizedCaseInsensitiveContains("gmail") || title.contains("@")
+        else { return nil }
         // "View - address - Gmail": the account's address comes after the view. An open
         // message's view is its subject, which may hold other addresses, so look from the end.
         let parts = title.components(separatedBy: " - ")
-        let email = parts.reversed().lazy.compactMap { $0.firstMatch(of: addressPattern) }.first.map { String($0.output) }
+        let email = parts.reversed().lazy.compactMap { $0.firstMatch(of: addressPattern) }.first.map {
+            String($0.output)
+        }
         // The count belongs to the view name, the part before the address. Grouping separators
         // differ by language ("1,234", "1.234", "1 234").
         let view = parts[0]
         let digits = view.firstMatch(of: countPattern).map { $0.output.1.filter(\.isASCIIDigit) } ?? ""
         // Too many digits for an Int is no count Gmail would show.
-        guard let unread = digits.isEmpty ? 0 : Int(digits) else { return PageTitle(unread: 0, hasCount: false, email: email) }
+        guard let unread = digits.isEmpty ? 0 : Int(digits) else {
+            return PageTitle(unread: 0, hasCount: false, email: email)
+        }
         return PageTitle(unread: unread, hasCount: !digits.isEmpty, email: email)
     }
 }
@@ -65,8 +70,10 @@ public enum AtomFeedParser {
             return formatter
         }()
 
-        func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
-                    qualifiedName: String?, attributes: [String: String] = [:]) {
+        func parser(
+            _ parser: XMLParser, didStartElement name: String, namespaceURI: String?,
+            qualifiedName: String?, attributes: [String: String] = [:]
+        ) {
             text = ""
             if name == "entry" {
                 inEntry = true
@@ -80,8 +87,10 @@ public enum AtomFeedParser {
             if text.count < AtomFeedParser.maxText * 2 { text += string }
         }
 
-        func parser(_ parser: XMLParser, didEndElement name: String, namespaceURI: String?,
-                    qualifiedName: String?) {
+        func parser(
+            _ parser: XMLParser, didEndElement name: String, namespaceURI: String?,
+            qualifiedName: String?
+        ) {
             let value = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(AtomFeedParser.maxText))
             text = ""
             guard inEntry else {
@@ -99,9 +108,10 @@ public enum AtomFeedParser {
             case "entry":
                 inEntry = false
                 guard let id = fields["id"], !id.isEmpty else { return }
-                entries.append(FeedSummary.Entry(
-                    id: id, arrived: fields["issued"].flatMap(Self.dates.date(from:)),
-                    sender: fields["sender"], subject: fields["title"]))
+                entries.append(
+                    FeedSummary.Entry(
+                        id: id, arrived: fields["issued"].flatMap(Self.dates.date(from:)),
+                        sender: fields["sender"], subject: fields["title"]))
                 if entries.count >= AtomFeedParser.maxEntries { parser.abortParsing() }
             default:
                 break

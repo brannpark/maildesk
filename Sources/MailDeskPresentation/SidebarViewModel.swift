@@ -70,8 +70,10 @@ public final class SidebarViewModel: ObservableObject {
 
     public init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
-        for publisher in [coordinator.accounts.objectWillChange, coordinator.unread.objectWillChange,
-                          coordinator.pages.objectWillChange] {
+        for publisher in [
+            coordinator.accounts.objectWillChange, coordinator.unread.objectWillChange,
+            coordinator.pages.objectWillChange,
+        ] {
             publisher.sink { [weak self] in self?.objectWillChange.send() }.store(in: &subscriptions)
         }
     }
@@ -95,8 +97,9 @@ public final class SidebarViewModel: ObservableObject {
         let list = accounts.accounts
         return list.enumerated().map { index, account in
             let folders = (entries(for: account.id) ?? []).map { entry in
-                MailboxRow(account: account.id, key: entry.key, name: entry.name, icon: entry.icon,
-                           unread: UnreadText.badge(entry.count), depth: entry.depth)
+                MailboxRow(
+                    account: account.id, key: entry.key, name: entry.name, icon: entry.icon,
+                    unread: UnreadText.badge(entry.count), depth: entry.depth)
             }
             let foldable = account.id == accounts.selectedID && !folders.isEmpty
             return AccountGroup(
@@ -126,7 +129,8 @@ public final class SidebarViewModel: ObservableObject {
     public var selection: SidebarItem? {
         guard let id = accounts.selectedID else { return nil }
         if let entries = mailboxes(for: id), let current = coordinator.pages.menus[id]?.current,
-           let entry = MailboxCatalog.match(current, in: entries) {
+            let entry = MailboxCatalog.match(current, in: entries)
+        {
             return .mailbox(id, entry.key)
         }
         return .account(id)
@@ -194,7 +198,8 @@ public final class SidebarViewModel: ObservableObject {
 
     public func beginRename(_ id: UUID) {
         guard let account = accounts.account(id) else { return }
-        renaming = Rename(id: id, initialText: account.customName ?? "", placeholder: account.email ?? String(localized: "Name"))
+        renaming = Rename(
+            id: id, initialText: account.customName ?? "", placeholder: account.email ?? String(localized: "Name"))
     }
 
     /// An empty name, or the address itself, goes back to showing the address.

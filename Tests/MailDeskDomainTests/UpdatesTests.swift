@@ -1,18 +1,23 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
 
 struct AppVersionTests {
-    @Test(arguments: [("0.9.4", [0, 9, 4]), ("v1.0", [1, 0]), ("V2", [2]), (" 1.2.3.4 ", [1, 2, 3, 4]),
-                      ("010.2", [10, 2])])
+    @Test(arguments: [
+        ("0.9.4", [0, 9, 4]), ("v1.0", [1, 0]), ("V2", [2]), (" 1.2.3.4 ", [1, 2, 3, 4]),
+        ("010.2", [10, 2]),
+    ])
     func versionsAreRead(text: String, parts: [Int]) {
         #expect(AppVersion(text)?.parts == parts)
     }
 
-    @Test(arguments: ["", "v", "1.", ".1", "1..2", "1.2.3.4.5", "1.0-beta", "1.0 beta", "-1.0", "+1", "1.a",
-                      "1234567.0", "١.٢", "MailDesk 1.0", "v1.0\n<script>", "1.0.0.0.0"])
+    @Test(arguments: [
+        "", "v", "1.", ".1", "1..2", "1.2.3.4.5", "1.0-beta", "1.0 beta", "-1.0", "+1", "1.a",
+        "1234567.0", "١.٢", "MailDesk 1.0", "v1.0\n<script>", "1.0.0.0.0",
+    ])
     func whatIsntAVersionIsRejected(text: String) {
         #expect(AppVersion(text) == nil)
     }

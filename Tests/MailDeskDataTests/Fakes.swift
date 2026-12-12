@@ -1,6 +1,7 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskData
 
 // Test doubles for the Data layer: a scratch UserDefaults suite, an HTTP fake and a log recorder.
@@ -34,7 +35,9 @@ final class FakeHTTP: HTTPFetching, @unchecked Sendable {
     }
 
     /// A fake that always gives `body` with `status`, as if it came from `url`.
-    convenience init(status: Int = 200, body: Data, url: URL = URL(string: "https://mail.google.com/mail/u/0/feed/atom")!) {
+    convenience init(
+        status: Int = 200, body: Data, url: URL = URL(string: "https://mail.google.com/mail/u/0/feed/atom")!
+    ) {
         self.init { _ in
             (body, HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!)
         }

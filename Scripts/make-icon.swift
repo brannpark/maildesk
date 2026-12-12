@@ -10,11 +10,15 @@ let set = "build/AppIcon.iconset"
 let output = "Resources/AppIcon.icns"
 
 func rgb(_ hex: UInt32) -> NSColor {
-    NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+    NSColor(
+        srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
 }
 
-let red = rgb(0xEA4335), blue = rgb(0x4285F4), green = rgb(0x34A853), yellow = rgb(0xFBBC04)
+let red = rgb(0xEA4335)
+let blue = rgb(0x4285F4)
+let green = rgb(0x34A853)
+let yellow = rgb(0xFBBC04)
 let flapGray = rgb(0x5F6368)
 
 /// Draws the icon in a 1024×1024 coordinate space (macOS icon grid: 824 pt tile, 100 pt margin).
@@ -88,8 +92,10 @@ func drawIcon(small: Bool) {
 
 try? FileManager.default.removeItem(atPath: set)
 try FileManager.default.createDirectory(atPath: set, withIntermediateDirectories: true)
-let sizes = [(16, "16x16"), (32, "16x16@2x"), (32, "32x32"), (64, "32x32@2x"), (128, "128x128"),
-             (256, "128x128@2x"), (256, "256x256"), (512, "256x256@2x"), (512, "512x512"), (1024, "512x512@2x")]
+let sizes = [
+    (16, "16x16"), (32, "16x16@2x"), (32, "32x32"), (64, "32x32@2x"), (128, "128x128"),
+    (256, "128x128@2x"), (256, "256x256"), (512, "256x256@2x"), (512, "512x512"), (1024, "512x512@2x"),
+]
 for (size, name) in sizes {
     let rep = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: size, pixelsHigh: size, bitsPerSample: 8, samplesPerPixel: 4,

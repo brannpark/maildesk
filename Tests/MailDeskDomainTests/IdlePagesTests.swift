@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -143,10 +144,11 @@ struct IdlePagesTests {
         let world = world()
         weak var released: AppCoordinator?
         do {
-            let coordinator = AppCoordinator(accounts: world.accounts, pages: world.pages, unread: world.unread,
-                                             theme: world.theme, setup: world.setup, stores: world.stores,
-                                             windows: world.windows, dialogs: world.dialogs, links: world.links,
-                                             preferences: world.preferences, clock: world.clock, log: world.pageLog)
+            let coordinator = AppCoordinator(
+                accounts: world.accounts, pages: world.pages, unread: world.unread,
+                theme: world.theme, setup: world.setup, stores: world.stores,
+                windows: world.windows, dialogs: world.dialogs, links: world.links,
+                preferences: world.preferences, clock: world.clock, log: world.pageLog)
             released = coordinator
             coordinator.start()
             world.unread.stopPolling()

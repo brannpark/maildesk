@@ -27,18 +27,27 @@ let wholeApp = args.contains("--app")
 func run() async throws {
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
     // The app's largest normal window: the main window, not a popover or an alert.
-    guard let window = content.windows
-        .filter({ $0.owningApplication?.bundleIdentifier == bundleID && $0.windowLayer == 0 })
-        .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
-    else { throw NSError(domain: "capture", code: 1, userInfo: [NSLocalizedDescriptionKey: "no window of \(bundleID) on screen"]) }
+    guard
+        let window = content.windows
+            .filter({ $0.owningApplication?.bundleIdentifier == bundleID && $0.windowLayer == 0 })
+            .max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
+    else {
+        throw NSError(
+            domain: "capture", code: 1, userInfo: [NSLocalizedDescriptionKey: "no window of \(bundleID) on screen"])
+    }
 
     let filter: SCContentFilter
     let config = SCStreamConfiguration()
     var area = window.frame
     if wholeApp {
         guard let app = window.owningApplication,
-              let display = content.displays.first(where: { $0.frame.contains(CGPoint(x: window.frame.midX, y: window.frame.midY)) })
-        else { throw NSError(domain: "capture", code: 3, userInfo: [NSLocalizedDescriptionKey: "no display for the window"]) }
+            let display = content.displays.first(where: {
+                $0.frame.contains(CGPoint(x: window.frame.midX, y: window.frame.midY))
+            })
+        else {
+            throw NSError(
+                domain: "capture", code: 3, userInfo: [NSLocalizedDescriptionKey: "no display for the window"])
+        }
         filter = SCContentFilter(display: display, including: [app], exceptingWindows: [])
         area = window.frame.insetBy(dx: -24, dy: -24).intersection(display.frame)
         // Display coordinates; what is outside the app's windows is drawn in this colour.
@@ -62,7 +71,8 @@ func run() async throws {
         try await Task.sleep(for: .milliseconds(200))
     }
     guard front() == bundleID else {
-        throw NSError(domain: "capture", code: 2, userInfo: [NSLocalizedDescriptionKey: "the app didn't come to the front"])
+        throw NSError(
+            domain: "capture", code: 2, userInfo: [NSLocalizedDescriptionKey: "the app didn't come to the front"])
     }
     // Lets the click settle and the window draw as the key window.
     try await Task.sleep(for: .seconds(1))
@@ -77,7 +87,10 @@ NSApplication.shared.setActivationPolicy(.prohibited)
 
 let semaphore = DispatchSemaphore(value: 0)
 Task { @MainActor in
-    do { try await run() } catch { print("Error: \(error.localizedDescription)"); exit(1) }
+    do { try await run() } catch {
+        print("Error: \(error.localizedDescription)")
+        exit(1)
+    }
     semaphore.signal()
 }
 // Keep the main run loop going for ScreenCaptureKit's callbacks.

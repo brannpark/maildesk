@@ -25,9 +25,10 @@ extension WebSession {
     /// Returns nil when it worked, otherwise why not.
     public func setReadingPane(_ pane: ReadingPane) async -> String? {
         guard role == .main else { return "No Gmail page" }
-        let result = try? await webView.callAsyncJavaScript(
-            "return window.__mailDeskNav ? await window.__mailDeskNav.setReadingPane(mode) : 'Gmail is not loaded'",
-            arguments: ["mode": pane.rawValue], in: nil, contentWorld: .gmailNav) as? String
+        let result =
+            try? await webView.callAsyncJavaScript(
+                "return window.__mailDeskNav ? await window.__mailDeskNav.setReadingPane(mode) : 'Gmail is not loaded'",
+                arguments: ["mode": pane.rawValue], in: nil, contentWorld: .gmailNav) as? String
         return result == "ok" ? nil : (result ?? "Gmail didn't respond")
     }
 

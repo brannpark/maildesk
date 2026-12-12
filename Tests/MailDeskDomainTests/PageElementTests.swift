@@ -1,13 +1,15 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 struct ElementFingerprintTests {
     @Test func plausibleValuesAreKept() throws {
-        let print = try #require(ElementFingerprint(
-            tag: "A", role: "button", name: "sx_ten", label: "Settings",
-            attributes: ["aria-label", "role", "data-tooltip"], classes: ["FH", "gb_x"],
-            x: 0.934, y: 0.0149, width: 40, height: 40))
+        let print = try #require(
+            ElementFingerprint(
+                tag: "A", role: "button", name: "sx_ten", label: "Settings",
+                attributes: ["aria-label", "role", "data-tooltip"], classes: ["FH", "gb_x"],
+                x: 0.934, y: 0.0149, width: 40, height: 40))
         #expect(print.tag == "a")
         #expect(print.role == "button")
         #expect(print.name == "sx_ten")
@@ -63,7 +65,8 @@ struct ElementFingerprintTests {
     }
 
     @Test func attributesAreCleanedSortedUniqueAndCapped() {
-        let print = ElementFingerprint(tag: "a", attributes: ["ROLE", "role", "data-x", "bad name", "on\"x", "", "x:y"])
+        let print = ElementFingerprint(
+            tag: "a", attributes: ["ROLE", "role", "data-x", "bad name", "on\"x", "", "x:y"])
         #expect(print?.attributes == ["data-x", "role", "x:y"])
         let many = ElementFingerprint(tag: "a", attributes: (0..<30).map { "data-\(100 + $0)" })
         #expect(many?.attributes.count == 20)
@@ -95,7 +98,10 @@ struct ElementFingerprintTests {
 
     @Test func elementNamesAreStable() {
         // Stored and sent by the page script under these names.
-        #expect(PageElement.allCases.map(\.rawValue) ==
-                ["settingsButton", "readingPaneOptions", "menuButton", "notificationOptions", "olderPageButton", "selectAllBox", "readButton", "searchField"])
+        #expect(
+            PageElement.allCases.map(\.rawValue) == [
+                "settingsButton", "readingPaneOptions", "menuButton", "notificationOptions", "olderPageButton",
+                "selectAllBox", "readButton", "searchField",
+            ])
     }
 }

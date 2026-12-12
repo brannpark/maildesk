@@ -2,6 +2,7 @@ import Combine
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskPresentation
 
 private let a = UUID()
@@ -238,8 +239,12 @@ struct PagerViewModelTests {
 
 @MainActor
 struct NotificationSetupViewModelTests {
-    private func make(_ accounts: [Account] = [Account(id: a, customName: "Work"), Account(id: b, email: "me@home.com"),
-                                               Account(id: c)]) -> (NotificationSetupViewModel, World) {
+    private func make(
+        _ accounts: [Account] = [
+            Account(id: a, customName: "Work"), Account(id: b, email: "me@home.com"),
+            Account(id: c),
+        ]
+    ) -> (NotificationSetupViewModel, World) {
         let world = World(accounts: accounts)
         return (NotificationSetupViewModel(coordinator: world.coordinator), world)
     }
@@ -400,9 +405,12 @@ struct SettingsViewModelTests {
             source: FakeUpdateSource(), preferences: world.preferences, dialogs: world.dialogs, links: world.links,
             accounts: world.accounts, tutorial: world.coordinator.tutorial, clock: world.clock, log: world.log,
             currentVersion: "1.0")
-        return (SettingsViewModel(preferences: world.preferences, coordinator: world.coordinator, defaultApp: app,
-                                  updates: updates),
-                world, app)
+        return (
+            SettingsViewModel(
+                preferences: world.preferences, coordinator: world.coordinator, defaultApp: app,
+                updates: updates),
+            world, app
+        )
     }
 
     @Test func updateChecksAreASettingAndAMenuItem() async {

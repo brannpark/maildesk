@@ -62,7 +62,8 @@ public enum EmailAddress {
         guard let value = value?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
         let parts = value.split(separator: "@", omittingEmptySubsequences: false)
         guard parts.count == 2, !parts[0].isEmpty,
-              value.allSatisfy({ !$0.isWhitespace && !"<>()".contains($0) }) else { return nil }
+            value.allSatisfy({ !$0.isWhitespace && !"<>()".contains($0) })
+        else { return nil }
         let domain = parts[1]
         guard domain.contains("."), !domain.hasPrefix("."), !domain.hasSuffix(".") else { return nil }
         return value

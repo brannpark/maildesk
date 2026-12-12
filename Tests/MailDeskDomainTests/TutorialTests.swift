@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -42,19 +43,22 @@ struct TutorialInteractorTests {
         let tour: [TutorialStep] = [.accounts, .folders, .addAccount, .history, .readingPane, .gmailSettings, .compose]
         #expect(TutorialStep.allCases.filter(\.isTour) == tour)
         let waits: [TutorialStep: TutorialEvent] = [
-            .selectByNumber: .selectedByNumber, .folderByKeyboard: .openedFolderByKeyboard, .toMailList: .movedToMailList,
-            .selectAll: .selectedAllMail, .clearSelection: .clearedSelection, .turnPage: .turnedPage, .search: .searched,
+            .selectByNumber: .selectedByNumber, .folderByKeyboard: .openedFolderByKeyboard,
+            .toMailList: .movedToMailList,
+            .selectAll: .selectedAllMail, .clearSelection: .clearedSelection, .turnPage: .turnedPage,
+            .search: .searched,
         ]
         for step in TutorialStep.allCases { #expect(step.awaits == waits[step]) }
     }
 
     @Test(arguments: PageAction.allCases)
     func whatThePageDidIsAnEventForSomeActions(action: PageAction) {
-        let expected: TutorialEvent? = switch action {
-        case .selectAll: .selectedAllMail
-        case .clearSelection: .clearedSelection
-        default: nil
-        }
+        let expected: TutorialEvent? =
+            switch action {
+            case .selectAll: .selectedAllMail
+            case .clearSelection: .clearedSelection
+            default: nil
+            }
         #expect(TutorialEvent(done: action) == expected)
     }
 }

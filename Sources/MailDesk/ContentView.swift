@@ -189,10 +189,13 @@ struct ReadingPaneControl: View {
     @ObservedObject var model: ReadingPaneViewModel
 
     var body: some View {
-        Picker("Reading Pane", selection: Binding(
-            get: { model.current },
-            set: { pane in if let pane { Task { await model.apply(pane) } } }
-        )) {
+        Picker(
+            "Reading Pane",
+            selection: Binding(
+                get: { model.current },
+                set: { pane in if let pane { Task { await model.apply(pane) } } }
+            )
+        ) {
             ForEach(ReadingPane.allCases, id: \.self) { pane in
                 Label(pane.title, systemImage: pane.icon).tag(Optional(pane))
             }
@@ -288,10 +291,13 @@ struct AccountSidebar: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
-        .alert("Rename Account", isPresented: Binding(
-            get: { model.renaming != nil },
-            set: { shown in if !shown { model.cancelRename() } }
-        ), presenting: model.renaming) { rename in
+        .alert(
+            "Rename Account",
+            isPresented: Binding(
+                get: { model.renaming != nil },
+                set: { shown in if !shown { model.cancelRename() } }
+            ), presenting: model.renaming
+        ) { rename in
             TextField(rename.placeholder, text: $newName)
             Button("Rename") { model.commitRename(newName) }
             Button("Cancel", role: .cancel) { model.cancelRename() }
@@ -306,12 +312,14 @@ struct AccountSidebar: View {
     /// Only a click or a key press counts as the user's choice; the List also moves its
     /// selection by itself when rows change.
     private var selection: Binding<SidebarItem?> {
-        Binding(get: { model.selection }, set: { item in
-            let event = NSApp.currentEvent
-            let byUser = event.map { [.leftMouseDown, .leftMouseUp, .keyDown].contains($0.type) } ?? false
-            if byUser { cursor = nil }
-            model.select(item, byUser: byUser)
-        })
+        Binding(
+            get: { model.selection },
+            set: { item in
+                let event = NSApp.currentEvent
+                let byUser = event.map { [.leftMouseDown, .leftMouseUp, .keyDown].contains($0.type) } ?? false
+                if byUser { cursor = nil }
+                model.select(item, byUser: byUser)
+            })
     }
 
     /// The rows as drawn, top to bottom: each account, then its folders while unfolded.
@@ -403,14 +411,18 @@ struct AccountSidebar: View {
     @ViewBuilder
     private func groupView(_ group: SidebarViewModel.AccountGroup) -> some View {
         if grouped.contains(group.id) {
-            DisclosureGroup(isExpanded: Binding(
-                get: { expanded.contains(group.id) },
-                set: { model.showFolders($0, of: group.id) }
-            )) {
+            DisclosureGroup(
+                isExpanded: Binding(
+                    get: { expanded.contains(group.id) },
+                    set: { model.showFolders($0, of: group.id) }
+                )
+            ) {
                 ForEach(group.folders) { folder in
                     mailboxRow(folder)
                         .overlay { outlined(folder.item) }
-                        .tutorialTip(.folders, tutorial, arrowEdge: .trailing, when: folder.id == group.folders.first?.id)
+                        .tutorialTip(
+                            .folders, tutorial, arrowEdge: .trailing, when: folder.id == group.folders.first?.id
+                        )
                         .tag(folder.item)
                         .moveDisabled(true)
                 }
@@ -478,7 +490,9 @@ struct AccountSidebar: View {
         .padding(.leading, Self.accountInset)
         .phaseAnimator([false, true]) { row, dim in
             row.opacity(dim ? 0.45 : 1)
-        } animation: { _ in .easeInOut(duration: 0.8) }
+        } animation: { _ in
+            .easeInOut(duration: 0.8)
+        }
         .accessibilityElement()
         .accessibilityLabel("New account, loading")
     }

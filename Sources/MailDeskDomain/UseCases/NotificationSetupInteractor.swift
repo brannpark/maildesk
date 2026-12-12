@@ -42,9 +42,11 @@ public final class NotificationSetupInteractor: ObservableObject {
     /// Accounts whose setting was read (or found signed out) since launch.
     private var settled: Set<UUID> = []
 
-    public init(accounts: AccountsInteractor, stores: WebsiteDataStores, reader: GmailSettingReader,
-                notices: NoticeCenter, confirmations: NotificationConfirmationStore, preferences: Preferences,
-                dialogs: Dialogs, clock: Clock, log: EventLog, showGmailSetting: @escaping (UUID) -> Void) {
+    public init(
+        accounts: AccountsInteractor, stores: WebsiteDataStores, reader: GmailSettingReader,
+        notices: NoticeCenter, confirmations: NotificationConfirmationStore, preferences: Preferences,
+        dialogs: Dialogs, clock: Clock, log: EventLog, showGmailSetting: @escaping (UUID) -> Void
+    ) {
         self.accounts = accounts
         self.stores = stores
         self.reader = reader
@@ -135,7 +137,8 @@ public final class NotificationSetupInteractor: ObservableObject {
         guard !confirmations.confirmed.contains(id), !settled.contains(id), !queue.contains(id) else { return }
         Task { [weak self, clock] in
             guard (try? await clock.sleep(for: Self.checkAfterSelection)) != nil,
-                  let self, !self.settled.contains(id) else { return }
+                let self, !self.settled.contains(id)
+            else { return }
             await self.checkGmail([id])
         }
     }

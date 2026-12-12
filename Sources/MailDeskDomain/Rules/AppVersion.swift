@@ -14,7 +14,8 @@ public struct AppVersion: Comparable, Sendable, CustomStringConvertible {
         var parts: [Int] = []
         for piece in pieces {
             guard (1...6).contains(piece.count), piece.allSatisfy({ $0.isASCII && $0.isNumber }),
-                  let number = Int(piece) else { return nil }
+                let number = Int(piece)
+            else { return nil }
             parts.append(number)
         }
         self.parts = parts

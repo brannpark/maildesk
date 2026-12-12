@@ -34,7 +34,8 @@ struct NotificationSetupGuide: View {
             if setup.systemOff {
                 issue(
                     title: "macOS doesn't show MailDesk's notifications",
-                    steps: "In System Settings › Notifications › MailDesk, turn on Allow Notifications and choose Banners or Alerts.",
+                    steps:
+                        "In System Settings › Notifications › MailDesk, turn on Allow Notifications and choose Banners or Alerts.",
                     button: "Open System Settings"
                 ) {
                     setup.openSystemSettings()
@@ -43,7 +44,8 @@ struct NotificationSetupGuide: View {
             ForEach(setup.gmailOffAccounts) { account in
                 issue(
                     title: "Gmail notifications are off for \(account.name)",
-                    steps: "New mail shows only as a count, without a notification. In Gmail's Settings › See all settings › General, set Desktop notifications to New mail notifications on, then click Save Changes at the bottom.",
+                    steps:
+                        "New mail shows only as a count, without a notification. In Gmail's Settings › See all settings › General, set Desktop notifications to New mail notifications on, then click Save Changes at the bottom.",
                     button: "Open Gmail Settings"
                 ) {
                     close()
@@ -67,7 +69,9 @@ struct NotificationSetupGuide: View {
         .frame(width: 380)
     }
 
-    private func issue(title: LocalizedStringKey, steps: LocalizedStringKey, button: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+    private func issue(
+        title: LocalizedStringKey, steps: LocalizedStringKey, button: LocalizedStringKey, action: @escaping () -> Void
+    ) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)

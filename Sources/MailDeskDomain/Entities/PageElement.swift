@@ -51,21 +51,26 @@ public struct ElementFingerprint: Equatable, Sendable {
     static let maxSize = 10_000
 
     /// nil without a plausible tag name; every other field is cut, cleaned or dropped.
-    public init?(tag: String, role: String = "", name: String = "", label: String = "",
-                 attributes: [String] = [], classes: [String] = [],
-                 x: Double = 0, y: Double = 0, width: Int = 0, height: Int = 0) {
+    public init?(
+        tag: String, role: String = "", name: String = "", label: String = "",
+        attributes: [String] = [], classes: [String] = [],
+        x: Double = 0, y: Double = 0, width: Int = 0, height: Int = 0
+    ) {
         let tag = tag.lowercased()
         guard (1...Self.maxTag).contains(tag.count), tag.first!.isLetter,
-              tag.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") }) else { return nil }
+            tag.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") })
+        else { return nil }
         self.tag = tag
         self.role = Self.token(role, max: Self.maxRole, extra: "-") ?? ""
         self.name = Self.token(name, max: Self.maxName, extra: "_-:.[]") ?? ""
         self.label = Self.label(label)
-        self.attributes = Array(Set(attributes.compactMap { Self.token($0.lowercased(), max: Self.maxToken, extra: "-_:.") })
-            .sorted().prefix(Self.maxAttributes))
+        self.attributes = Array(
+            Set(attributes.compactMap { Self.token($0.lowercased(), max: Self.maxToken, extra: "-_:.") })
+                .sorted().prefix(Self.maxAttributes))
         var seen = Set<String>()
-        self.classes = Array(classes.compactMap { Self.token($0, max: Self.maxToken, extra: "-_") }
-            .filter { seen.insert($0).inserted }.prefix(Self.maxClasses))
+        self.classes = Array(
+            classes.compactMap { Self.token($0, max: Self.maxToken, extra: "-_") }
+                .filter { seen.insert($0).inserted }.prefix(Self.maxClasses))
         self.x = Self.fraction(x)
         self.y = Self.fraction(y)
         self.width = min(max(width, 0), Self.maxSize)
@@ -75,7 +80,8 @@ public struct ElementFingerprint: Equatable, Sendable {
     /// ASCII letters, digits and `extra` only, at most `max` long; nil otherwise.
     private static func token(_ value: String, max: Int, extra: String) -> String? {
         guard (1...max).contains(value.count),
-              value.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || extra.contains($0)) }) else { return nil }
+            value.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || extra.contains($0)) })
+        else { return nil }
         return value
     }
 

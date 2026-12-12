@@ -8,7 +8,8 @@ struct LocalizationTests {
     private static let folder = URL(filePath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appending(path: "Resources/Localizations")
-    private static let sources = folder.deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources")
+    private static let sources = folder.deletingLastPathComponent().deletingLastPathComponent().appending(
+        path: "Sources")
 
     private static func strings(_ language: String) throws -> [String: String] {
         let data = try Data(contentsOf: folder.appending(path: "\(language).lproj/Localizable.strings"))
@@ -54,9 +55,11 @@ struct LocalizationTests {
             let text = try String(contentsOf: file, encoding: .utf8)
             for match in text.matches(of: try Regex(#"String\(localized: "((?:[^"\\]|\\.)*)"\)"#)) {
                 let key = String(match.output[1].substring ?? "")
-                guard !key.contains("\\(") else { continue } // interpolated: checked by hand
+                guard !key.contains("\\(") else { continue }  // interpolated: checked by hand
                 looked += 1
-                #expect(english[key.replacingOccurrences(of: "\\\"", with: "\"")] != nil, "\(file.lastPathComponent): \(key)")
+                #expect(
+                    english[key.replacingOccurrences(of: "\\\"", with: "\"")] != nil,
+                    "\(file.lastPathComponent): \(key)")
             }
         }
         #expect(looked > 50)

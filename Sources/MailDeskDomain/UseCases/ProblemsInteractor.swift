@@ -49,8 +49,9 @@ public final class ProblemsInteractor: ObservableObject {
     /// What the locator said about an element; words that aren't the script's are dropped.
     public func located(_ element: PageElement, outcome: String, signals: [String]) {
         guard Self.isWord(outcome) else { return }
-        let entry = ElementOutcome(element: element, outcome: outcome,
-                                   signals: Array(signals.filter(Self.isWord).prefix(Self.maxSignals)))
+        let entry = ElementOutcome(
+            element: element, outcome: outcome,
+            signals: Array(signals.filter(Self.isWord).prefix(Self.maxSignals)))
         outcomes.removeAll { $0.element == element }
         outcomes.append(entry)
         let order = PageElement.allCases

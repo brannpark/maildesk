@@ -37,15 +37,21 @@ public enum MailboxCatalog {
     /// Gmail's own names, for folders folded under "More" (not in the page), so the list doesn't
     /// mix languages. Other languages fall back to English.
     static let names: [String: [SystemFolder: String]] = [
-        "en": [.inbox: "Inbox", .starred: "Starred", .snoozed: "Snoozed", .important: "Important",
-               .sent: "Sent", .scheduled: "Scheduled", .drafts: "Drafts", .all: "All Mail",
-               .spam: "Spam", .trash: "Trash"],
-        "ko": [.inbox: "받은편지함", .starred: "별표편지함", .snoozed: "다시 알림 항목", .important: "중요편지함",
-               .sent: "보낸편지함", .scheduled: "예약됨", .drafts: "임시보관함", .all: "전체보관함",
-               .spam: "스팸함", .trash: "휴지통"],
-        "ru": [.inbox: "Входящие", .starred: "Помеченные", .snoozed: "Отложенные", .important: "Важное",
-               .sent: "Отправленные", .scheduled: "Запланированные", .drafts: "Черновики",
-               .all: "Вся почта", .spam: "Спам", .trash: "Корзина"],
+        "en": [
+            .inbox: "Inbox", .starred: "Starred", .snoozed: "Snoozed", .important: "Important",
+            .sent: "Sent", .scheduled: "Scheduled", .drafts: "Drafts", .all: "All Mail",
+            .spam: "Spam", .trash: "Trash",
+        ],
+        "ko": [
+            .inbox: "받은편지함", .starred: "별표편지함", .snoozed: "다시 알림 항목", .important: "중요편지함",
+            .sent: "보낸편지함", .scheduled: "예약됨", .drafts: "임시보관함", .all: "전체보관함",
+            .spam: "스팸함", .trash: "휴지통",
+        ],
+        "ru": [
+            .inbox: "Входящие", .starred: "Помеченные", .snoozed: "Отложенные", .important: "Важное",
+            .sent: "Отправленные", .scheduled: "Запланированные", .drafts: "Черновики",
+            .all: "Вся почта", .spam: "Спам", .trash: "Корзина",
+        ],
     ]
 
     /// The system folders (always all of them: those folded under "More" aren't in the page),
@@ -61,21 +67,26 @@ public enum MailboxCatalog {
         var result = SystemFolder.allCases.map { folder in
             let item = byKey[folder.rawValue]
             let name = item.map(\.name).flatMap { $0.isEmpty ? nil : $0 } ?? fallback[folder]!
-            return MailboxEntry(hash: item?.hash ?? folder.rawValue, key: folder.rawValue, name: name,
-                                kind: .system(folder), count: item?.count ?? 0, depth: 0)
+            return MailboxEntry(
+                hash: item?.hash ?? folder.rawValue, key: folder.rawValue, name: name,
+                kind: .system(folder), count: item?.count ?? 0, depth: 0)
         }
         for item in unique where item.key.hasPrefix("#category/") && item.key.count > "#category/".count {
             let name = item.name.isEmpty ? String(item.key.dropFirst("#category/".count)) : item.name
-            result.append(MailboxEntry(hash: item.hash, key: item.key, name: name, kind: .category,
-                                       count: item.count, depth: 0))
+            result.append(
+                MailboxEntry(
+                    hash: item.hash, key: item.key, name: name, kind: .category,
+                    count: item.count, depth: 0))
         }
         for item in unique where item.key.hasPrefix("#label/") {
             // Nested labels are "Parent/Child"; Gmail's link text is the last part.
             let parts = item.key.dropFirst("#label/".count).split(separator: "/")
             guard let last = parts.last else { continue }
-            result.append(MailboxEntry(hash: item.hash, key: item.key,
-                                       name: item.name.isEmpty ? String(last) : item.name, kind: .label,
-                                       count: item.count, depth: parts.count - 1))
+            result.append(
+                MailboxEntry(
+                    hash: item.hash, key: item.key,
+                    name: item.name.isEmpty ? String(last) : item.name, kind: .label,
+                    count: item.count, depth: parts.count - 1))
         }
         return result
     }

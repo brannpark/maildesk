@@ -1,19 +1,21 @@
 import Foundation
 import MailDeskDomain
 import Testing
+
 @testable import MailDeskData
 
 private typealias Cookie = SignInCookies.Cookie
 
 private let sid = Cookie(name: "SID", domain: ".google.com", value: "sid-value")
 
-private let goodFeed = Data("""
-<?xml version="1.0" encoding="UTF-8"?>
-<feed version="0.3" xmlns="http://purl.org/atom/ns#">
-<fullcount>1</fullcount>
-<entry><title>Hi</title><issued>2026-12-11T08:59:00Z</issued><id>tag:1</id><author><name>Ann</name></author></entry>
-</feed>
-""".utf8)
+private let goodFeed = Data(
+    """
+    <?xml version="1.0" encoding="UTF-8"?>
+    <feed version="0.3" xmlns="http://purl.org/atom/ns#">
+    <fullcount>1</fullcount>
+    <entry><title>Hi</title><issued>2026-12-11T08:59:00Z</issued><id>tag:1</id><author><name>Ann</name></author></entry>
+    </feed>
+    """.utf8)
 
 private func response(_ status: Int, url: String = "https://mail.google.com/mail/u/0/feed/atom") -> HTTPURLResponse {
     HTTPURLResponse(url: URL(string: url)!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: nil)!
@@ -24,20 +26,21 @@ private func response(_ status: Int, url: String = "https://mail.google.com/mail
 @MainActor
 struct FeedRequestTests {
     @Test func requestCarriesMailGoogleCookiesOnly() throws {
-        let request = try #require(UnreadFeedClient.request(cookies: [
-            sid,
-            Cookie(name: "HSID", domain: "google.com", value: "h"),
-            Cookie(name: "GMAIL_AT", domain: "mail.google.com", value: "g"),
-            Cookie(name: "OSID", domain: ".MAIL.Google.com", value: "o"),
-            Cookie(name: "ACC", domain: "accounts.google.com", value: "no"),
-            Cookie(name: "YT", domain: ".youtube.com", value: "no"),
-            Cookie(name: "EVIL", domain: "mail.google.com.evil.com", value: "no"),
-            Cookie(name: "LOOK", domain: "notgoogle.com", value: "no"),
-            Cookie(name: "LOOK2", domain: ".ail.google.com", value: "no"),
-            Cookie(name: "SUB", domain: "x.mail.google.com", value: "no"),
-            Cookie(name: "EMPTY", domain: "", value: "no"),
-            Cookie(name: "DOT", domain: ".", value: "no"),
-        ]))
+        let request = try #require(
+            UnreadFeedClient.request(cookies: [
+                sid,
+                Cookie(name: "HSID", domain: "google.com", value: "h"),
+                Cookie(name: "GMAIL_AT", domain: "mail.google.com", value: "g"),
+                Cookie(name: "OSID", domain: ".MAIL.Google.com", value: "o"),
+                Cookie(name: "ACC", domain: "accounts.google.com", value: "no"),
+                Cookie(name: "YT", domain: ".youtube.com", value: "no"),
+                Cookie(name: "EVIL", domain: "mail.google.com.evil.com", value: "no"),
+                Cookie(name: "LOOK", domain: "notgoogle.com", value: "no"),
+                Cookie(name: "LOOK2", domain: ".ail.google.com", value: "no"),
+                Cookie(name: "SUB", domain: "x.mail.google.com", value: "no"),
+                Cookie(name: "EMPTY", domain: "", value: "no"),
+                Cookie(name: "DOT", domain: ".", value: "no"),
+            ]))
         #expect(request.value(forHTTPHeaderField: "Cookie") == "SID=sid-value; HSID=h; GMAIL_AT=g; OSID=o")
     }
 
@@ -68,8 +71,10 @@ struct FeedRequestTests {
         #expect(UnreadFeedClient.request(cookies: []) == nil)
     }
 
-    @Test(arguments: ["accounts.google.com", "mail.google.com.evil.com", "notgoogle.com", "evil.com",
-                      "gmail.com", "", ".", "x.mail.google.com", "com.mail.google", "google.co"])
+    @Test(arguments: [
+        "accounts.google.com", "mail.google.com.evil.com", "notgoogle.com", "evil.com",
+        "gmail.com", "", ".", "x.mail.google.com", "com.mail.google", "google.co",
+    ])
     func cookiesForOtherHostsAreNoRequest(_ domain: String) {
         #expect(UnreadFeedClient.request(cookies: [Cookie(name: "SID", domain: domain, value: "v")]) == nil)
     }
@@ -87,7 +92,8 @@ struct FeedRequestTests {
     func unsafeCookiesAreLeftOut(_ name: String, _ value: String) throws {
         let bad = Cookie(name: name, domain: ".google.com", value: value)
         #expect(UnreadFeedClient.request(cookies: [bad]) == nil)
-        let request = try #require(UnreadFeedClient.request(cookies: [bad, Cookie(name: "HSID", domain: ".google.com", value: "ok")]))
+        let request = try #require(
+            UnreadFeedClient.request(cookies: [bad, Cookie(name: "HSID", domain: ".google.com", value: "ok")]))
         let header = try #require(request.value(forHTTPHeaderField: "Cookie"))
         #expect(header == "HSID=ok")
         #expect(request.allHTTPHeaderFields?.count == 2)
@@ -99,7 +105,8 @@ struct FeedRequestTests {
         ("a!#$%&'*+-.^_`|~", "1"),
     ])
     func ordinaryCookiesAreSentAsTheyAre(_ name: String, _ value: String) throws {
-        let request = try #require(UnreadFeedClient.request(cookies: [Cookie(name: name, domain: "google.com", value: value)]))
+        let request = try #require(
+            UnreadFeedClient.request(cookies: [Cookie(name: name, domain: "google.com", value: value)]))
         #expect(request.value(forHTTPHeaderField: "Cookie") == "\(name)=\(value)")
     }
 
@@ -128,8 +135,10 @@ struct UnreadFeedClientTests {
     @Test func noCookiesSendsNothing() async {
         let http = FakeHTTP(body: goodFeed)
         let log = RecordingLog()
-        let foreign = [Cookie(name: "SID", domain: "notgoogle.com", value: "x"),
-                       Cookie(name: "SID", domain: "mail.google.com.evil.com", value: "y")]
+        let foreign = [
+            Cookie(name: "SID", domain: "notgoogle.com", value: "x"),
+            Cookie(name: "SID", domain: "mail.google.com.evil.com", value: "y"),
+        ]
         let summary = await UnreadFeedClient(http: http, log: log).summary(cookies: foreign, position: 3)
         #expect(summary == nil)
         #expect(http.requests.isEmpty)
@@ -180,7 +189,8 @@ struct UnreadFeedClientTests {
 
     @Test func hostIsComparedWithoutCase() async {
         let http = FakeHTTP { _ in (goodFeed, response(200, url: "https://MAIL.Google.COM/mail/u/0/feed/atom")) }
-        #expect(await UnreadFeedClient(http: http, log: RecordingLog()).summary(cookies: [sid], position: 1)?.unread == 1)
+        #expect(
+            await UnreadFeedClient(http: http, log: RecordingLog()).summary(cookies: [sid], position: 1)?.unread == 1)
     }
 
     @Test(arguments: [
@@ -201,8 +211,10 @@ struct UnreadFeedClientTests {
     @Test func logsCarryNoCookieValues() async {
         let secret = Cookie(name: "SID", domain: ".google.com", value: "TOP-SECRET")
         let log = RecordingLog()
-        for http in [FakeHTTP { _ in throw FakeNetworkError() }, FakeHTTP(status: 500, body: goodFeed),
-                     FakeHTTP(body: Data("x".utf8))] {
+        for http in [
+            FakeHTTP { _ in throw FakeNetworkError() }, FakeHTTP(status: 500, body: goodFeed),
+            FakeHTTP(body: Data("x".utf8)),
+        ] {
             _ = await UnreadFeedClient(http: http, log: log).summary(cookies: [secret], position: 1)
         }
         #expect(log.notes.count == 3)

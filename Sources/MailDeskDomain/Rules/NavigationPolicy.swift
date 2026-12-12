@@ -25,8 +25,10 @@ public struct NavigationRequest: Sendable {
     /// A popup's window is still hidden: it hasn't shown a page yet.
     public var popupHidden: Bool
 
-    public init(url: URL?, role: PageRole, isDownload: Bool = false, isLinkClick: Bool = false,
-                isMainFrame: Bool = true, popupHidden: Bool = false) {
+    public init(
+        url: URL?, role: PageRole, isDownload: Bool = false, isLinkClick: Bool = false,
+        isMainFrame: Bool = true, popupHidden: Bool = false
+    ) {
         self.url = url
         self.role = role
         self.isDownload = isDownload
@@ -60,8 +62,10 @@ public enum NavigationDecision: Equatable, Sendable {
 public enum NavigationPolicy {
     /// - Parameter isSignedIn: whether the page's store holds a Google sign-in; asked only when
     ///   the decision depends on it (reading cookies isn't free).
-    public static func decide(_ request: NavigationRequest,
-                              isSignedIn: () async -> Bool) async -> NavigationDecision {
+    public static func decide(
+        _ request: NavigationRequest,
+        isSignedIn: () async -> Bool
+    ) async -> NavigationDecision {
         guard let url = request.url else { return .allow }
         if request.isDownload { return .download }
 
@@ -106,8 +110,10 @@ public enum NavigationPolicy {
     }
 
     /// Google's account chooser inside one entry. nil when the URL isn't one of its actions.
-    public static func accountSwitch(_ url: URL, role: PageRole,
-                                     isSignedIn: () async -> Bool) async -> NavigationDecision? {
+    public static func accountSwitch(
+        _ url: URL, role: PageRole,
+        isSignedIn: () async -> Bool
+    ) async -> NavigationDecision? {
         switch LinkPolicy.accountSwitch(for: url) {
         case nil:
             return nil
@@ -131,7 +137,9 @@ public enum NavigationPolicy {
     public static func newWindow(for url: URL?) -> NewWindow {
         guard let url else { return .popup }
         if LinkPolicy.accountSwitch(for: url) != nil { return .accountSwitch(url) }
-        if LinkPolicy.isWeb(url), !LinkPolicy.staysInApp(url) { return .openInBrowser(LinkPolicy.outsideTarget(for: url)) }
+        if LinkPolicy.isWeb(url), !LinkPolicy.staysInApp(url) {
+            return .openInBrowser(LinkPolicy.outsideTarget(for: url))
+        }
         return .popup
     }
 }

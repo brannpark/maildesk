@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private func item(_ key: String, _ name: String = "", count: Int = 0, hash: String? = nil) -> GmailMenuSnapshot.Item {
@@ -16,8 +17,10 @@ struct MailboxCatalogTests {
         #expect(entries.first?.id == "#inbox")
     }
 
-    @Test(arguments: [("ko", "받은편지함"), ("KO-kr", "받은편지함"), (" ru ", "Входящие"), ("en-GB", "Inbox"),
-                      ("de", "Inbox"), ("", "Inbox"), ("k", "Inbox"), ("\n", "Inbox"), ("zz-ko", "Inbox")])
+    @Test(arguments: [
+        ("ko", "받은편지함"), ("KO-kr", "받은편지함"), (" ru ", "Входящие"), ("en-GB", "Inbox"),
+        ("de", "Inbox"), ("", "Inbox"), ("k", "Inbox"), ("\n", "Inbox"), ("zz-ko", "Inbox"),
+    ])
     func foldedFoldersUseThePageLanguage(language: String, inbox: String) {
         #expect(MailboxCatalog.entries(from: [], language: language).first?.name == inbox)
     }
@@ -29,8 +32,11 @@ struct MailboxCatalogTests {
     }
 
     @Test func reportedFoldersKeepGmailsNamesCountsAndHashes() {
-        let entries = MailboxCatalog.entries(from: [item("#inbox", "Boîte", count: 4, hash: "#inbox?x"),
-                                                    item("#sent", "  ")], language: "en")
+        let entries = MailboxCatalog.entries(
+            from: [
+                item("#inbox", "Boîte", count: 4, hash: "#inbox?x"),
+                item("#sent", "  "),
+            ], language: "en")
         #expect(entries[0].name == "Boîte")
         #expect(entries[0].count == 4)
         #expect(entries[0].hash == "#inbox?x")
@@ -39,14 +45,18 @@ struct MailboxCatalogTests {
     }
 
     @Test func categoriesAndLabelsFollowInPageOrder() {
-        let entries = MailboxCatalog.entries(from: [
-            item("#label/Work/Team", "Team", count: 2), item("#category/social", "Social"),
-            item("#label/Work"), item("#category/"), item("#label/"), item("#label//"), item("#category/promos"),
-            item("#unknown", "Other"), item("#label/A//B"),
-        ], language: "en")
+        let entries = MailboxCatalog.entries(
+            from: [
+                item("#label/Work/Team", "Team", count: 2), item("#category/social", "Social"),
+                item("#label/Work"), item("#category/"), item("#label/"), item("#label//"), item("#category/promos"),
+                item("#unknown", "Other"), item("#label/A//B"),
+            ], language: "en")
         let extra = entries.dropFirst(SystemFolder.allCases.count)
-        #expect(extra.map(\.key) == ["#category/social", "#category/promos", "#label/Work/Team", "#label/Work",
-                                     "#label/A//B"])
+        #expect(
+            extra.map(\.key) == [
+                "#category/social", "#category/promos", "#label/Work/Team", "#label/Work",
+                "#label/A//B",
+            ])
         #expect(extra.map(\.name) == ["Social", "promos", "Team", "Work", "B"])
         #expect(extra.map(\.depth) == [0, 0, 1, 0, 1])
         #expect(extra.map(\.kind) == [.category, .category, .label, .label, .label])
@@ -54,17 +64,21 @@ struct MailboxCatalogTests {
     }
 
     @Test func duplicateKeysCountOnce() {
-        let entries = MailboxCatalog.entries(from: [item("#label/X", "First"), item("#label/X", "Second"),
-                                                    item("#inbox", "In", count: 1), item("#inbox", "Again", count: 9)],
-                                             language: "en")
+        let entries = MailboxCatalog.entries(
+            from: [
+                item("#label/X", "First"), item("#label/X", "Second"),
+                item("#inbox", "In", count: 1), item("#inbox", "Again", count: 9),
+            ],
+            language: "en")
         #expect(entries.filter { $0.key == "#label/X" }.map(\.name) == ["First"])
         #expect(entries[0].name == "In")
         #expect(entries[0].count == 1)
     }
 
     @Test func match() {
-        let entries = MailboxCatalog.entries(from: [item("#label/A"), item("#label/A/B"), item("#label/AB")],
-                                             language: "en")
+        let entries = MailboxCatalog.entries(
+            from: [item("#label/A"), item("#label/A/B"), item("#label/AB")],
+            language: "en")
         #expect(MailboxCatalog.match("#inbox", in: entries)?.key == "#inbox")
         #expect(MailboxCatalog.match("#inbox/FMfcgz", in: entries)?.key == "#inbox")
         #expect(MailboxCatalog.match("#label/A/B/msg", in: entries)?.key == "#label/A/B")
@@ -121,12 +135,13 @@ struct PagePoolTests {
 }
 
 struct AppearanceTests {
-    @Test(arguments: [
-        (1.0, 1.0, 1.0, 1.0, Appearance.light), (0, 0, 0, 1, .dark), (0.2, 0.2, 0.2, 1, .dark),
-        (0.5, 0.5, 0.5, 1, .light), (0.1, 0.9, 0.1, 1, .light), (0.9, 0.1, 0.9, 1, .dark),
-        (2, 2, 2, 5, .light), (-1, -1, -1, 1, .dark), (.infinity, .infinity, .infinity, 1, .light),
-        (-.infinity, 0, 0, .infinity, .dark), (.nan, .nan, .nan, 1, .dark), (.nan, 1, .nan, 1, .light),
-    ] as [(Double, Double, Double, Double, Appearance)])
+    @Test(
+        arguments: [
+            (1.0, 1.0, 1.0, 1.0, Appearance.light), (0, 0, 0, 1, .dark), (0.2, 0.2, 0.2, 1, .dark),
+            (0.5, 0.5, 0.5, 1, .light), (0.1, 0.9, 0.1, 1, .light), (0.9, 0.1, 0.9, 1, .dark),
+            (2, 2, 2, 5, .light), (-1, -1, -1, 1, .dark), (.infinity, .infinity, .infinity, 1, .light),
+            (-.infinity, 0, 0, .infinity, .dark), (.nan, .nan, .nan, 1, .dark), (.nan, 1, .nan, 1, .light),
+        ] as [(Double, Double, Double, Double, Appearance)])
     func luminanceDecides(red: Double, green: Double, blue: Double, alpha: Double, expected: Appearance) {
         #expect(Appearance.of(red: red, green: green, blue: blue, alpha: alpha) == expected)
     }
@@ -156,8 +171,10 @@ struct DownloadNameTests {
         #expect(DownloadName.free("a.pdf", exists: { _ in false }, unique: { "never" }) == "a.pdf")
     }
 
-    @Test(arguments: [("report.pdf", "report (1).pdf"), ("archive.tar.gz", "archive.tar (1).gz"),
-                      ("noext", "noext (1)"), ("bashrc.", "bashrc (1)."), (".gz", ".gz (1)")])
+    @Test(arguments: [
+        ("report.pdf", "report (1).pdf"), ("archive.tar.gz", "archive.tar (1).gz"),
+        ("noext", "noext (1)"), ("bashrc.", "bashrc (1)."), (".gz", ".gz (1)"),
+    ])
     func numbersAreAdded(name: String, expected: String) {
         #expect(DownloadName.free(name, exists: { $0 == name }, unique: { "never" }) == expected)
     }
@@ -169,7 +186,12 @@ struct DownloadNameTests {
 
     @Test func everyNumberTakenAddsTheUniquePart() {
         var asked = 0
-        let name = DownloadName.free("a.txt", exists: { _ in asked += 1; return true }, unique: { "2026-12-11" })
+        let name = DownloadName.free(
+            "a.txt",
+            exists: { _ in
+                asked += 1
+                return true
+            }, unique: { "2026-12-11" })
         #expect(name == "a (2026-12-11).txt")
         #expect(asked == DownloadName.maxNumber + 1)
     }
@@ -188,9 +210,11 @@ struct OrphanStoresTests {
     private let other = UUID()
 
     @Test func findsStoresOfNobody() {
-        let names = [account.uuidString, open.uuidString, orphan.uuidString, ".DS_Store", "", "not-a-uuid",
-                     orphan.uuidString.lowercased(), other.uuidString.lowercased(), "../" + other.uuidString,
-                     other.uuidString + " "]
+        let names = [
+            account.uuidString, open.uuidString, orphan.uuidString, ".DS_Store", "", "not-a-uuid",
+            orphan.uuidString.lowercased(), other.uuidString.lowercased(), "../" + other.uuidString,
+            other.uuidString + " ",
+        ]
         let found = OrphanStores.find(folderNames: names, accounts: [account], open: [open])
         #expect(found == [orphan, other])
     }
@@ -211,12 +235,14 @@ struct SignInCookiesTests {
         SignInCookies.Cookie(name: name, domain: domain, value: value)
     }
 
-    @Test(arguments: [(".google.com", "mail.google.com", true), ("google.com", "mail.google.com", true),
-                      ("google.com", "google.com", true), (".GOOGLE.com", "Mail.Google.COM", true),
-                      ("mail.google.com", "mail.google.com", true), ("mail.google.com", "google.com", false),
-                      ("google.com", "notgoogle.com", false), ("google.com", "google.com.evil.com", false),
-                      ("", "google.com", false), (".", "google.com", false), ("google.com", "", false),
-                      ("oogle.com", "google.com", false)])
+    @Test(arguments: [
+        (".google.com", "mail.google.com", true), ("google.com", "mail.google.com", true),
+        ("google.com", "google.com", true), (".GOOGLE.com", "Mail.Google.COM", true),
+        ("mail.google.com", "mail.google.com", true), ("mail.google.com", "google.com", false),
+        ("google.com", "notgoogle.com", false), ("google.com", "google.com.evil.com", false),
+        ("", "google.com", false), (".", "google.com", false), ("google.com", "", false),
+        ("oogle.com", "google.com", false),
+    ])
     func applies(domain: String, host: String, expected: Bool) {
         #expect(cookie("SID", domain).applies(to: host) == expected)
     }
@@ -316,12 +342,14 @@ struct UnreadTallyTests {
 struct FeedSummaryTests {
     @Test func normalizes() {
         let date = Date()
-        let summary = FeedSummary(unread: -4, entries: [
-            .init(id: "", arrived: date, sender: "x", subject: "y"),
-            .init(id: "1", arrived: date, sender: "  Ann \n", subject: " \t "),
-            .init(id: "2", arrived: nil, sender: nil, subject: nil),
-            .init(id: "1", arrived: nil, sender: "dupe", subject: "dupe"),
-        ])
+        let summary = FeedSummary(
+            unread: -4,
+            entries: [
+                .init(id: "", arrived: date, sender: "x", subject: "y"),
+                .init(id: "1", arrived: date, sender: "  Ann \n", subject: " \t "),
+                .init(id: "2", arrived: nil, sender: nil, subject: nil),
+                .init(id: "1", arrived: nil, sender: "dupe", subject: "dupe"),
+            ])
         #expect(summary.unread == 0)
         #expect(summary.entries.map(\.id) == ["1", "2"])
         #expect(summary.entries[0].sender == "Ann")
@@ -334,7 +362,9 @@ struct NewMailDetectorTests {
     private let id = UUID()
     private let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
-    private func entry(_ id: String, _ arrived: Date?, sender: String? = "S", subject: String? = "T") -> FeedSummary.Entry {
+    private func entry(_ id: String, _ arrived: Date?, sender: String? = "S", subject: String? = "T")
+        -> FeedSummary.Entry
+    {
         .init(id: id, arrived: arrived, sender: sender, subject: subject)
     }
 
@@ -374,7 +404,8 @@ struct NewMailDetectorTests {
         _ = detector.check(FeedSummary(unread: 0, entries: []), for: id, at: start)
         // Arrived a minute before the last check, but the feed listed it only now.
         let late = start.addingTimeInterval(-60)
-        let mail = detector.check(FeedSummary(unread: 1, entries: [entry("x", late)]), for: id, at: start.addingTimeInterval(60))
+        let mail = detector.check(
+            FeedSummary(unread: 1, entries: [entry("x", late)]), for: id, at: start.addingTimeInterval(60))
         #expect(mail?.count == 1)
         // Exactly at the slack's edge is not new.
         var edge = NewMailDetector()
@@ -389,8 +420,9 @@ struct NewMailDetectorTests {
         _ = detector.check(summary, for: id, at: start)
         #expect(run { detector.check(summary, for: id, at: start.addingTimeInterval(-86_400)) } == nil)
         // Mail arriving after the earlier "since" is still new afterwards.
-        let mail = detector.check(FeedSummary(unread: 2, entries: [entry("b", start), entry("a", start)]),
-                                  for: id, at: start.addingTimeInterval(-86_000))
+        let mail = detector.check(
+            FeedSummary(unread: 2, entries: [entry("b", start), entry("a", start)]),
+            for: id, at: start.addingTimeInterval(-86_000))
         #expect(mail?.newest.id == "b")
     }
 
@@ -398,8 +430,9 @@ struct NewMailDetectorTests {
         var detector = NewMailDetector()
         _ = detector.check(FeedSummary(unread: 3, entries: [entry("a", start)]), for: id, at: start)
         let later = start.addingTimeInterval(60)
-        let mail = detector.check(FeedSummary(unread: 30, entries: [entry("c", later), entry("b", later)]),
-                                  for: id, at: later)
+        let mail = detector.check(
+            FeedSummary(unread: 30, entries: [entry("c", later), entry("b", later)]),
+            for: id, at: later)
         #expect(mail?.count == 27)
         #expect(mail?.newest.id == "c")
     }
@@ -408,8 +441,9 @@ struct NewMailDetectorTests {
         var detector = NewMailDetector()
         _ = detector.check(FeedSummary(unread: 10, entries: []), for: id, at: start)
         let later = start.addingTimeInterval(60)
-        let mail = detector.check(FeedSummary(unread: 1, entries: [entry("c", later), entry("b", later)]),
-                                  for: id, at: later)
+        let mail = detector.check(
+            FeedSummary(unread: 1, entries: [entry("c", later), entry("b", later)]),
+            for: id, at: later)
         #expect(mail?.count == 2)
     }
 
@@ -417,8 +451,9 @@ struct NewMailDetectorTests {
         var detector = NewMailDetector()
         _ = detector.check(FeedSummary(unread: 1, entries: [entry("a", start)]), for: id, at: start)
         let later = start.addingTimeInterval(60)
-        let mail = detector.check(FeedSummary(unread: 50, entries: [entry("b", later), entry("a", start)]),
-                                  for: id, at: later)
+        let mail = detector.check(
+            FeedSummary(unread: 50, entries: [entry("b", later), entry("a", start)]),
+            for: id, at: later)
         #expect(mail?.count == 1)
     }
 
@@ -426,8 +461,9 @@ struct NewMailDetectorTests {
         var detector = NewMailDetector()
         detector.pageClosed(id, at: start)
         let later = start.addingTimeInterval(1)
-        let mail = detector.check(FeedSummary(unread: 40, entries: [entry("b", later), entry("a", start)]),
-                                  for: id, at: later)
+        let mail = detector.check(
+            FeedSummary(unread: 40, entries: [entry("b", later), entry("a", start)]),
+            for: id, at: later)
         // No count was known before: only what is listed.
         #expect(mail?.count == 1)
         #expect(mail?.newest.id == "b")
@@ -447,7 +483,8 @@ struct NewMailDetectorTests {
         let other = UUID()
         _ = detector.check(FeedSummary(unread: 0, entries: []), for: id, at: start)
         let later = start.addingTimeInterval(60)
-        #expect(run { detector.check(FeedSummary(unread: 1, entries: [entry("b", later)]), for: other, at: later) } == nil)
+        #expect(
+            run { detector.check(FeedSummary(unread: 1, entries: [entry("b", later)]), for: other, at: later) } == nil)
     }
 }
 
@@ -455,22 +492,26 @@ struct MailNoticeTests {
     private let id = UUID()
 
     @Test func oneMessageNamesSenderAndSubject() {
-        let notice = MailNotice(NewMail(count: 1, newest: .init(id: "1", arrived: nil, sender: "Ann", subject: "Hi")),
-                                accountName: "Work", accountID: id)
+        let notice = MailNotice(
+            NewMail(count: 1, newest: .init(id: "1", arrived: nil, sender: "Ann", subject: "Hi")),
+            accountName: "Work", accountID: id)
         #expect(notice == MailNotice(title: "Ann", subtitle: "Work", body: "Hi", accountID: id))
     }
 
     @Test func oneMessageWithoutDetails() {
-        let notice = MailNotice(NewMail(count: 1, newest: .init(id: "1", arrived: nil, sender: " ", subject: nil)),
-                                accountName: "Work", accountID: id)
+        let notice = MailNotice(
+            NewMail(count: 1, newest: .init(id: "1", arrived: nil, sender: " ", subject: nil)),
+            accountName: "Work", accountID: id)
         #expect(notice == MailNotice(title: "New message", subtitle: "Work", body: "", accountID: id))
     }
 
-    @Test(arguments: [("Ann", "Hi", "Ann: Hi"), (nil, "Hi", "Hi"), ("Ann", nil, "Ann"), (nil, nil, "")]
-          as [(String?, String?, String)])
+    @Test(
+        arguments: [("Ann", "Hi", "Ann: Hi"), (nil, "Hi", "Hi"), ("Ann", nil, "Ann"), (nil, nil, "")]
+            as [(String?, String?, String)])
     func severalMessagesNameTheNewest(sender: String?, subject: String?, body: String) {
-        let notice = MailNotice(NewMail(count: 3, newest: .init(id: "1", arrived: nil, sender: sender, subject: subject)),
-                                accountName: "Work", accountID: id)
+        let notice = MailNotice(
+            NewMail(count: 3, newest: .init(id: "1", arrived: nil, sender: sender, subject: subject)),
+            accountName: "Work", accountID: id)
         #expect(notice == MailNotice(title: "3 new messages", subtitle: "Work", body: body, accountID: id))
     }
 }

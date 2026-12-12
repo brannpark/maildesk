@@ -6,8 +6,10 @@ extension View {
     /// The tutorial's tip for this control, beside it while its step is shown.
     /// `when` false: not this view (of several that could carry it).
     @ViewBuilder
-    func tutorialTip(_ step: TutorialStep, _ model: TutorialViewModel, arrowEdge: Edge = .bottom,
-                     when: Bool = true) -> some View {
+    func tutorialTip(
+        _ step: TutorialStep, _ model: TutorialViewModel, arrowEdge: Edge = .bottom,
+        when: Bool = true
+    ) -> some View {
         if when { modifier(TutorialTip(step: step, model: model, arrowEdge: arrowEdge)) } else { self }
     }
 }

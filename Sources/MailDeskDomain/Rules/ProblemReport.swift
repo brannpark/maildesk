@@ -44,8 +44,10 @@ public enum ProblemReport {
     }
 
     /// The form's details field: version, what failed, the page's elements, crashes.
-    public static func body(failures: [ActionFailure], outcomes: [ElementOutcome], crashes: [CrashSummary],
-                            about: AppAbout) -> String {
+    public static func body(
+        failures: [ActionFailure], outcomes: [ElementOutcome], crashes: [CrashSummary],
+        about: AppAbout
+    ) -> String {
         var lines = ["**MailDesk** \(about.version) (\(about.build)), \(about.system)"]
         if !failures.isEmpty {
             lines += ["", "**Didn't work**"]
@@ -53,7 +55,10 @@ public enum ProblemReport {
         }
         if !outcomes.isEmpty {
             lines += ["", "**Gmail's page elements, last seen**"]
-            lines += outcomes.map { "- \($0.element.rawValue): \($0.outcome)" + ($0.signals.isEmpty ? "" : " by " + $0.signals.joined(separator: ", ")) }
+            lines += outcomes.map {
+                "- \($0.element.rawValue): \($0.outcome)"
+                    + ($0.signals.isEmpty ? "" : " by " + $0.signals.joined(separator: ", "))
+            }
         }
         for crash in crashes {
             lines += ["", "**Crash** in \(crash.appVersion): \(crash.exception)"]
@@ -63,13 +68,16 @@ public enum ProblemReport {
         return cut(lines.joined(separator: "\n"))
     }
 
-    public static func url(failures: [ActionFailure], outcomes: [ElementOutcome], crashes: [CrashSummary],
-                           about: AppAbout) -> URL {
+    public static func url(
+        failures: [ActionFailure], outcomes: [ElementOutcome], crashes: [CrashSummary],
+        about: AppAbout
+    ) -> URL {
         var components = URLComponents(url: newIssue, resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "template", value: template),
             URLQueryItem(name: "title", value: title(failures: failures, crashes: crashes, about: about)),
-            URLQueryItem(name: detailsField, value: body(failures: failures, outcomes: outcomes, crashes: crashes, about: about)),
+            URLQueryItem(
+                name: detailsField, value: body(failures: failures, outcomes: outcomes, crashes: crashes, about: about)),
         ]
         return components.url!
     }

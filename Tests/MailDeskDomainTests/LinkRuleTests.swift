@@ -1,19 +1,21 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private func url(_ string: String) -> URL { URL(string: string)! }
 
 struct LinkPolicyTests {
-    @Test(arguments: [
-        ("https://accounts.google.com/AddSession", LinkPolicy.AccountSwitch.addAnother),
-        ("https://ACCOUNTS.GOOGLE.COM/v3/signin/addsession?continue=x", .addAnother),
-        ("https://accounts.google.com/AccountChooser/ADDSESSION", .addAnother),
-        ("https://mail.google.com/mail/u/1", .switchToOther),
-        ("https://mail.google.com/mail/u/1/", .switchToOther),
-        ("https://Mail.Google.com/mail/u/12/#inbox", .switchToOther),
-        ("http://mail.google.com/mail/u/9/x/y", .switchToOther),
-    ] as [(String, LinkPolicy.AccountSwitch)])
+    @Test(
+        arguments: [
+            ("https://accounts.google.com/AddSession", LinkPolicy.AccountSwitch.addAnother),
+            ("https://ACCOUNTS.GOOGLE.COM/v3/signin/addsession?continue=x", .addAnother),
+            ("https://accounts.google.com/AccountChooser/ADDSESSION", .addAnother),
+            ("https://mail.google.com/mail/u/1", .switchToOther),
+            ("https://mail.google.com/mail/u/1/", .switchToOther),
+            ("https://Mail.Google.com/mail/u/12/#inbox", .switchToOther),
+            ("http://mail.google.com/mail/u/9/x/y", .switchToOther),
+        ] as [(String, LinkPolicy.AccountSwitch)])
     func accountSwitches(link: String, expected: LinkPolicy.AccountSwitch) {
         #expect(LinkPolicy.accountSwitch(for: url(link)) == expected)
     }
@@ -32,9 +34,11 @@ struct LinkPolicyTests {
         #expect(LinkPolicy.accountSwitch(for: url(link)) == nil)
     }
 
-    @Test(arguments: [("https://x.com", true), ("HTTP://x.com", true), ("Https://x.com", true),
-                      ("ftp://x.com", false), ("file:///etc/passwd", false), ("mailto:a@b.com", false),
-                      ("javascript:alert(1)", false), ("about:blank", false), ("httpsx://x.com", false)])
+    @Test(arguments: [
+        ("https://x.com", true), ("HTTP://x.com", true), ("Https://x.com", true),
+        ("ftp://x.com", false), ("file:///etc/passwd", false), ("mailto:a@b.com", false),
+        ("javascript:alert(1)", false), ("about:blank", false), ("httpsx://x.com", false),
+    ])
     func isWeb(link: String, expected: Bool) {
         #expect(LinkPolicy.isWeb(url(link)) == expected)
     }
@@ -120,8 +124,9 @@ struct GmailLinksTests {
     }
 
     @Test func mailtoFieldsMapOntoGmail() {
-        let link = GmailLinks.compose(from: url(
-            "MAILTO:a@b.com?Subject=Hi%20there&CC=c@d.com&bcc=e@f.com&body=Line%0Atwo&to=g@h.com&foo=bar"))
+        let link = GmailLinks.compose(
+            from: url(
+                "MAILTO:a@b.com?Subject=Hi%20there&CC=c@d.com&bcc=e@f.com&body=Line%0Atwo&to=g@h.com&foo=bar"))
         var expected = base
         expected["to"] = "a@b.com,g@h.com"
         expected["su"] = "Hi there"
@@ -205,15 +210,18 @@ struct NavigationPolicyTests {
 
     @Test(arguments: ["tel:+123", "facetime:me@x.com", "x-apple.systempreferences:x", "zoommtg://x"])
     func otherSchemesOpenOnlyFromAClick(link: String) async {
-        #expect(await decide(NavigationRequest(url: url(link), role: .main, isLinkClick: true))
-            == (.openInOtherApp(url(link)), 0))
+        #expect(
+            await decide(NavigationRequest(url: url(link), role: .main, isLinkClick: true))
+                == (.openInOtherApp(url(link)), 0))
         #expect(await decide(NavigationRequest(url: url(link), role: .main, isLinkClick: false)) == (.cancel, 0))
     }
 
     @Test func framesLoadWhatTheyLike() async {
-        let request = NavigationRequest(url: url("https://evil.com/"), role: .main, isLinkClick: true, isMainFrame: false)
+        let request = NavigationRequest(
+            url: url("https://evil.com/"), role: .main, isLinkClick: true, isMainFrame: false)
         #expect(await decide(request) == (.allow, 0))
-        let switching = NavigationRequest(url: url("https://mail.google.com/mail/u/1/"), role: .main, isMainFrame: false)
+        let switching = NavigationRequest(
+            url: url("https://mail.google.com/mail/u/1/"), role: .main, isMainFrame: false)
         #expect(await decide(switching) == (.allow, 0))
     }
 
@@ -233,11 +241,13 @@ struct NavigationPolicyTests {
         let request = NavigationRequest(url: url("https://mail.google.com.evil.com/"), role: .signIn)
         #expect(await decide(request) == (.allow, 0))
         let click = NavigationRequest(url: url("https://mail.google.com.evil.com/"), role: .signIn, isLinkClick: true)
-        #expect(await decide(click) == (.openInBrowser(url("https://mail.google.com.evil.com/"), closeWindow: false), 0))
+        #expect(
+            await decide(click) == (.openInBrowser(url("https://mail.google.com.evil.com/"), closeWindow: false), 0))
     }
 
     @Test func addAnotherAccountOpensAddAccountWhenSignedIn() async {
-        let request = NavigationRequest(url: url("https://accounts.google.com/AddSession"), role: .main, isLinkClick: true)
+        let request = NavigationRequest(
+            url: url("https://accounts.google.com/AddSession"), role: .main, isLinkClick: true)
         #expect(await decide(request, signedIn: true) == (.addAccount, 1))
         // Nobody signed in yet: Google uses the page for the first sign-in.
         #expect(await decide(request, signedIn: false) == (.allow, 1))
@@ -264,8 +274,11 @@ struct NavigationPolicyTests {
 
     @Test func shownPopupOrGooglePopupStays() async {
         #expect(await decide(NavigationRequest(url: url("https://example.com/"), role: .popup)) == (.allow, 0))
-        #expect(await decide(NavigationRequest(url: url("https://mail.google.com/mail/u/0/?view=pt"), role: .popup,
-                                               popupHidden: true)) == (.allow, 0))
+        #expect(
+            await decide(
+                NavigationRequest(
+                    url: url("https://mail.google.com/mail/u/0/?view=pt"), role: .popup,
+                    popupHidden: true)) == (.allow, 0))
     }
 
     @Test(arguments: [PageRole.main, .compose, .signIn, .popup])
@@ -288,14 +301,18 @@ struct NavigationPolicyTests {
         #expect(NavigationPolicy.newWindow(for: nil) == .popup)
         #expect(NavigationPolicy.newWindow(for: url("about:blank")) == .popup)
         #expect(NavigationPolicy.newWindow(for: url("https://mail.google.com/mail/u/0/?view=pt")) == .popup)
-        #expect(NavigationPolicy.newWindow(for: url("https://mail.google.com/mail/u/3/"))
-            == .accountSwitch(url("https://mail.google.com/mail/u/3/")))
-        #expect(NavigationPolicy.newWindow(for: url("https://accounts.google.com/AddSession"))
-            == .accountSwitch(url("https://accounts.google.com/AddSession")))
-        #expect(NavigationPolicy.newWindow(for: url("https://google.com/url?q=https://a.com/"))
-            == .openInBrowser(url("https://a.com/")))
-        #expect(NavigationPolicy.newWindow(for: url("https://mail.google.com.evil.com/"))
-            == .openInBrowser(url("https://mail.google.com.evil.com/")))
+        #expect(
+            NavigationPolicy.newWindow(for: url("https://mail.google.com/mail/u/3/"))
+                == .accountSwitch(url("https://mail.google.com/mail/u/3/")))
+        #expect(
+            NavigationPolicy.newWindow(for: url("https://accounts.google.com/AddSession"))
+                == .accountSwitch(url("https://accounts.google.com/AddSession")))
+        #expect(
+            NavigationPolicy.newWindow(for: url("https://google.com/url?q=https://a.com/"))
+                == .openInBrowser(url("https://a.com/")))
+        #expect(
+            NavigationPolicy.newWindow(for: url("https://mail.google.com.evil.com/"))
+                == .openInBrowser(url("https://mail.google.com.evil.com/")))
         // Not a web address: a popup, where navigation decides (mailto composes, file: is cancelled).
         #expect(NavigationPolicy.newWindow(for: url("file:///etc/passwd")) == .popup)
     }
@@ -305,4 +322,3 @@ struct NavigationPolicyTests {
         #expect(!request.isDownload && !request.isLinkClick && request.isMainFrame && !request.popupHidden)
     }
 }
-

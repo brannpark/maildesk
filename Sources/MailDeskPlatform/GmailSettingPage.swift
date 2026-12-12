@@ -4,7 +4,6 @@ import MailDeskDomain
 import OSLog
 import WebKit
 
-
 /// Reads the account's "Desktop notifications" setting from Gmail's settings page.
 ///
 /// The setting isn't anywhere else on the page, so the General tab is loaded in a hidden web view
@@ -29,22 +28,23 @@ public final class GmailSettingPage: GmailSettingReader {
     }
 
     /// The probe run each second: where the page is, and the setting once the radios are there.
-    static let probe = Scripts.pageLocator + #"""
-      if (location.protocol !== 'https:' || location.host !== 'mail.google.com') return { state: 'away' };
-      const result = MailDeskLocator.notificationOptions(document, remembered, true);
-      const group = result.found;
-      if (!group || !group.state) {
-        return { state: 'waiting', outcome: group ? 'unreadable' : result.outcome, via: result.via.join(', ') };
-      }
-      return { state: group.state, fingerprint: MailDeskLocator.fingerprint(group.radios[0]), via: result.via.join(', ') };
-    """#
+    static let probe =
+        Scripts.pageLocator + #"""
+              if (location.protocol !== 'https:' || location.host !== 'mail.google.com') return { state: 'away' };
+              const result = MailDeskLocator.notificationOptions(document, remembered, true);
+              const group = result.found;
+              if (!group || !group.state) {
+                return { state: 'waiting', outcome: group ? 'unreadable' : result.outcome, via: result.via.join(', ') };
+              }
+              return { state: group.state, fingerprint: MailDeskLocator.fingerprint(group.radios[0]), via: result.via.join(', ') };
+            """#
 
     /// The hidden page only reads a radio: pictures, sounds, videos and fonts aren't fetched.
     /// Compiled once (WebKit keeps it on disk); nil if WebKit refused it, then nothing is blocked.
     private static var lightRules: WKContentRuleList??
     private static let lightRulesSource = #"""
-      [{"trigger": {"url-filter": ".*", "resource-type": ["image", "media", "font"]}, "action": {"type": "block"}}]
-    """#
+          [{"trigger": {"url-filter": ".*", "resource-type": ["image", "media", "font"]}, "action": {"type": "block"}}]
+        """#
 
     private static func loadLightRules() async -> WKContentRuleList? {
         if let rules = lightRules { return rules }
@@ -73,10 +73,14 @@ public final class GmailSettingPage: GmailSettingReader {
         for second in 1...40 {
             try? await Task.sleep(for: .seconds(1))
             guard !webView.isLoading || webView.url?.host == "mail.google.com" else { continue }
-            let answer = (try? await webView.callAsyncJavaScript(
-                Self.probe, arguments: ["remembered": remembered], in: nil, contentWorld: Self.world)) as? [String: Any]
+            let answer =
+                (try? await webView.callAsyncJavaScript(
+                    Self.probe, arguments: ["remembered": remembered], in: nil, contentWorld: Self.world))
+                as? [String: Any]
             let state = answer?["state"] as? String
-            last = state.map { "\($0) \(answer?["outcome"] as? String ?? "") \(answer?["via"] as? String ?? "")" } ?? "no answer"
+            last =
+                state.map { "\($0) \(answer?["outcome"] as? String ?? "") \(answer?["via"] as? String ?? "")" }
+                ?? "no answer"
             switch state {
             case "on", "off":
                 Self.log.info("Gmail desktop notifications \(state ?? "", privacy: .public) after \(second) s")

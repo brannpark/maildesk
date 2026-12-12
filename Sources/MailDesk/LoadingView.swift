@@ -49,14 +49,16 @@ struct Spinner: View {
                 if reduceMotion {
                     // Still: the four colours as quarters.
                     for (i, color) in Self.colors.enumerated() {
-                        canvas.stroke(arc(in: rect, from: Double(i) / 4 + 0.03, to: Double(i + 1) / 4 - 0.03),
-                                      with: .color(color), style: style)
+                        canvas.stroke(
+                            arc(in: rect, from: Double(i) / 4 + 0.03, to: Double(i + 1) / 4 - 0.03),
+                            with: .color(color), style: style)
                     }
                     return
                 }
                 let arc = SpinnerArc.at(context.date.timeIntervalSinceReferenceDate, colorCount: Self.colors.count)
-                canvas.stroke(self.arc(in: rect, from: arc.start, to: arc.end),
-                              with: .color(Self.colors[arc.colorIndex]), style: style)
+                canvas.stroke(
+                    self.arc(in: rect, from: arc.start, to: arc.end),
+                    with: .color(Self.colors[arc.colorIndex]), style: style)
             }
         }
     }
@@ -64,9 +66,10 @@ struct Spinner: View {
     /// An arc from one turn fraction to another, clockwise from the top.
     private func arc(in rect: CGRect, from start: Double, to end: Double) -> Path {
         var path = Path()
-        path.addArc(center: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2,
-                    startAngle: .degrees(start * 360 - 90), endAngle: .degrees(end * 360 - 90),
-                    clockwise: false)
+        path.addArc(
+            center: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2,
+            startAngle: .degrees(start * 360 - 90), endAngle: .degrees(end * 360 - 90),
+            clockwise: false)
         return path
     }
 }

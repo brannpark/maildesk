@@ -3,6 +3,7 @@ import MailDeskData
 import MailDeskDomain
 import Testing
 import WebKit
+
 @testable import MailDeskPlatform
 
 // The page locator against made-up Gmail pages, each changed the way a Gmail update might
@@ -26,21 +27,24 @@ struct SettingsButtonTests {
     @Test(arguments: ["설정", "Настройки", "設定", "Einstellungen", "Paramètres"])
     func findsItLabelledInOtherLanguages(label: String) async throws {
         var header = Header()
-        header.settings = #"<a role="button" id="gear" aria-label="\#(label)" aria-haspopup="true" style="width:40px;height:40px"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="\#(label)" aria-haspopup="true" style="width:40px;height:40px"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "gear")
     }
 
     @Test func findsItByStructureInALanguageItDoesntKnow() async throws {
         var header = Header()
-        header.settings = #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" style="width:40px;height:40px"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" style="width:40px;height:40px"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "gear")
     }
 
     @Test func findsItAsAButtonWithoutPopupAttributes() async throws {
         var header = Header()
-        header.settings = #"<button id="gear" aria-label="Settings" class="new-gear" style="width:40px;height:40px"></button>"#
+        header.settings =
+            #"<button id="gear" aria-label="Settings" class="new-gear" style="width:40px;height:40px"></button>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "gear")
     }
@@ -48,8 +52,10 @@ struct SettingsButtonTests {
     @Test func tooLikeAnotherButtonIsAmbiguousUntilRemembered() async throws {
         // Unknown language, and Support lost its aria-controls: nothing tells the two apart...
         var header = Header()
-        header.support = #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
-        header.settings = #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
+        header.support =
+            #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "ambiguous")
         // ...except what the gear looked like when it was last found.
@@ -61,12 +67,15 @@ struct SettingsButtonTests {
         // Found before in a language the locator doesn't know; since then Gmail renamed its class
         // and Support lost aria-controls. What still matches the fingerprint decides.
         var old = Header()
-        old.settings = #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
+        old.settings =
+            #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
         let before = try await TestPage(old.html)
         let print = try await remembered(before, id: "gear")
         var header = Header()
-        header.support = #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
-        header.settings = #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="Xy7" style="width:40px;height:40px"></a>"#
+        header.support =
+            #"<a role="button" id="support" aria-label="สนับสนุน" aria-haspopup="true" class="zo" style="width:40px;height:40px"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="การตั้งค่า" aria-haspopup="true" class="Xy7" style="width:40px;height:40px"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "ambiguous")
         #expect(try await page.found("L.settingsButton(m)", ["m": print]) == "gear")
@@ -74,7 +83,8 @@ struct SettingsButtonTests {
 
     @Test func twoSettingsButtonsAreAmbiguous() async throws {
         var header = Header()
-        header.extra = #"<a role="button" id="gear2" aria-label="Settings" aria-haspopup="true" style="width:40px;height:40px"></a>"#
+        header.extra =
+            #"<a role="button" id="gear2" aria-label="Settings" aria-haspopup="true" style="width:40px;height:40px"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "ambiguous")
     }
@@ -82,7 +92,8 @@ struct SettingsButtonTests {
     @Test func neverTheAccountButtonEvenLabelledSettings() async throws {
         var header = Header()
         header.settings = ""
-        header.extra = #"<a role="button" id="acct" aria-label="Account settings for me@example.com" aria-haspopup="true" style="width:40px;height:40px"></a>"#
+        header.extra =
+            #"<a role="button" id="acct" aria-label="Account settings for me@example.com" aria-haspopup="true" style="width:40px;height:40px"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "none")
     }
@@ -90,9 +101,11 @@ struct SettingsButtonTests {
     @Test func notAButtonInTheSearchFormOrBeforeTheLogo() async throws {
         var header = Header()
         header.settings = ""
-        header.menuButton = #"<div role="button" id="menu" aria-label="Settings" aria-haspopup="true" style="width:48px;height:48px"></div>"#
-        let page = try await TestPage(header.html.replacingOccurrences(
-            of: #"aria-label="Advanced search options""#, with: #"aria-label="Search settings""#))
+        header.menuButton =
+            #"<div role="button" id="menu" aria-label="Settings" aria-haspopup="true" style="width:48px;height:48px"></div>"#
+        let page = try await TestPage(
+            header.html.replacingOccurrences(
+                of: #"aria-label="Advanced search options""#, with: #"aria-label="Search settings""#))
         #expect(try await page.found("L.settingsButton(null)") == "none")
     }
 
@@ -103,7 +116,8 @@ struct SettingsButtonTests {
 
     @Test func hiddenButtonsDontCount() async throws {
         var header = Header()
-        header.settings = #"<a role="button" id="gear" aria-label="Settings" aria-haspopup="true" style="display:none"></a>"#
+        header.settings =
+            #"<a role="button" id="gear" aria-label="Settings" aria-haspopup="true" style="display:none"></a>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.settingsButton(null)") == "none")
     }
@@ -131,7 +145,8 @@ struct MenuButtonTests {
 
     @Test func findsItWithoutGooglesAttribute() async throws {
         var header = Header()
-        header.menuButton = #"<div role="button" id="menu" aria-expanded="false" aria-label="기본 메뉴" style="width:48px;height:48px"></div>"#
+        header.menuButton =
+            #"<div role="button" id="menu" aria-expanded="false" aria-label="기본 메뉴" style="width:48px;height:48px"></div>"#
         let page = try await TestPage(header.html)
         #expect(try await page.found("L.menuButton(null, false)") == "menu")
     }
@@ -151,7 +166,8 @@ struct MenuButtonTests {
     }
 
     @Test func nothingWithoutTheLogo() async throws {
-        let page = try await TestPage(Header().html.replacingOccurrences(of: ##"href="#inbox""##, with: ##"href="#x""##))
+        let page = try await TestPage(
+            Header().html.replacingOccurrences(of: ##"href="#inbox""##, with: ##"href="#x""##))
         #expect(try await page.found("L.menuButton(null, false)") == "none")
     }
 
@@ -168,7 +184,8 @@ struct MenuButtonTests {
 struct ReadingPaneOptionsTests {
     /// The found radios' modes in page order, or the outcome.
     private func modes(_ page: TestPage) async throws -> String {
-        let value = try await page.run("""
+        let value = try await page.run(
+            """
             const r = L.readingPaneOptions(null);
             return r.found ? r.found.radios.map(x => x.id + '=' + r.found.modeOf(x)).join(' ') : r.outcome;
             """)
@@ -233,14 +250,16 @@ struct ReadingPaneOptionsTests {
         var hidden = QuickSettings()
         hidden.style = "display:none"
         hidden.name = "old"
-        let page = try await TestPage(Header().html + hidden.html.replacingOccurrences(of: "id=\"pane", with: "id=\"old") + QuickSettings().html)
+        let page = try await TestPage(
+            Header().html + hidden.html.replacingOccurrences(of: "id=\"pane", with: "id=\"old") + QuickSettings().html)
         #expect(try await modes(page) == "pane0=nosplit pane1=vertical pane2=horizontal")
     }
 
     @Test func ofTwoVisibleCopiesTheLastCounts() async throws {
         var first = QuickSettings()
         first.style = "position:absolute;left:0;top:64px;width:300px"
-        let page = try await TestPage(Header().html + first.html.replacingOccurrences(of: "id=\"pane", with: "id=\"first") + QuickSettings().html)
+        let page = try await TestPage(
+            Header().html + first.html.replacingOccurrences(of: "id=\"pane", with: "id=\"first") + QuickSettings().html)
         #expect(try await modes(page) == "pane0=nosplit pane1=vertical pane2=horizontal")
     }
 
@@ -265,7 +284,8 @@ struct ReadingPaneOptionsTests {
 struct NotificationOptionsTests {
     /// The found group's state and the radios the reveal would use, or the outcome.
     private func read(_ page: TestPage, includeHidden: Bool = false) async throws -> String {
-        let value = try await page.run("""
+        let value = try await page.run(
+            """
             const r = L.notificationOptions(document, null, hidden);
             if (!r.found) return r.outcome;
             const g = r.found;
@@ -352,8 +372,10 @@ struct NotificationOptionsTests {
         var settings = NotificationSettings()
         settings.name = "zz_new"
         let page = try await TestPage(settings.html)
-        let answer = try await page.webView.callAsyncJavaScript(
-            GmailSettingPage.probe, arguments: ["remembered": NSNull()], in: nil, contentWorld: TestPage.world) as? [String: Any]
+        let answer =
+            try await page.webView.callAsyncJavaScript(
+                GmailSettingPage.probe, arguments: ["remembered": NSNull()], in: nil, contentWorld: TestPage.world)
+            as? [String: Any]
         #expect(answer?["state"] as? String == "off")
         let print = FingerprintCoding.fingerprint(answer?["fingerprint"])
         #expect(print?.tag == "input")
@@ -364,8 +386,10 @@ struct NotificationOptionsTests {
         var settings = NotificationSettings()
         settings.checked = nil
         let page = try await TestPage(settings.html)
-        let answer = try await page.webView.callAsyncJavaScript(
-            GmailSettingPage.probe, arguments: ["remembered": NSNull()], in: nil, contentWorld: TestPage.world) as? [String: Any]
+        let answer =
+            try await page.webView.callAsyncJavaScript(
+                GmailSettingPage.probe, arguments: ["remembered": NSNull()], in: nil, contentWorld: TestPage.world)
+            as? [String: Any]
         #expect(answer?["state"] as? String == "waiting")
         #expect(answer?["outcome"] as? String == "unreadable")
     }
@@ -376,13 +400,15 @@ struct NotificationOptionsTests {
 struct LocatorScoringTests {
     @Test func similarityOfAnElementToItselfIsOne() async throws {
         let page = try await TestPage(Header().html)
-        let value = try await page.run("const p = L.fingerprint(document.getElementById('gear')); return L.similarity(p, p)")
+        let value = try await page.run(
+            "const p = L.fingerprint(document.getElementById('gear')); return L.similarity(p, p)")
         #expect(value as? Double == 1)
     }
 
     @Test func similarityIsLowForAnotherElement() async throws {
         let page = try await TestPage(Header().html)
-        let value = try await page.run("""
+        let value = try await page.run(
+            """
             const f = id => L.fingerprint(document.getElementById(id));
             return L.similarity(f('gear'), f('logo'));
             """)
@@ -396,11 +422,13 @@ struct LocatorScoringTests {
 
     @Test func fingerprintsLeaveOutAddressesAndMailDesksOwnMarks() async throws {
         let page = try await TestPage(Header().html)
-        let print = try #require(try await page.run("""
-            const e = document.getElementById('account');
-            e.setAttribute('data-maildesk-hidden', '');
-            return L.fingerprint(e);
-            """) as? [String: Any])
+        let print = try #require(
+            try await page.run(
+                """
+                const e = document.getElementById('account');
+                e.setAttribute('data-maildesk-hidden', '');
+                return L.fingerprint(e);
+                """) as? [String: Any])
         #expect(print["label"] as? String == "")
         #expect((print["attrs"] as? [String])?.contains("data-maildesk-hidden") == false)
         #expect((print["attrs"] as? [String])?.contains("id") == false)
@@ -408,7 +436,8 @@ struct LocatorScoringTests {
 
     @Test func aThrowingSignalCountsAsNotHolding() async throws {
         let page = try await TestPage("<p id=a></p><p id=b></p>")
-        let value = try await page.run("""
+        let value = try await page.run(
+            """
             const r = L.pick([...document.querySelectorAll('p')], [
               { name: 'boom', weight: 9, test: () => { throw new Error('x'); } },
               { name: 'isA', weight: 3, test: e => e.id === 'a' },
@@ -503,8 +532,10 @@ struct PagerButtonsTests {
     @Test(arguments: [("이전 결과", "다음 결과"), ("다음", "이전")])
     func koreanLabelsDontDecideWhichIsOlder(left: String, right: String) async throws {
         var list = MailList()
-        list.range = #"<div role="button" id="range" aria-label="메일 더보기" style="width:110px;height:32px"><span>1–50</span></div>"#
-        list.newer = #"<div role="button" id="newer" aria-label="\#(left)" aria-disabled="true" style="width:32px;height:32px"></div>"#
+        list.range =
+            #"<div role="button" id="range" aria-label="메일 더보기" style="width:110px;height:32px"><span>1–50</span></div>"#
+        list.newer =
+            #"<div role="button" id="newer" aria-label="\#(left)" aria-disabled="true" style="width:32px;height:32px"></div>"#
         list.older = #"<div role="button" id="older" aria-label="\#(right)" style="width:32px;height:32px"></div>"#
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
@@ -515,10 +546,13 @@ struct PagerButtonsTests {
     /// an icon button on its left and the range further on too, but another button between.
     @Test func theButtonAfterThePagerIsNotTheOlderButton() async throws {
         var list = MailList()
-        list.range = #"<div role="button" id="range" aria-label="메일 더보기" style="width:110px;height:32px"><span>1–50</span></div>"#
-        list.newer = #"<div role="button" id="newer" aria-label="이전 결과" aria-disabled="true" style="width:32px;height:32px"></div>"#
+        list.range =
+            #"<div role="button" id="range" aria-label="메일 더보기" style="width:110px;height:32px"><span>1–50</span></div>"#
+        list.newer =
+            #"<div role="button" id="newer" aria-label="이전 결과" aria-disabled="true" style="width:32px;height:32px"></div>"#
         list.older = #"<div role="button" id="older" aria-label="다음 결과" style="width:32px;height:32px"></div>"#
-        list.after = #"<div role="button" id="split" aria-label="분할 창 모드 전환" style="width:20px;height:20px"></div><div role="button" id="arrow" style="width:12px;height:20px"></div>"#
+        list.after =
+            #"<div role="button" id="split" aria-label="분할 창 모드 전환" style="width:20px;height:20px"></div><div role="button" id="arrow" style="width:12px;height:20px"></div>"#
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "older")
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
@@ -528,7 +562,8 @@ struct PagerButtonsTests {
     @Test func theRangesMenuButtonIsNotTheNewerButton() async throws {
         // Only one arrow beside the range's menu button: no pair, nothing to press.
         var list = MailList()
-        list.range = #"<div role="button" id="range" aria-label="More" style="width:110px;height:32px"><span>1–50</span></div>"#
+        list.range =
+            #"<div role="button" id="range" aria-label="More" style="width:110px;height:32px"><span>1–50</span></div>"#
         list.newer = ""
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "none")
@@ -537,7 +572,8 @@ struct PagerButtonsTests {
     @Test func aDisabledNewerButtonStillCounts() async throws {
         // The first page's newer button is disabled, not gone.
         var list = MailList()
-        list.newer = #"<div role="button" id="newer" aria-label="Newer" aria-disabled="true" style="width:32px;height:32px"></div>"#
+        list.newer =
+            #"<div role="button" id="newer" aria-label="Newer" aria-disabled="true" style="width:32px;height:32px"></div>"#
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.newer") == "newer")
         #expect(try await page.run("return L.isDisabled(L.pagerButtons(null).found.newer)") as? Bool == true)
@@ -568,7 +604,8 @@ struct PagerButtonsTests {
 
     @Test func twoPagersAreAmbiguous() async throws {
         var list = MailList()
-        list.extra = #"<div style="display:flex;gap:4px"><span>1–20 of 40</span><div role="button" id="newer2" aria-label="Newer" style="width:32px;height:32px"></div><div role="button" id="older2" aria-label="Older" style="width:32px;height:32px"></div></div>"#
+        list.extra =
+            #"<div style="display:flex;gap:4px"><span>1–20 of 40</span><div role="button" id="newer2" aria-label="Newer" style="width:32px;height:32px"></div><div role="button" id="older2" aria-label="Older" style="width:32px;height:32px"></div></div>"#
         let page = try await TestPage(list.html)
         #expect(try await page.found("L.pagerButtons(null)", element: "r.found.older") == "ambiguous")
     }
@@ -588,7 +625,8 @@ struct SelectAllBoxTests {
         """
     }
 
-    private let box = #"<div role="button" aria-label="Select" aria-haspopup="true"><span role="checkbox" id="all" style="display:block;width:20px;height:20px"></span></div>"#
+    private let box =
+        #"<div role="button" aria-label="Select" aria-haspopup="true"><span role="checkbox" id="all" style="display:block;width:20px;height:20px"></span></div>"#
 
     @Test func findsGmailsCheckboxNotARows() async throws {
         let page = try await TestPage(list(toolbar: box))
@@ -608,21 +646,28 @@ struct SelectAllBoxTests {
 
     @Test func aLoneCheckboxElsewhereIsNotTaken() async throws {
         // No Select button, no label, on the right: not enough to press.
-        let page = try await TestPage(list(toolbar: #"<div style="flex:1"></div><span role="checkbox" id="other" style="display:block;width:20px;height:20px"></span>"#))
+        let page = try await TestPage(
+            list(
+                toolbar:
+                    #"<div style="flex:1"></div><span role="checkbox" id="other" style="display:block;width:20px;height:20px"></span>"#
+            ))
         #expect(try await page.found("L.selectAllBox()") == "none")
     }
 
     @Test func twoLikeItAreAmbiguous() async throws {
-        let page = try await TestPage(list(toolbar: box + box.replacingOccurrences(of: #"id="all""#, with: #"id="all2""#)))
+        let page = try await TestPage(
+            list(toolbar: box + box.replacingOccurrences(of: #"id="all""#, with: #"id="all2""#)))
         #expect(try await page.found("L.selectAllBox()") == "ambiguous")
     }
 
     @Test func countsTheRowsTicked() async throws {
         let page = try await TestPage(list(toolbar: box))
-        let counts = try await page.run("""
-            document.getElementById('row').setAttribute('aria-checked', 'true');
-            const c = L.rowChecks(L.mailList()); return [c.all, c.ticked];
-            """) as? [Int]
+        let counts =
+            try await page.run(
+                """
+                document.getElementById('row').setAttribute('aria-checked', 'true');
+                const c = L.rowChecks(L.mailList()); return [c.all, c.ticked];
+                """) as? [Int]
         #expect(counts == [1, 1])
     }
 }
@@ -649,16 +694,21 @@ struct ReadButtonTests {
     }
 
     @Test func findsReadAndUnreadByActAndLabel() async throws {
-        let html = page(toolbar: button("read", act: "1", label: "Mark as read") + button("unread", act: "2", label: "Mark as unread"))
+        let html = page(
+            toolbar: button("read", act: "1", label: "Mark as read")
+                + button("unread", act: "2", label: "Mark as unread"))
         let loaded = try await TestPage(html)
         #expect(try await loaded.found("L.readButton(true)") == "read")
         #expect(try await loaded.found("L.readButton(false)") == "unread")
     }
 
-    @Test(arguments: [("읽음으로 표시", "읽지 않음으로 표시"), ("Als gelesen markieren", "Als ungelesen markieren"),
-                      ("Marquer comme lu", "Marquer comme non lu")])
+    @Test(arguments: [
+        ("읽음으로 표시", "읽지 않음으로 표시"), ("Als gelesen markieren", "Als ungelesen markieren"),
+        ("Marquer comme lu", "Marquer comme non lu"),
+    ])
     func tellsReadFromUnreadByLabelAlone(read: String, unread: String) async throws {
-        let loaded = try await TestPage(page(toolbar: button("read", act: nil, label: read) + button("unread", act: nil, label: unread)))
+        let loaded = try await TestPage(
+            page(toolbar: button("read", act: nil, label: read) + button("unread", act: nil, label: unread)))
         #expect(try await loaded.found("L.readButton(true)") == "read")
         #expect(try await loaded.found("L.readButton(false)") == "unread")
     }
@@ -690,7 +740,8 @@ struct SearchFieldTests {
           <form role="search"><input id="q" name="q" aria-label="Search mail" style="width:400px;height:30px"></form>
         </header>
         """#
-    private let compose = #"<div role="main"><form><input id="to" name="to" aria-label="To" style="width:300px"><input id="subject" placeholder="Search terms" style="width:300px"></form></div>"#
+    private let compose =
+        #"<div role="main"><form><input id="to" name="to" aria-label="To" style="width:300px"><input id="subject" placeholder="Search terms" style="width:300px"></form></div>"#
 
     @Test func findsGmailsSearchField() async throws {
         let page = try await TestPage(header + compose)
@@ -724,10 +775,12 @@ struct PagerRangeTests {
     ])
     func rangesAreReadByTheDash(text: String, expected: String) async throws {
         let page = try await TestPage("<div></div>")
-        let read = try await page.run("""
-            const n = L.rangeNumbers(text);
-            return n ? [n.first, n.last, n.total === null ? '-' : n.total].join() : 'none';
-            """, ["text": text]) as? String
+        let read =
+            try await page.run(
+                """
+                const n = L.rangeNumbers(text);
+                return n ? [n.first, n.last, n.total === null ? '-' : n.total].join() : 'none';
+                """, ["text": text]) as? String
         #expect(read == expected)
     }
 
@@ -743,7 +796,8 @@ struct PagerRangeTests {
         let button = { (id: String, label: String?, width: Int, gap: Int, disabled: Bool) in
             #"<div role="button" id="\#(id)" \#(label.map { #"aria-label="\#($0)""# } ?? "") \#(disabled ? #"aria-disabled="true""# : "") class="T-I J-J5-Ji" style="flex:none;width:\#(width)px;height:20px;margin-left:\#(gap)px"></div>"#
         }
-        let row = #"<div role="button" id="range" aria-label="메일 더보기" style="flex:none;width:80px;height:36px"><span>41개 중 <span>1–41</span></span></div>"#
+        let row =
+            #"<div role="button" id="range" aria-label="메일 더보기" style="flex:none;width:80px;height:36px"><span>41개 중 <span>1–41</span></span></div>"#
             + button("newer", "다음", 20, 12, true) + button("older", "이전", 20, 20, true)
             + button("split", "분할 창 모드 전환", 20, 20, false) + button("arrow", nil, 20, 0, false)
             + button("ime", "입력 도구 선택", 20, 16, false)
@@ -759,11 +813,13 @@ struct PagerRangeTests {
     @Test func aRememberedButtonLikeItsNeighbourDoesntMisleadIt() async throws {
         let page = try await TestPage(sent)
         // Remembered from another view: as like the split pane toggle as can be.
-        let found = try await page.run("""
-            const remembered = L.fingerprint(document.getElementById('split'));
-            const r = L.pagerButtons(remembered);
-            return r.found ? [r.found.older.id, r.found.newer.id, L.isDisabled(r.found.newer)].join() : r.outcome;
-            """) as? String
+        let found =
+            try await page.run(
+                """
+                const remembered = L.fingerprint(document.getElementById('split'));
+                const r = L.pagerButtons(remembered);
+                return r.found ? [r.found.older.id, r.found.newer.id, L.isDisabled(r.found.newer)].join() : r.outcome;
+                """) as? String
         #expect(found == "older,newer,true")
     }
 }

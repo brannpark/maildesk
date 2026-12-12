@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -8,10 +9,13 @@ private let c = UUID()
 
 @MainActor
 struct AppCoordinatorTests {
-    private func world(_ ids: [UUID] = [a, b], last: UUID? = nil, themes: [UUID: Appearance] = [:],
-                       limit: Int = PagePool.defaultLimit) -> World {
-        World(accounts: ids.map { Account(id: $0, customName: "Name \(ids.firstIndex(of: $0)! + 1)") },
-              lastSelection: last, themes: themes, confirmed: Set(ids), pageLimit: limit)
+    private func world(
+        _ ids: [UUID] = [a, b], last: UUID? = nil, themes: [UUID: Appearance] = [:],
+        limit: Int = PagePool.defaultLimit
+    ) -> World {
+        World(
+            accounts: ids.map { Account(id: $0, customName: "Name \(ids.firstIndex(of: $0)! + 1)") },
+            lastSelection: last, themes: themes, confirmed: Set(ids), pageLimit: limit)
     }
 
     /// Waits for every task the coordinator started (that ends without the clock moving further).
@@ -95,10 +99,11 @@ struct AppCoordinatorTests {
         weak var released: AppCoordinator?
         var task: Task<Void, Never>?
         do {
-            let coordinator = AppCoordinator(accounts: world.accounts, pages: world.pages, unread: world.unread,
-                                             theme: world.theme, setup: world.setup, stores: world.stores,
-                                             windows: world.windows, dialogs: world.dialogs, links: world.links,
-                                             preferences: world.preferences, clock: world.clock, log: world.pageLog)
+            let coordinator = AppCoordinator(
+                accounts: world.accounts, pages: world.pages, unread: world.unread,
+                theme: world.theme, setup: world.setup, stores: world.stores,
+                windows: world.windows, dialogs: world.dialogs, links: world.links,
+                preferences: world.preferences, clock: world.clock, log: world.pageLog)
             released = coordinator
             coordinator.start()
             world.unread.stopPolling()

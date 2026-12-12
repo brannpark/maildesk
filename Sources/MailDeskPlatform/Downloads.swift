@@ -8,8 +8,10 @@ import WebKit
 final class Downloads: NSObject, WKDownloadDelegate {
     private var targets: [ObjectIdentifier: URL] = [:]
 
-    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
-                  suggestedFilename: String) async -> URL? {
+    func download(
+        _ download: WKDownload, decideDestinationUsing response: URLResponse,
+        suggestedFilename: String
+    ) async -> URL? {
         let folder = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
         let name = DownloadName.free(
             DownloadName.sanitized(suggestedFilename),

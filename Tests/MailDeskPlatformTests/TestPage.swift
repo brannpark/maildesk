@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 import WebKit
+
 @testable import MailDeskPlatform
 
 /// A made-up page in a WKWebView, at a mail.google.com address (nothing is fetched: the HTML is
@@ -17,8 +18,9 @@ final class TestPage {
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(messages, contentWorld: .gmailNav, name: Scripts.gmailNavHandler)
         if let userScript {
-            configuration.userContentController.addUserScript(WKUserScript(
-                source: userScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .gmailNav))
+            configuration.userContentController.addUserScript(
+                WKUserScript(
+                    source: userScript, injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .gmailNav))
         }
         webView = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: height), configuration: configuration)
         let html = """
@@ -42,7 +44,8 @@ final class TestPage {
     /// The id of the element a locator call found, or its outcome when it found none
     /// ("none" or "ambiguous"). `call` is an expression on `L` giving a pick result.
     func found(_ call: String, element: String = "r.found", _ arguments: [String: Any] = [:]) async throws -> String {
-        let value = try await run("""
+        let value = try await run(
+            """
             const r = \(call);
             return r.found ? (\(element)).id || '(no id)' : r.outcome;
             """, arguments)
@@ -76,9 +79,12 @@ final class MessageRecorder: NSObject, WKScriptMessageHandler {
 /// Gmail's header: menu button, logo, search, Support, Settings, apps and account buttons.
 /// Each part can be changed the way a Gmail update might change it.
 struct Header {
-    var menuButton = #"<div role="button" id="menu" data-ogmb aria-expanded="true" aria-label="Main menu" class="gb_Ic" style="width:48px;height:48px"></div>"#
-    var support = #"<a role="button" id="support" aria-label="Support" aria-haspopup="true" aria-controls="sup" class="zo" style="width:40px;height:40px"></a>"#
-    var settings = #"<a role="button" id="gear" aria-label="Settings" data-tooltip="Settings" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
+    var menuButton =
+        #"<div role="button" id="menu" data-ogmb aria-expanded="true" aria-label="Main menu" class="gb_Ic" style="width:48px;height:48px"></div>"#
+    var support =
+        #"<a role="button" id="support" aria-label="Support" aria-haspopup="true" aria-controls="sup" class="zo" style="width:40px;height:40px"></a>"#
+    var settings =
+        #"<a role="button" id="gear" aria-label="Settings" data-tooltip="Settings" aria-haspopup="true" class="FH" style="width:40px;height:40px"></a>"#
     var extra = ""
 
     var html: String {
@@ -113,7 +119,8 @@ struct QuickSettings {
     var html: String {
         let radios = zip(labels, modes).enumerated().map { index, pair in
             let mode = pair.1.map { #" data-reading-pane-mode="\#($0)""# } ?? ""
-            return #"<label style="display:block"><input type="radio" id="pane\#(index)" name="\#(name)"\#(mode)\#(index == checked ? " checked" : "")>\#(pair.0)</label>"#
+            return
+                #"<label style="display:block"><input type="radio" id="pane\#(index)" name="\#(name)"\#(mode)\#(index == checked ? " checked" : "")>\#(pair.0)</label>"#
         }.joined()
         return #"<div role="menu" style="\#(style)"><div>\#(heading)</div>\#(radios)\#(extra)</div>"#
     }
@@ -133,16 +140,16 @@ struct NotificationSettings {
             #"<input type="radio" id="n\#(index)" name="\#(name)" value="\#(pair.0)"\#(index == checked ? " checked" : "")><label for="n\#(index)">\#(pair.1)</label><br>"#
         }.joined()
         return #"""
-        <div role="main" style="\#(style)"><table>
-          <tr><td>Language:</td><td><select><option>English</option></select></td></tr>
-          <tr><td>Keyboard shortcuts:</td><td>
-            <input type="radio" id="k0" name="bx_hs" value="0"><label for="k0">Keyboard shortcuts off</label>
-            <input type="radio" id="k1" name="bx_hs" value="1" checked><label for="k1">Keyboard shortcuts on</label></td></tr>
-          <tr><td>\#(rowLabel)</td><td>\#(radios)</td></tr>
-          <tr><td>Conversation view:</td><td>
-            <input type="radio" id="c0" name="bx_vmb" value="0" checked><label for="c0">Conversation view on</label>
-            <input type="radio" id="c1" name="bx_vmb" value="1"><label for="c1">Conversation view off</label></td></tr>
-        </table></div>
-        """#
+            <div role="main" style="\#(style)"><table>
+              <tr><td>Language:</td><td><select><option>English</option></select></td></tr>
+              <tr><td>Keyboard shortcuts:</td><td>
+                <input type="radio" id="k0" name="bx_hs" value="0"><label for="k0">Keyboard shortcuts off</label>
+                <input type="radio" id="k1" name="bx_hs" value="1" checked><label for="k1">Keyboard shortcuts on</label></td></tr>
+              <tr><td>\#(rowLabel)</td><td>\#(radios)</td></tr>
+              <tr><td>Conversation view:</td><td>
+                <input type="radio" id="c0" name="bx_vmb" value="0" checked><label for="c0">Conversation view on</label>
+                <input type="radio" id="c1" name="bx_vmb" value="1"><label for="c1">Conversation view off</label></td></tr>
+            </table></div>
+            """#
     }
 }

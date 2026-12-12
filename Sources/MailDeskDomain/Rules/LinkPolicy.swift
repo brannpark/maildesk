@@ -52,10 +52,11 @@ public enum LinkPolicy {
     /// isn't a web address is opened as it is.
     public static func outsideTarget(for url: URL) -> URL {
         guard let host = url.host()?.lowercased(), host == "google.com" || host.hasSuffix(".google.com"),
-              url.path() == "/url",
-              let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
-              let inner = items.first(where: { $0.name == "q" || $0.name == "url" })?.value,
-              let target = URL(string: inner), isWeb(target), target.host() != nil else { return url }
+            url.path() == "/url",
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+            let inner = items.first(where: { $0.name == "q" || $0.name == "url" })?.value,
+            let target = URL(string: inner), isWeb(target), target.host() != nil
+        else { return url }
         return target
     }
 
@@ -81,7 +82,8 @@ public enum GmailLinks {
             URLQueryItem(name: "tf", value: "1"),
         ]
         if let mailto, mailto.scheme?.lowercased() == "mailto",
-           let link = URLComponents(url: mailto, resolvingAgainstBaseURL: false) {
+            let link = URLComponents(url: mailto, resolvingAgainstBaseURL: false)
+        {
             var recipients: [String] = []
             let path = link.path.trimmingCharacters(in: .whitespaces)
             if !path.isEmpty { recipients.append(path) }

@@ -52,8 +52,10 @@ public struct GmailMenuSnapshot: Equatable, Sendable {
     /// The mail list's pages; nil when no paged list is shown (a conversation, settings).
     public var pager: GmailPager?
 
-    public init(status: Status = .pending, items: [Item] = [], current: String = "#inbox",
-                language: String = "", readingPane: ReadingPane? = nil, pager: GmailPager? = nil) {
+    public init(
+        status: Status = .pending, items: [Item] = [], current: String = "#inbox",
+        language: String = "", readingPane: ReadingPane? = nil, pager: GmailPager? = nil
+    ) {
         self.status = status
         self.items = items
         self.current = current

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import MailDeskDomain
 
 private let a = UUID()
@@ -9,8 +10,9 @@ private let c = UUID()
 @MainActor
 struct NotificationSetupTests {
     private func world(_ ids: [UUID] = [a, b], confirmed: Set<UUID> = []) -> World {
-        World(accounts: ids.map { Account(id: $0, customName: "Account \($0 == a ? "A" : $0 == b ? "B" : "C")") },
-              confirmed: confirmed)
+        World(
+            accounts: ids.map { Account(id: $0, customName: "Account \($0 == a ? "A" : $0 == b ? "B" : "C")") },
+            confirmed: confirmed)
     }
 
     // MARK: macOS
@@ -77,8 +79,11 @@ struct NotificationSetupTests {
         #expect(world.confirmations.confirmed == [a, b])
         #expect(!world.setup.checking)
         #expect(world.setup.needsAttention)
-        #expect(world.log.notes == ["Account 1: reading Gmail's notification setting",
-                                    "Account 3: reading Gmail's notification setting"])
+        #expect(
+            world.log.notes == [
+                "Account 1: reading Gmail's notification setting",
+                "Account 3: reading Gmail's notification setting",
+            ])
     }
 
     @Test func turningOnAndOffUpdatesBoth() async {
