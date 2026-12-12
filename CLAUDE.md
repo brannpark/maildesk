@@ -177,9 +177,16 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 `MainWindowViewModel` (title, theme, toolbar and menu actions, Account menu), `SidebarViewModel`
 (rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `NotificationSetupViewModel`,
 `SettingsViewModel`, `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
-`SpinnerArc`, icons). The sidebar is one flat `List` (a DisclosureGroup coming and going inside
-it lays out badly); selection changes count only from a click or key press (`byUser`), because
-the List moves its selection by itself when rows change.
+`SpinnerArc`, icons). The sidebar's `AccountGroup`s: each account with its folders (listed for
+every account whose page has Gmail's menu in the sidebar, unfolded for the selected one only;
+folder items carry their account). The view draws the selected account as a `DisclosureGroup`
+and keeps its own copy of what is unfolded, changed inside `withAnimation`: a sidebar `List`
+animates rows only that way (rows inserted into a flat list, or a custom disclosure style, jump),
+and an account folding away stays a group until it has folded. Rows added to a group already
+unfolded jump too, and the folders first appear (the system ones) with the menu's status, its
+labels a moment later: a group unfolds once its folders have held still for 0.5 s (2 s at most). Selection changes count only
+from a click or key press (`byUser`), because the List moves its selection by itself when rows
+change.
 
 ### Platform (`Sources/MailDeskPlatform/`)
 

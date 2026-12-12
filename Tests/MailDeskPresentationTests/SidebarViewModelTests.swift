@@ -25,11 +25,12 @@ struct SidebarViewModelTests {
     }
 
     private func accountRows(_ model: SidebarViewModel) -> [SidebarViewModel.AccountRow] {
-        model.rows.compactMap { if case .account(let row) = $0 { row } else { nil } }
+        model.groups.map(\.account)
     }
 
+    /// The folders shown: those of the unfolded account.
     private func mailboxRows(_ model: SidebarViewModel) -> [SidebarViewModel.MailboxRow] {
-        model.rows.compactMap { if case .mailbox(let row) = $0 { row } else { nil } }
+        model.groups.filter(\.isExpanded).flatMap(\.folders)
     }
 
     /// The selected account `a` with its page and Gmail's menu in the sidebar.
@@ -45,7 +46,7 @@ struct SidebarViewModelTests {
 
     @Test func noAccountsNoRows() {
         let (model, _) = make([])
-        #expect(model.rows.isEmpty)
+        #expect(model.groups.isEmpty)
         #expect(model.totalUnread == nil)
         #expect(model.selection == nil)
     }
@@ -63,8 +64,9 @@ struct SidebarViewModelTests {
         #expect(rows.map(\.isBold) == [false, false, false])
         #expect(rows.map(\.isAwaitingAddress) == [false, false, false])
         #expect(rows.map(\.menuUnavailableReason) == [nil, nil, nil])
-        #expect(rows.map(\.hasFolders) == [false, false, false])
-        #expect(rows.map(\.foldersCollapsed) == [false, false, false])
+        #expect(model.groups.map(\.isFoldable) == [false, false, false])
+        #expect(model.groups.map(\.isExpanded) == [false, false, false])
+        #expect(model.groups.allSatisfy { $0.folders.isEmpty })
         #expect(rows.map(\.canMoveUp) == [false, true, true])
         #expect(rows.map(\.canMoveDown) == [true, true, false])
     }
@@ -85,15 +87,19 @@ struct SidebarViewModelTests {
         #expect(accountRows(model)[1].name == "new")
     }
 
-    @Test func rowIdsAndItems() {
-        let (model, _, _) = withFolders()
-        let rows = model.rows
-        #expect(rows.first?.id == "account-\(a)")
-        #expect(rows.first?.item == .account(a))
-        #expect(rows[1].id == "mailbox-\(a)-#inbox")
-        #expect(rows[1].item == .mailbox("#inbox"))
-        // Ids are unique, as the List needs.
-        #expect(Set(rows.map(\.id)).count == rows.count)
+    @Test func groupIdsAndItems() {
+        let (model, world, _) = withFolders()
+        world.pages.openPage(for: b)
+        world.menuActive(b)
+        let groups = model.groups
+        #expect(groups.map(\.id) == [a, b, c])
+        let inbox = groups[0].folders[0]
+        #expect(inbox.id == "\(a)-#inbox")
+        #expect(inbox.item == .mailbox(a, "#inbox"))
+        // Two accounts' folders are told apart, as the List needs while one folds away.
+        #expect(groups[1].folders[0].item == .mailbox(b, "#inbox"))
+        let ids = groups.flatMap { $0.folders.map(\.id) }
+        #expect(Set(ids).count == ids.count)
     }
 
     // MARK: Unread counts
@@ -129,14 +135,11 @@ struct SidebarViewModelTests {
             item("#inbox", name: "Inbox", count: 4), item("#category/social", name: "Social", count: 20_000),
             item("#label/Work", count: 1), item("#label/Work/Old", hash: "#label/Work%2FOld"),
         ])
-        let rows = model.rows
         let folders = mailboxRows(model)
-        #expect(rows.count == 3 + folders.count)
-        #expect(rows[0].item == .account(a))
+        #expect(model.groups[0].isExpanded)
+        #expect(model.groups[0].isFoldable)
         #expect(folders.map(\.key) == systemKeys + ["#category/social", "#label/Work", "#label/Work/Old"])
         #expect(folders.allSatisfy { $0.account == a })
-        // Right below the selected account, before the others.
-        #expect(rows[folders.count + 1].item == .account(b))
         let byKey = Dictionary(uniqueKeysWithValues: folders.map { ($0.key, $0) })
         #expect(byKey["#inbox"]?.unread == "4")
         #expect(byKey["#inbox"]?.icon == "tray")
@@ -147,9 +150,6 @@ struct SidebarViewModelTests {
         #expect(byKey["#label/Work/Old"]?.depth == 1)
         #expect(byKey["#label/Work/Old"]?.name == "Old")
         #expect(byKey["#label/Work/Old"]?.id == "\(a)-#label/Work/Old")
-        let row = accountRows(model)[0]
-        #expect(row.hasFolders)
-        #expect(!row.foldersCollapsed)
     }
 
     @Test(arguments: [GmailMenuSnapshot.Status.pending, .disabled, .unavailable("no menu")])
@@ -160,8 +160,8 @@ struct SidebarViewModelTests {
             $0.apply(items: [item("#inbox")], current: "#inbox", language: "en")
             $0.apply(status: status)
         }
-        #expect(mailboxRows(model).isEmpty)
-        #expect(!accountRows(model)[0].hasFolders)
+        #expect(model.groups[0].folders.isEmpty)
+        #expect(!model.groups[0].isFoldable)
         #expect(model.selection == .account(a))
     }
 
@@ -169,19 +169,23 @@ struct SidebarViewModelTests {
         let (model, world) = make()
         // A menu reported for an account without a page is dropped.
         world.menuActive(a)
-        #expect(mailboxRows(model).isEmpty)
+        #expect(model.groups[0].folders.isEmpty)
     }
 
+    /// Other accounts list their folders (so they can fold away) but never unfold.
     @Test func otherAccountsNeverUnfold() {
         let (model, world, _) = withFolders()
         world.pages.openPage(for: b)
         world.menuActive(b)
         #expect(Set(mailboxRows(model).map(\.account)) == [a])
-        #expect(accountRows(model).map(\.hasFolders) == [true, false, false])
-        // b selected: its folders, not a's.
+        #expect(model.groups.map(\.isFoldable) == [true, false, false])
+        #expect(model.groups[1].folders.count == systemKeys.count)
+        // b selected: its folders unfold, a's stay listed, folded.
         world.accounts.select(b)
         #expect(Set(mailboxRows(model).map(\.account)) == [b])
-        #expect(accountRows(model).map(\.hasFolders) == [false, true, false])
+        #expect(model.groups.map(\.isFoldable) == [false, true, false])
+        #expect(model.groups.map(\.isExpanded) == [false, true, false])
+        #expect(model.groups[0].folders.count == systemKeys.count)
     }
 
     @Test func unavailableReasonOnlyForTheSelectedAccount() {
@@ -197,33 +201,39 @@ struct SidebarViewModelTests {
 
     @Test func foldersCollapseAndExpand() {
         let (model, _, _) = withFolders()
-        model.toggleFolders(of: a)
+        model.showFolders(false, of: a)
+        model.showFolders(false, of: a)
         #expect(model.collapsed == [a])
         #expect(mailboxRows(model).isEmpty)
-        #expect(accountRows(model)[0].hasFolders)
-        #expect(accountRows(model)[0].foldersCollapsed)
-        model.toggleFolders(of: a)
+        // Folded by the user, it keeps its triangle.
+        #expect(model.groups[0].isFoldable)
+        #expect(!model.groups[0].isExpanded)
+        model.showFolders(true, of: a)
         #expect(model.collapsed.isEmpty)
         #expect(mailboxRows(model).count == systemKeys.count)
     }
 
-    @Test func collapsingAnAccountWithoutFoldersShowsNoChevron() {
-        let (model, _, _) = withFolders()
-        model.toggleFolders(of: b)
-        model.toggleFolders(of: UUID())
+    @Test func foldingAnAccountWithoutFoldersIsRemembered() {
+        let (model, world, _) = withFolders()
+        model.showFolders(false, of: b)
+        model.showFolders(false, of: UUID())
         #expect(mailboxRows(model).count == systemKeys.count)
-        // The fold is remembered for when b's menu is in the sidebar; until then no chevron.
-        #expect(!accountRows(model)[1].hasFolders)
-        #expect(accountRows(model)[1].foldersCollapsed)
+        #expect(!model.groups[1].isFoldable)
+        // Once b is selected with its menu in the sidebar, it stays folded.
+        world.accounts.select(b)
+        world.showSelected()
+        world.menuActive(b)
+        #expect(model.groups[1].isFoldable)
+        #expect(!model.groups[1].isExpanded)
     }
 
     // MARK: Selection
 
     @Test func selectionIsTheFolderOnScreen() {
         let (model, world, _) = withFolders([item("#label/A"), item("#label/A/B")], current: "#inbox/FMfcgz")
-        #expect(model.selection == .mailbox("#inbox"))
+        #expect(model.selection == .mailbox(a, "#inbox"))
         world.menuActive(a, items: [item("#label/A"), item("#label/A/B")], current: "#label/A/B/msg")
-        #expect(model.selection == .mailbox("#label/A/B"))
+        #expect(model.selection == .mailbox(a, "#label/A/B"))
         // Search and settings aren't folders: the account is highlighted.
         world.menuActive(a, current: "#search/hello")
         #expect(model.selection == .account(a))
@@ -241,7 +251,7 @@ struct SidebarViewModelTests {
     @Test func selectionChangesNotByTheUserAreIgnored() {
         let (model, world, page) = withFolders()
         model.select(.account(b), byUser: false)
-        model.select(.mailbox("#sent"), byUser: false)
+        model.select(.mailbox(a, "#sent"), byUser: false)
         model.select(nil, byUser: false)
         #expect(world.accounts.selectedID == a)
         #expect(page.calls == [.load(GmailLinks.inbox)])
@@ -286,28 +296,40 @@ struct SidebarViewModelTests {
 
     @Test func clickingAFolderOpensItsLink() {
         let (model, _, page) = withFolders([item("#label/My Label", hash: "#label/My+Label")])
-        model.select(.mailbox("#label/My Label"), byUser: true)
-        model.select(.mailbox("#trash"), byUser: true)
+        model.select(.mailbox(a, "#label/My Label"), byUser: true)
+        model.select(.mailbox(a, "#trash"), byUser: true)
         #expect(page.calls.suffix(2) == [.openMailbox("#label/My+Label"), .openMailbox("#trash")])
     }
 
     @Test func clickingAnUnknownFolderDoesNothing() {
         let (model, _, page) = withFolders()
-        model.select(.mailbox("#label/Gone"), byUser: true)
-        model.select(.mailbox(""), byUser: true)
+        model.select(.mailbox(a, "#label/Gone"), byUser: true)
+        model.select(.mailbox(a, ""), byUser: true)
         #expect(page.calls == [.load(GmailLinks.inbox)])
+    }
+
+    /// The folders of an account folding away are listed for a moment; clicks on them are ignored.
+    @Test func clickingAnotherAccountsFolderDoesNothing() {
+        let (model, world, page) = withFolders()
+        let other = world.pages.openPage(for: b) as! FakePage
+        world.menuActive(b)
+        model.select(.mailbox(b, "#sent"), byUser: true)
+        model.select(.mailbox(UUID(), "#sent"), byUser: true)
+        #expect(page.calls == [.load(GmailLinks.inbox)])
+        #expect(other.calls == [.load(GmailLinks.inbox)])
+        #expect(world.accounts.selectedID == a)
     }
 
     @Test func clickingAFolderWithoutGmailsMenuDoesNothing() {
         let (model, world) = make()
         let page = world.showSelected()!
-        model.select(.mailbox("#inbox"), byUser: true)
+        model.select(.mailbox(a, "#inbox"), byUser: true)
         #expect(page.calls == [.load(GmailLinks.inbox)])
     }
 
     @Test func clickingAFolderWithoutAccountsDoesNothing() {
         let (model, world) = make([])
-        model.select(.mailbox("#inbox"), byUser: true)
+        model.select(.mailbox(a, "#inbox"), byUser: true)
         model.select(.account(a), byUser: true)
         #expect(world.accounts.selectedID == nil)
         #expect(world.factory.made.isEmpty)
@@ -317,57 +339,27 @@ struct SidebarViewModelTests {
 
     @Test func dragMovesAccounts() {
         let (model, world) = make()
-        model.moveRows(from: [0], to: 3)
+        model.moveAccounts(from: [0], to: 3)
         #expect(world.accounts.list.ids == [b, c, a])
-        model.moveRows(from: [2], to: 0)
+        model.moveAccounts(from: [2], to: 0)
         #expect(world.accounts.list.ids == [a, b, c])
-        model.moveRows(from: [0, 2], to: 2)
+        model.moveAccounts(from: [0, 2], to: 2)
         #expect(world.accounts.list.ids == [b, a, c])
     }
 
-    @Test func dragCountsAccountsNotFolderRows() {
-        // Rows: a, its 10 folders, b, c.
+    /// Folders are inside their account's group: positions count accounts only.
+    @Test func dragWithFoldersShownCountsAccounts() {
         let (model, world, _) = withFolders()
-        let bRow = systemKeys.count + 1
-        #expect(model.rows[bRow].item == .account(b))
-        model.moveRows(from: [bRow], to: 0)
+        model.moveAccounts(from: [1], to: 0)
         #expect(world.accounts.list.ids == [b, a, c])
-    }
-
-    @Test func dragOfTheUnfoldedAccountPastItsFolders() {
-        let (model, world, _) = withFolders()
-        model.moveRows(from: [0], to: model.rows.count)
-        #expect(world.accounts.list.ids == [b, c, a])
-    }
-
-    @Test func dropAmongFoldersLandsAfterTheirAccount() {
-        let (model, world, _) = withFolders()
-        let cRow = systemKeys.count + 2
-        model.moveRows(from: [cRow], to: 4)
-        #expect(world.accounts.list.ids == [a, c, b])
-    }
-
-    @Test func draggingFolderRowsDoesNothing() {
-        let (model, world, _) = withFolders()
-        model.moveRows(from: [1, 2, 3], to: 0)
-        model.moveRows(from: IndexSet(1...systemKeys.count), to: model.rows.count)
-        #expect(world.accounts.list.ids == [a, b, c])
-        #expect(world.accountStore.saves.isEmpty)
-    }
-
-    @Test func draggingFoldersAlongWithAnAccountMovesOnlyTheAccount() {
-        let (model, world, _) = withFolders()
-        let cRow = systemKeys.count + 2
-        model.moveRows(from: [1, 2, cRow], to: 0)
-        #expect(world.accounts.list.ids == [c, a, b])
     }
 
     // IndexSet holds 0...Int.max - 1 only (it traps on others), so those are the extremes.
     @Test(arguments: [IndexSet(), [3], [99], [Int.max - 1], [5, 40]] as [IndexSet])
     func draggingRowsOutsideTheListDoesNothing(source: IndexSet) {
         let (model, world) = make()
-        model.moveRows(from: source, to: 0)
-        model.moveRows(from: source, to: 3)
+        model.moveAccounts(from: source, to: 0)
+        model.moveAccounts(from: source, to: 3)
         #expect(world.accounts.list.ids == [a, b, c])
         #expect(world.accountStore.saves.isEmpty)
     }
@@ -375,20 +367,20 @@ struct SidebarViewModelTests {
     @Test(arguments: [(-1, [c, a, b]), (Int.min, [c, a, b]), (99, [a, b, c]), (Int.max, [a, b, c])] as [(Int, [UUID])])
     func dropOutsideTheListIsClamped(destination: Int, expected: [UUID]) {
         let (model, world) = make()
-        model.moveRows(from: [2], to: destination)
+        model.moveAccounts(from: [2], to: destination)
         #expect(world.accounts.list.ids == expected)
     }
 
     @Test func dragWithoutAccountsDoesNothing() {
         let (model, world) = make([])
-        model.moveRows(from: [0], to: 0)
+        model.moveAccounts(from: [0], to: 0)
         #expect(world.accountStore.saves.isEmpty)
     }
 
     @Test func dropOntoItsOwnPlaceSavesNothing() {
         let (model, world) = make()
-        model.moveRows(from: [1], to: 1)
-        model.moveRows(from: [1], to: 2)
+        model.moveAccounts(from: [1], to: 1)
+        model.moveAccounts(from: [1], to: 2)
         #expect(world.accounts.list.ids == [a, b, c])
         #expect(world.accountStore.saves.isEmpty)
     }
@@ -539,7 +531,7 @@ struct SidebarViewModelTests {
         #expect(changes.count == 2)
         world.menuActive(a)
         #expect(changes.count == 3)
-        model.toggleFolders(of: a)
+        model.showFolders(false, of: a)
         #expect(changes.count == 4)
         model.beginRename(a)
         #expect(changes.count == 5)

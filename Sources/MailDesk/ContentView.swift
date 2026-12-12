@@ -148,14 +148,32 @@ struct ReadingPaneControl: View {
 struct AccountSidebar: View {
     @ObservedObject var model: SidebarViewModel
     @State private var newName = ""
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Accounts drawn as a disclosure group (unfolded, or folding away), and those unfolded.
+    /// The model's changes (a selection, Gmail's menu arriving) come outside any animation, and
+    /// a sidebar List animates rows only through a disclosure group expanding inside
+    /// `withAnimation`: rows inserted or removed in a flat list, or by a custom style, just jump.
+    /// So the view keeps its own copy and moves it with an animation.
+    @State private var grouped: Set<UUID> = []
+    @State private var expanded: Set<UUID> = []
+    /// Rows added to a group already unfolded don't animate either, and Gmail's menu reports
+    /// its system folders first and the labels a moment later. So a group unfolds once its
+    /// folders have held still for `settle` (at most `longestWait` after it was due).
+    @State private var folderCounts: [UUID: Int] = [:]
+    @State private var foldersChanged: [UUID: Date] = [:]
+    @State private var dueSince: [UUID: Date] = [:]
+    @State private var recheck: Task<Void, Never>?
+    private static let settle: TimeInterval = 0.5
+    private static let longestWait: TimeInterval = 2
 
     var body: some View {
+        let groups = model.groups
         List(selection: selection) {
             Section {
-                ForEach(model.rows) { row in
-                    rowView(row)
+                ForEach(groups) { group in
+                    groupView(group)
                 }
-                .onMove { model.moveRows(from: $0, to: $1) }
+                .onMove { model.moveAccounts(from: $0, to: $1) }
             } header: {
                 HStack {
                     Text("Accounts")
@@ -169,6 +187,13 @@ struct AccountSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .onAppear { follow(groups, animated: false) }
+        .onChange(of: groups.map { "\($0.id)\($0.isFoldable)\($0.isExpanded)" }) {
+            follow(model.groups, animated: !reduceMotion)
+        }
+        .onChange(of: groups.map { "\($0.id):\($0.folders.count)" }) {
+            follow(model.groups, animated: !reduceMotion)
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             HStack {
                 Button {
@@ -208,17 +233,76 @@ struct AccountSidebar: View {
         })
     }
 
+    /// Unfolds what the model unfolds. An account that is no longer foldable (another one was
+    /// selected) is still drawn as a group until it has folded, then becomes a plain row again,
+    /// without the disclosure triangle.
+    private func follow(_ groups: [SidebarViewModel.AccountGroup], animated: Bool) {
+        // Noted here, not only on the count's own change: the two onChange calls come in either
+        // order, and the folders first appear with the menu's status, before its items.
+        let now = Date()
+        for group in groups where folderCounts[group.id] != group.folders.count {
+            folderCounts[group.id] = group.folders.count
+            foldersChanged[group.id] = now
+        }
+        let foldable = Set(groups.filter(\.isFoldable).map(\.id))
+        var target = Set(groups.filter(\.isExpanded).map(\.id))
+        guard animated else {
+            grouped = foldable
+            expanded = target
+            return
+        }
+        // Groups about to unfold whose folders are still arriving wait a little.
+        dueSince = dueSince.filter { target.contains($0.key) && !expanded.contains($0.key) }
+        var wait: TimeInterval = 0
+        for id in target.subtracting(expanded) {
+            let due = dueSince[id] ?? now
+            dueSince[id] = due
+            let still = Self.settle - now.timeIntervalSince(foldersChanged[id] ?? .distantPast)
+            let left = min(still, Self.longestWait - now.timeIntervalSince(due))
+            if left > 0 {
+                target.remove(id)
+                wait = max(wait, left)
+            }
+        }
+        recheck?.cancel()
+        if wait > 0 {
+            recheck = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled else { return }
+                follow(model.groups, animated: !reduceMotion)
+            }
+        }
+        grouped.formUnion(foldable)
+        withAnimation {
+            expanded = target
+        } completion: {
+            // Read again: the selection may have moved on meanwhile.
+            let keep = Set(model.groups.filter(\.isFoldable).map(\.id))
+            grouped = grouped.filter { keep.contains($0) || expanded.contains($0) }
+        }
+    }
+
     @ViewBuilder
-    private func rowView(_ row: SidebarViewModel.Row) -> some View {
-        switch row {
-        case .account(let account):
-            accountRow(account)
-                .tag(row.item)
-                .contextMenu { menu(for: account) }
-        case .mailbox(let mailbox):
-            mailboxRow(mailbox)
-                .tag(row.item)
-                .moveDisabled(true)
+    private func groupView(_ group: SidebarViewModel.AccountGroup) -> some View {
+        if grouped.contains(group.id) {
+            DisclosureGroup(isExpanded: Binding(
+                get: { expanded.contains(group.id) },
+                set: { model.showFolders($0, of: group.id) }
+            )) {
+                ForEach(group.folders) { folder in
+                    mailboxRow(folder)
+                        .tag(folder.item)
+                        .moveDisabled(true)
+                }
+            } label: {
+                accountRow(group.account)
+                    .tag(SidebarItem.account(group.id))
+                    .contextMenu { menu(for: group.account) }
+            }
+        } else {
+            accountRow(group.account)
+                .tag(SidebarItem.account(group.id))
+                .contextMenu { menu(for: group.account) }
         }
     }
 
@@ -284,20 +368,6 @@ struct AccountSidebar: View {
                 }
             }
             Spacer(minLength: 4)
-            if row.hasFolders {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { model.toggleFolders(of: row.id) }
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .rotationEffect(.degrees(row.foldersCollapsed ? -90 : 0))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 18, height: 18)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help(row.foldersCollapsed ? "Show Folders" : "Hide Folders")
-            }
             UnreadBadge(text: row.unread)
         }
         .padding(.vertical, 3)
@@ -318,9 +388,9 @@ struct AccountSidebar: View {
     }
 }
 
-/// An unread count at a sidebar row's trailing edge. Drawn here rather than with `.badge`: the
-/// account row also has the folders chevron, and a `.badge` leaves no way to know its width and
-/// put the chevron beside it. Folder rows use it too, so all counts line up and look the same.
+/// An unread count at a sidebar row's trailing edge. Drawn here rather than with `.badge`, so
+/// the counts of account rows (inside a disclosure group's label or not) and folder rows line up
+/// and look the same.
 struct UnreadBadge: View {
     let text: String?
 

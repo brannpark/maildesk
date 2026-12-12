@@ -2,10 +2,11 @@ import Combine
 import Foundation
 import MailDeskDomain
 
-/// A row in the sidebar: an account, or one of the selected account's Gmail folders.
+/// A row in the sidebar: an account, or one of an account's Gmail folders (keys repeat across
+/// accounts, and two accounts' folders are listed together while one folds away).
 public enum SidebarItem: Hashable {
     case account(UUID)
-    case mailbox(String)
+    case mailbox(UUID, String)
 }
 
 /// Mail-style sidebar: every account with its unread count, plus rename, sign out, move and
@@ -26,9 +27,6 @@ public final class SidebarViewModel: ObservableObject {
         public let isBold: Bool
         /// Gmail's menu couldn't be moved here; the reason, for the selected account only.
         public let menuUnavailableReason: String?
-        /// Whether the row has the folders chevron, and which way it points.
-        public let hasFolders: Bool
-        public let foldersCollapsed: Bool
         public let canMoveUp: Bool
         public let canMoveDown: Bool
     }
@@ -41,27 +39,20 @@ public final class SidebarViewModel: ObservableObject {
         public let unread: String?
         public let depth: Int
         public var id: String { "\(account)-\(key)" }
+        public var item: SidebarItem { .mailbox(account, key) }
     }
 
-    /// One flat list: each account, with the selected account's folders right below it.
-    /// (A DisclosureGroup that appears and disappears inside a sidebar List lays out badly.)
-    public enum Row: Identifiable, Equatable {
-        case account(AccountRow)
-        case mailbox(MailboxRow)
-
-        public var id: String {
-            switch self {
-            case .account(let row): "account-\(row.id)"
-            case .mailbox(let row): "mailbox-\(row.id)"
-            }
-        }
-
-        public var item: SidebarItem {
-            switch self {
-            case .account(let row): .account(row.id)
-            case .mailbox(let row): .mailbox(row.key)
-            }
-        }
+    /// An account and its Gmail folders. Only the selected account unfolds, but every account
+    /// whose page has Gmail's menu in the sidebar lists its folders, so the view can fold them
+    /// away when another account is selected instead of dropping them at once.
+    public struct AccountGroup: Identifiable, Equatable {
+        public let account: AccountRow
+        public let folders: [MailboxRow]
+        /// The selected account with folders: it has the disclosure triangle.
+        public let isFoldable: Bool
+        /// Unfolded: foldable, and not folded by the user.
+        public let isExpanded: Bool
+        public var id: UUID { account.id }
     }
 
     /// The rename sheet: which account, and what the field starts with.
@@ -89,28 +80,32 @@ public final class SidebarViewModel: ObservableObject {
 
     public var totalUnread: String? { UnreadText.total(coordinator.unread.tally.total) }
 
-    /// The selected account's folders, when Gmail's menu has been moved into the sidebar.
-    private func mailboxes(for id: UUID) -> [MailboxEntry]? {
-        guard id == accounts.selectedID, let snapshot = coordinator.pages.menus[id], snapshot.status == .active else {
-            return nil
-        }
+    /// An account's folders, when its page has moved Gmail's menu into the sidebar.
+    private func entries(for id: UUID) -> [MailboxEntry]? {
+        guard let snapshot = coordinator.pages.menus[id], snapshot.status == .active else { return nil }
         return MailboxCatalog.entries(from: snapshot.items, language: snapshot.language)
     }
 
-    public var rows: [Row] {
+    /// The selected account's folders: the only ones that can be clicked or highlighted.
+    private func mailboxes(for id: UUID) -> [MailboxEntry]? {
+        id == accounts.selectedID ? entries(for: id) : nil
+    }
+
+    public var groups: [AccountGroup] {
         let list = accounts.accounts
-        return list.enumerated().flatMap { index, account -> [Row] in
-            let entries = mailboxes(for: account.id)
-            let row = accountRow(account, index: index, count: list.count, hasFolders: entries != nil)
-            guard let entries, !collapsed.contains(account.id) else { return [.account(row)] }
-            return [.account(row)] + entries.map { entry in
-                .mailbox(MailboxRow(account: account.id, key: entry.key, name: entry.name, icon: entry.icon,
-                                    unread: UnreadText.badge(entry.count), depth: entry.depth))
+        return list.enumerated().map { index, account in
+            let folders = (entries(for: account.id) ?? []).map { entry in
+                MailboxRow(account: account.id, key: entry.key, name: entry.name, icon: entry.icon,
+                           unread: UnreadText.badge(entry.count), depth: entry.depth)
             }
+            let foldable = account.id == accounts.selectedID && !folders.isEmpty
+            return AccountGroup(
+                account: accountRow(account, index: index, count: list.count), folders: folders,
+                isFoldable: foldable, isExpanded: foldable && !collapsed.contains(account.id))
         }
     }
 
-    private func accountRow(_ account: Account, index: Int, count: Int, hasFolders: Bool) -> AccountRow {
+    private func accountRow(_ account: Account, index: Int, count: Int) -> AccountRow {
         let unread = coordinator.unread.tally.count(for: account.id)
         var reason: String?
         if account.id == accounts.selectedID, case .unavailable(let why) = coordinator.pages.menus[account.id]?.status {
@@ -122,7 +117,6 @@ public final class SidebarViewModel: ObservableObject {
             help: account.email ?? account.displayName,
             initial: AvatarStyle.initial(of: account.displayName), colorIndex: AvatarStyle.colorIndex(for: account.id),
             unread: UnreadText.badge(unread), isBold: unread > 0, menuUnavailableReason: reason,
-            hasFolders: hasFolders, foldersCollapsed: collapsed.contains(account.id),
             canMoveUp: index > 0, canMoveDown: index < count - 1)
     }
 
@@ -133,7 +127,7 @@ public final class SidebarViewModel: ObservableObject {
         guard let id = accounts.selectedID else { return nil }
         if let entries = mailboxes(for: id), let current = coordinator.pages.menus[id]?.current,
            let entry = MailboxCatalog.match(current, in: entries) {
-            return .mailbox(entry.key)
+            return .mailbox(id, entry.key)
         }
         return .account(id)
     }
@@ -152,33 +146,28 @@ public final class SidebarViewModel: ObservableObject {
             }
         case .account(let other):
             accounts.select(other)
-        case .mailbox(let key):
-            guard let id = accounts.selectedID, let entry = mailboxes(for: id)?.first(where: { $0.key == key }) else {
-                return
-            }
+        case .mailbox(let id, let key):
+            // Folders of an account folding away are still listed for a moment: not clickable.
+            guard let entry = mailboxes(for: id)?.first(where: { $0.key == key }) else { return }
             coordinator.pages.page(for: id)?.openMailbox(entry.hash)
         }
     }
 
     // MARK: Changes
 
-    public func toggleFolders(of id: UUID) {
-        if collapsed.contains(id) { collapsed.remove(id) } else { collapsed.insert(id) }
+    /// The disclosure triangle: the user unfolds or folds an account's folders (remembered,
+    /// also for an account whose folders aren't listed yet).
+    public func showFolders(_ shown: Bool, of id: UUID) {
+        if shown { collapsed.remove(id) } else { collapsed.insert(id) }
     }
 
-    /// Drags only move accounts; turns list positions into account positions. Rows outside the
-    /// list and folder rows are ignored.
-    public func moveRows(from source: IndexSet, to destination: Int) {
-        let rows = rows
-        let accountsBefore = { (index: Int) in
-            rows[..<min(max(index, 0), rows.count)].filter { if case .account = $0 { true } else { false } }.count
-        }
-        let moving = IndexSet(source.compactMap { index -> Int? in
-            guard rows.indices.contains(index), case .account = rows[index] else { return nil }
-            return accountsBefore(index)
-        })
+    /// Drags move accounts (folders stay with theirs). Positions outside the list are ignored or
+    /// clamped.
+    public func moveAccounts(from source: IndexSet, to destination: Int) {
+        let count = accounts.accounts.count
+        let moving = IndexSet(source.filter { $0 < count })
         guard !moving.isEmpty else { return }
-        accounts.move(fromOffsets: moving, toOffset: accountsBefore(destination))
+        accounts.move(fromOffsets: moving, toOffset: min(max(destination, 0), count))
     }
 
     public func moveUp(_ id: UUID) { accounts.move(id, by: -1) }
