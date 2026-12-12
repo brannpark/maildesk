@@ -17,18 +17,21 @@ public final class WebPlatform: GmailPageFactory, AppWindows {
     let elementMemory: PageElementMemory
     /// How the page locator fared, for when Gmail changes its markup.
     let pageLog: EventLog
+    /// Actions that didn't work and what the locator last found, for a problem report.
+    let problems: ProblemsInteractor
     let downloads = Downloads()
 
     private var open: [ObjectIdentifier: (session: WebSession, observer: NSObjectProtocol)] = [:]
     private var signIn: (session: WebSession, token: NSObjectProtocol)?
 
     public init(stores: WebKitDataStores, preferences: Preferences, clock: MailDeskDomain.Clock,
-                elementMemory: PageElementMemory, pageLog: EventLog) {
+                elementMemory: PageElementMemory, pageLog: EventLog, problems: ProblemsInteractor) {
         self.stores = stores
         self.preferences = preferences
         self.clock = clock
         self.elementMemory = elementMemory
         self.pageLog = pageLog
+        self.problems = problems
     }
 
     // MARK: GmailPageFactory

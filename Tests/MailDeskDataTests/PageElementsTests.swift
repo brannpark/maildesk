@@ -173,6 +173,13 @@ struct PageElementMessageTests {
         #expect(message?.logLine == "menuButton: \(outcome)")
     }
 
+    @Test(arguments: PageAction.allCases)
+    func aFailedActionCarriesItsReason(action: PageAction) {
+        let message = PageElementMessage.parse(["type": "actionFailed", "action": action.rawValue, "reason": "noEffect"])
+        #expect(message == .failed(action, reason: "noEffect"))
+        #expect(message?.logLine == "\(action.rawValue) didn't work: noEffect")
+    }
+
     @Test func oddSignalsAreDroppedAndCapped() {
         let longest = String(repeating: "b", count: 30)
         let odd: [Any] = ["ok", "", "two words", "x<y>", "é", "s1", 7, String(repeating: "a", count: 31), longest]
@@ -193,6 +200,13 @@ struct PageElementMessageTests {
         Raw(["type": "locate", "element": "menuButton", "outcome": "great"], "an unknown outcome"),
         Raw(["type": "tree", "element": "menuButton", "items": []], "a menu message"),
         Raw(["type": 1, "element": "menuButton"], "a numeric type"),
+        Raw(["type": "actionFailed", "reason": "notFound"], "a failure without action"),
+        Raw(["type": "actionFailed", "action": "deleteAll", "reason": "notFound"], "an unknown action"),
+        Raw(["type": "actionFailed", "action": "selectAll"], "a failure without reason"),
+        Raw(["type": "actionFailed", "action": "selectAll", "reason": "not found"], "a reason with a space"),
+        Raw(["type": "actionFailed", "action": "selectAll", "reason": "<b>"], "a reason with markup"),
+        Raw(["type": "actionFailed", "action": "selectAll", "reason": String(repeating: "a", count: 31)], "a long reason"),
+        Raw(["type": "actionFailed", "action": "selectAll", "reason": 3], "a numeric reason"),
     ])
     func whatIsNoElementMessageIsRefused(raw: Raw) {
         #expect(PageElementMessage.parse(raw.value) == nil)

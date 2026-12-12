@@ -48,6 +48,15 @@ extension WebSession {
             in: nil, in: .gmailNav, completionHandler: nil)
     }
 
+    /// Tab from the sidebar: the keyboard goes to the page, on the list's first conversation.
+    public func focusMailList() {
+        guard role == .main else { return }
+        webView.window?.makeFirstResponder(webView)
+        webView.callAsyncJavaScript(
+            "window.__mailDeskNav && window.__mailDeskNav.focusMailList()", arguments: [:],
+            in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
     /// Mail's ⇧⌘U: Gmail's "Mark as read" or "Mark as unread", whichever it offers.
     public func toggleRead() {
         guard role == .main else { return }
@@ -94,8 +103,13 @@ extension WebSession {
         // Popups share this configuration; only this session's own page describes its menu.
         guard source === webView, Self.isGmailMainFrame(frame) else { return }
         if let found = PageElementMessage.parse(body) {
-            if case .learned(let element, let fingerprint) = found {
+            switch found {
+            case .learned(let element, let fingerprint):
                 platform.elementMemory.remember(fingerprint, for: element)
+            case .located(let element, let outcome, let signals):
+                platform.problems.located(element, outcome: outcome.rawValue, signals: signals)
+            case .failed(let action, let reason):
+                platform.problems.actionFailed(action, reason: reason)
             }
             platform.pageLog.note(found.logLine)
             return

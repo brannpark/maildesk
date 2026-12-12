@@ -33,6 +33,7 @@ struct StorageAssembly: Assembly {
         try container.register(NotificationConfirmationStore.self) { _ in DefaultsConfirmationStore(defaults: defaults) }
         try container.register(Preferences.self) { _ in DefaultsPreferences(defaults: defaults) }
         try container.register(PageElementMemory.self) { _ in DefaultsPageElementMemory(defaults: defaults) }
+        try container.register(ProblemReportStore.self) { _ in DefaultsProblemReportStore(defaults: defaults) }
     }
 }
 
@@ -49,9 +50,11 @@ struct PlatformAssembly: Assembly {
         try container.register(WebsiteDataStores.self) { try $0.resolve(WebKitDataStores.self) }
         try container.register(WebPlatform.self) { r in
             WebPlatform(stores: try r.resolve(), preferences: try r.resolve(), clock: try r.resolve(),
-                        elementMemory: try r.resolve(), pageLog: try r.resolve(EventLog.self, name: "gmailPage"))
+                        elementMemory: try r.resolve(), pageLog: try r.resolve(EventLog.self, name: "gmailPage"),
+                        problems: try r.resolve())
         }
         try container.register(GmailPageFactory.self) { try $0.resolve(WebPlatform.self) }
+        try container.register(CrashWatch.self) { r in CrashWatch(problems: try r.resolve()) }
         try container.register(AppWindows.self) { try $0.resolve(WebPlatform.self) }
         try container.register(UserNotificationCenter.self) { _ in UserNotificationCenter() }
         try container.register(NoticeCenter.self) { try $0.resolve(UserNotificationCenter.self) }
@@ -72,6 +75,9 @@ struct PlatformAssembly: Assembly {
 /// The use cases, and the coordinator that ties them together.
 struct DomainAssembly: Assembly {
     func assemble(into container: Container) throws {
+        try container.register(ProblemsInteractor.self) { r in
+            ProblemsInteractor(store: try r.resolve(), version: AboutTheApp.current().version)
+        }
         try container.register(AccountsInteractor.self) { r in
             AccountsInteractor(store: try r.resolve(), clock: try r.resolve())
         }
@@ -125,6 +131,9 @@ struct PresentationAssembly: Assembly {
         try container.register(SidebarViewModel.self) { r in SidebarViewModel(coordinator: try r.resolve()) }
         try container.register(ReadingPaneViewModel.self) { r in ReadingPaneViewModel(coordinator: try r.resolve()) }
         try container.register(PagerViewModel.self) { r in PagerViewModel(coordinator: try r.resolve()) }
+        try container.register(ProblemReportViewModel.self) { r in
+            ProblemReportViewModel(problems: try r.resolve(), links: try r.resolve(), about: AboutTheApp.current())
+        }
         try container.register(NotificationSetupViewModel.self) { r in
             NotificationSetupViewModel(coordinator: try r.resolve())
         }

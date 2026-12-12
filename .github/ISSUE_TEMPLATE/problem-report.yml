@@ -1,0 +1,20 @@
+name: Problem report
+description: Something in MailDesk didn't work. Help › Report a Problem… fills this in.
+title: "[report] "
+labels: ["problem-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Before you submit:** when Gmail changes, everyone's MailDesk breaks the same way, and the same problem gets the same title.
+        If an [open problem report](https://github.com/brannpark/maildesk/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem-report) has this title, please add a 👍 or a comment there instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What did you do, and what did you expect? Please leave out addresses and mail.
+  - type: textarea
+    id: details
+    attributes:
+      label: Details from MailDesk
+      description: MailDesk's version, what didn't work and what it found in Gmail's page. Nothing about your accounts or mail.

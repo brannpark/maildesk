@@ -42,6 +42,22 @@ struct SidebarViewModelTests {
         return (model, world, page)
     }
 
+    // MARK: Tab
+
+    @Test func tabTakesTheKeyboardToTheSelectedAccountsPage() throws {
+        let (model, world) = make()
+        // No page yet: the key is left to the list.
+        #expect(model.focusPage() == false)
+        let page = try #require(world.showSelected())
+        #expect(model.focusPage() == true)
+        #expect(page.calls.last == .focusMailList)
+    }
+
+    @Test func withoutAnAccountTabIsLeftAlone() {
+        let (model, _) = make([])
+        #expect(model.focusPage() == false)
+    }
+
     // MARK: Account rows
 
     @Test func noAccountsNoRows() {

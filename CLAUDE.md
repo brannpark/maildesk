@@ -118,6 +118,16 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   `UnreadFeedSource`, `GmailSettingReader`, `NoticeCenter`, `DockBadge`, `LinkOpener`,
   `AppWindows`, `Dialogs`, `EventLog`, `PageElementMemory`. All `@MainActor`; time always comes from `Clock` (tests use
   a fake one).
+- **Problem report**: `ProblemsInteractor` keeps this run's `ActionFailure`s (what the page
+  script said didn't work), each element's last `ElementOutcome` (the locator's) and crashes
+  macOS described (`CrashSummary`, MetricKit, home folder paths cut); `ProblemReport` makes them
+  a new GitHub issue on the repository's form (`.github/ISSUE_TEMPLATE/problem-report.yml`,
+  label `problem-report`, asks to look for an open report first): the title is the problem's
+  signature (`[report] selectAll: notFound · 0.9.4`, sorted) so reports of one Gmail change
+  match; the details field is filled in through the address, cut to 6000 characters. Nothing is
+  sent: the browser shows the issue and the user submits it or not. No accounts, addresses,
+  folder names or mail in it. Signatures reported or dismissed are kept (`handledProblems`) and
+  not offered again until the app's version changes.
 - **Use cases**:
   - `AccountsInteractor`: list, selection (⌘1–9, ⌃Tab wraps), add after sign-in, rename, move,
     remove. A just-added account is in `awaitingAddress` until Gmail's title gives its address
@@ -163,7 +173,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, the Settings keys; the element
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, the Settings keys; the element
   fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
@@ -171,6 +181,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 - `PageMessages.swift`: the Gmail menu script's and the notification shim's messages, checked
   field by field (they come from a web page). `PageElements.swift`: the locator's messages
   (`learned` fingerprints, `locate` outcomes for the log) and the fingerprints' plist/JSON form.
+- `CrashDiagnostics.swift`: MetricKit's crash diagnostics JSON → `CrashSummary` (exception and
+  signal names, termination reason, the crashed thread's frames as "binary + offset").
 - `UnreadFeedClient.swift`: the feed request with that store's mail.google.com cookies attached by
   hand (no header injection), through `HTTPFetching`; only a 200 from mail.google.com counts.
   `ClientIdentity.userAgent`: Safari's (Google sign-in refuses WKWebView's).
@@ -178,7 +190,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Presentation (`Sources/MailDeskPresentation/`)
 
 `MainWindowViewModel` (title, theme, toolbar and menu actions, Account menu), `SidebarViewModel`
-(rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`,
+(rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`, `ProblemReportViewModel`,
 `SettingsViewModel`, `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
 `SpinnerArc`, icons). The sidebar's `AccountGroup`s: each account with its folders (listed for
 every account whose page has Gmail's menu in the sidebar, unfolded for the selected one only;
@@ -192,6 +204,8 @@ from a click or key press (`byUser`), because the List moves its selection by it
 change. ⌘1–9 also puts the keyboard in the sidebar (`sidebarFocusRequests` → `@FocusState`), on
 the folder shown (the Inbox by default). There ↑ ↓ only move an outline (the view's `cursor`,
 kept apart from the selection: selecting loads each folder passed) and Return opens the row.
+Tab goes on to the page, on the mail list's first conversation on screen (Gmail's rows take
+focus; `focusMailList`), or just the page where no list is shown.
 
 ### Platform (`Sources/MailDeskPlatform/`)
 
@@ -267,6 +281,10 @@ kept apart from the selection: selecting loads each folder passed) and Return op
     a "Newer mail" one (only for pages that exist); the script reports the pager (`pager`: Gmail's
     range text, which buttons can be pressed) for the toolbar's range and ‹ › and the View menu's
     ⌥⌘← / ⌥⌘→ (`PagerViewModel`, `GmailPage.turnPage`). All press Gmail's own buttons, found by
+    the address (`#inbox/p2`, `#search/…/p3`: Gmail's own buttons change it the same way, and it
+    doesn't depend on Gmail's markup; a conversation's, settings' or a bare `#label` aren't
+    paged); where the address doesn't turn the page (tried once per load), Gmail's buttons. Which
+    pages exist comes from those buttons, found by
     the locator (mostly by place: a pair of icon buttons above the list's scroll area with the
     "1–50 of n" on their left; labels count less, and Korean's aren't used: its inbox says
     이전 for older, its search results 이전 결과 for newer);
@@ -293,6 +311,9 @@ kept apart from the selection: selecting loads each folder passed) and Return op
     selected or open is unread), else "Mark as unread" (the locator's `readButton`: Gmail's
     `act` 1/2 or the label, not a row's hover buttons).
   - Navigation sets `location.hash`.
+  - **Actions that didn't work** (⌘A, Esc, a page, ⇧⌘U, ⌘F, the reading pane) are posted as
+    `actionFailed` (action and reason, the script's own words) for the problem report. Only
+    where something should have worked: ⇧⌘U with nothing ticked or open isn't one.
 - **`GmailSettingPage.swift`**: reads Gmail's "Desktop notifications": loads `#settings/general`
   in a hidden web view and reads the checked radio of the group the locator finds (Gmail's
   `sx_ten`; else values `^…`/`""`, the row's label and an "off" option); `""` (or the radio
@@ -300,6 +321,8 @@ kept apart from the selection: selecting loads each folder passed) and Return op
   signed out). A content rule list keeps that page from fetching images, media and fonts.
 - **`WebKitDataStores.swift`**: the stores. Before a web view has used a store since launch,
   `allCookies()` returns none, so its data records are listed first to make WebKit open it.
+- **`CrashWatch.swift`**: MetricKit subscriber; crash diagnostics delivered at a later launch go
+  to `ProblemsInteractor`. `AboutTheApp`: version, build and macOS for the report.
 - **`SystemAdapters.swift`**: clock, `os.Logger` (`EventLog`; accounts appear as their sidebar
   position; categories `notifications`, `unreadFeed`, `gmailPage`, `pages`), `MemoryPressureWatch`
   (macOS memory warnings → `memoryIsLow`), the feed's ephemeral `URLSession` (no
@@ -321,6 +344,9 @@ kept apart from the selection: selecting loads each folder passed) and Return op
   the sidebar folds away and the toolbar keeps only back/forward.
 - **`NotificationSetupView.swift`**: the yellow toolbar "!" explains what is off and opens System
   Settings or Gmail's settings at the row (`__mailDeskNav.showNotificationSetting()`).
+- **`ProblemReportView.swift`**: the toolbar's speech bubble "!", shown while something didn't
+  work or MailDesk crashed last time; its popover lists what and offers Report… (the issue in
+  the browser) or Dismiss. Help › Report a Problem… opens a report at any time.
 - **`LoadingView.swift`**: the loading cover and its spinner in the icon's four colours.
 
 ## Conventions and constraints

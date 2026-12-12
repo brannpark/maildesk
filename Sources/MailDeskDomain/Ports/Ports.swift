@@ -50,6 +50,14 @@ public protocol PageElementMemory: AnyObject {
     func remember(_ fingerprint: ElementFingerprint, for element: PageElement)
 }
 
+/// Problems the user already reported or dismissed (`ActionFailure.signature`), with the app
+/// version they were seen in: the same problem isn't offered again until a new version.
+@MainActor
+public protocol ProblemReportStore: AnyObject {
+    func handledProblems() -> (version: String, signatures: Set<String>)
+    func saveHandledProblems(version: String, signatures: Set<String>)
+}
+
 // MARK: Time
 
 @MainActor
@@ -82,6 +90,8 @@ public protocol GmailPage: AnyObject {
     func turnPage(older: Bool)
     /// Puts the keyboard in Gmail's search field.
     func focusSearch()
+    /// Puts the keyboard in the page, on the mail list's first conversation on screen if any.
+    func focusMailList()
     /// Marks what is selected or open as read if any of it is unread, else as unread (Mail's ⇧⌘U).
     func toggleRead()
     /// Hands a click on a macOS notification back to the Gmail notification it showed.

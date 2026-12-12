@@ -153,6 +153,15 @@ public final class SidebarViewModel: ObservableObject {
         }
     }
 
+    /// Tab in the sidebar: the keyboard goes to the selected account's page, on its mail list's
+    /// first conversation. False without a page (the key is left to the list).
+    @discardableResult
+    public func focusPage() -> Bool {
+        guard let id = accounts.selectedID, let page = coordinator.pages.page(for: id) else { return false }
+        page.focusMailList()
+        return true
+    }
+
     // MARK: Changes
 
     /// The disclosure triangle: the user unfolds or folds an account's folders (remembered,

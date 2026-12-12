@@ -58,6 +58,10 @@ extension Scripts {
             post({ type: 'locate', element, outcome: value, via: result.via });
           }
 
+          // Something the user asked for didn't work, likely because Gmail changed: the app
+          // offers to report it (action and reason are the script's own words, letters only).
+          function actionFailed(action, reason) { post({ type: 'actionFailed', action, reason }); }
+
           // A verified element: remembered here and by the app, so it is recognized after Gmail
           // changes its markup. Once per page load is enough (its place changes as it scrolls).
           const learned = new Set();
@@ -372,7 +376,7 @@ extension Scripts {
           async function pickPane(mode) {
             if (!L.PANE_MODES.includes(mode)) return 'unknown mode';
             const { pane } = await openSettingsPanel();
-            if (!pane) return "Gmail's reading pane options were not found";
+            if (!pane) { actionFailed('readingPane', 'notFound'); return "Gmail's reading pane options were not found"; }
             reportPane();
             const target = pane.radios.find(r => pane.modeOf(r) === mode);
             L.radioLabel(target).scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -475,8 +479,10 @@ extension Scripts {
           // Gmail shows its mail list a page at a time, and its pager is a pair of small arrows
           // far from where the list ends. So the end of the list gets a button for older mail
           // and its top one for newer mail, and the app is told where the list is (its range,
-          // which pages there are) for the toolbar. All of them press Gmail's own buttons,
-          // found by the locator; disabled ones aren't pressed.
+          // which pages there are) for the toolbar. Pages are turned by the address, as Gmail's
+          // own buttons do (`#inbox/p2`, `#search/…/p3`): it doesn't change with Gmail's markup.
+          // Gmail's buttons (found by the locator) say which pages there are, else the range's
+          // numbers; they are pressed only where the address doesn't turn the page.
           const MORE = 'data-maildesk-pager';
           const PAGER_TEXT = {
             en: { older: 'Older mail', newer: 'Newer mail', loading: 'Loading…' },
@@ -497,6 +503,23 @@ extension Scripts {
             button[${MORE}]:disabled { cursor: default; opacity: .5; }`;
           let paging = false;
 
+          // The list's address and page: `#inbox/p3` is page 3 of `#inbox`. Not a conversation
+          // (`#inbox/<its id>`, `#search/<query>/<its id>`), settings or a message being written.
+          function pageRoute(hash) {
+            const m = /^(#[^?]+?)(?:\/p(\d+))?$/.exec(hash || '');
+            if (!m) return null;
+            const base = m[1], parts = base.slice(1).split('/'), last = parts[parts.length - 1];
+            if (/^(settings|compose|create|contacts)/.test(parts[0])) return null;
+            // A view that needs a name (`#label/p2` is the label "p2", not page 2 of nothing).
+            if (parts.length === 1 && /^(label|category|search|advanced-search)$/.test(parts[0])) return null;
+            if (/^(search|advanced-search)$/.test(parts[0])) { if (parts.length !== 2) return null; }
+            else if (parts.length > 1 && /^[A-Za-z0-9_-]{16,}$/.test(last) && /[A-Z]/.test(last) && /[a-z]/.test(last)) return null;
+            return { base, page: m[2] ? Math.max(1, +m[2]) : 1 };
+          }
+          const routeTo = (route, page) => route.base + (page > 1 ? '/p' + page : '');
+          // Whether the address turns pages here: unknown until tried; false once it didn't.
+          let routing = null;
+
           // Found once per list shown (looked at again whenever the page may have changed).
           let found = null;
           function pager() {
@@ -506,9 +529,16 @@ extension Scripts {
               const area = L.scrollArea(list);
               const result = area ? L.pagerButtons(memory.olderPageButton) : { found: null, outcome: 'none', via: [] };
               report('olderPageButton', result);
-              found = result.found ? { list, area, ...result.found } : { list, older: null };
+              found = result.found ? { list, area, ...result.found } : { list, area, older: null, range: area && L.pagerRange() };
             }
-            return found.older ? found : null;
+            const p = found;
+            if (p.older) return { ...p, hasOlder: !L.isDisabled(p.older), hasNewer: !L.isDisabled(p.newer) };
+            // No buttons: the range's numbers, where the address can turn the page.
+            const numbers = p.area && p.range && p.range.isConnected && pageRoute(location.hash) && routing !== false
+              ? L.rangeNumbers(p.range.textContent || '') : null;
+            if (!numbers) return null;
+            return { ...p, hasNewer: numbers.first > 1,
+                     hasOlder: numbers.total === null ? numbers.last - numbers.first >= 19 : numbers.last < numbers.total };
           }
 
           function moreButton(p, dir) {
@@ -535,39 +565,45 @@ extension Scripts {
               if (!p || b.parentElement !== p.area) b.remove();
             if (p) {
               if (!pagerStyle.isConnected) document.documentElement.appendChild(pagerStyle);
-              const older = !L.isDisabled(p.older), newer = !L.isDisabled(p.newer);
+              const older = p.hasOlder, newer = p.hasNewer;
               if (older) moreButton(p, 1); else p.area.querySelector(`:scope > [${MORE}="older"]`)?.remove();
               if (newer) moreButton(p, -1); else p.area.querySelector(`:scope > [${MORE}="newer"]`)?.remove();
             }
             const range = p && p.range && p.range.isConnected ? (p.range.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
-            const message = p ? { type: 'pager', range,
-                                  older: !L.isDisabled(p.older), newer: !L.isDisabled(p.newer) }
-                              : { type: 'pager' };
+            const message = p ? { type: 'pager', range, older: p.hasOlder, newer: p.hasNewer } : { type: 'pager' };
             const key = JSON.stringify(message);
             if (key !== lastPager) { lastPager = key; post(message); }
           }
 
-          // Presses Gmail's button and waits for the other page's list, shown from the top
-          // (Gmail keeps a page it showed before where it was left).
+          // Turns the page by the address (else Gmail's button) and waits for the other page's
+          // list, shown from the top (Gmail keeps a page it showed before where it was left).
           async function turnPage(older) {
             const p = pager();
-            if (paging || !p) return 'not found';
-            const button = older ? p.older : p.newer;
-            if (L.isDisabled(button)) return 'disabled';
+            if (paging) return 'busy';
+            if (!p) { actionFailed('turnPage', 'notFound'); return 'not found'; }
+            if (!(older ? p.hasOlder : p.hasNewer)) return 'disabled';
             paging = true;
             updatePager();
             const before = p.list;
-            for (const type of ['mousedown', 'mouseup', 'click'])
-              button.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-            const list = await waitFor(() => { const l = L.mailList(); return l && l !== before ? l : null; }, 6000);
-            if (list) {
-              // The button did what it is for: remember it.
-              if (older) learn('olderPageButton', p.older);
-              const area = L.scrollArea(list);
-              if (area) area.scrollTop = 0;
+            const newList = ms => waitFor(() => { const l = L.mailList(); return l && l !== before ? l : null; }, ms);
+            let list = null;
+            const route = routing !== false && pageRoute(location.hash);
+            if (route) {
+              location.hash = routeTo(route, route.page + (older ? 1 : -1));
+              list = await newList(routing ? 6000 : 3000);
+              routing = !!list;
             }
+            const button = older ? p.older : p.newer;
+            if (!list && button) {
+              press(button);
+              list = await newList(6000);
+              // The button did what it is for: remember it.
+              if (list && older) learn('olderPageButton', p.older);
+            }
+            if (list) { const area = L.scrollArea(list); if (area) area.scrollTop = 0; }
             paging = false;
             updatePager();
+            if (!list) actionFailed('turnPage', 'noNewPage');
             return list ? 'ok' : 'no new page';
           }
 
@@ -612,7 +648,7 @@ extension Scripts {
             }
           }
 
-          // Why Esc or ⌘A left the list alone, for the log (`selectAllBox: failed by …`).
+          // Why Esc left the list alone though rows are ticked, for the log.
           const why = reason => report('selectAllBox', { outcome: 'failed', via: [reason] });
 
           // Ticks every row through Gmail's checkbox. "ok", or why not (left to the Edit menu).
@@ -621,13 +657,13 @@ extension Scripts {
             if (!list) return 'no list';
             const result = L.selectAllBox();
             report('selectAllBox', result);
-            if (!result.found) return 'not found';
+            if (!result.found) { actionFailed('selectAll', 'notFound'); return 'not found'; }
             const rows = () => L.rowChecks(list);
             if (rows().all > 0 && rows().ticked === rows().all) return 'ok';
             // Some rows ticked: Gmail's checkbox clears them first, so a second press ticks all.
             for (let i = 0; i < 2 && rows().ticked < rows().all; i++) pressSelectAll(result.found);
             if (rows().ticked === rows().all) return 'ok';
-            why('selectNoEffect');
+            actionFailed('selectAll', 'noEffect');
             return 'no effect';
           }
 
@@ -704,10 +740,10 @@ extension Scripts {
             }
             const result = L.selectAllBox();
             report('selectAllBox', result);
-            if (!result.found) return 'not found';
+            if (!result.found) { actionFailed('clearSelection', 'notFound'); return 'not found'; }
             pressSelectAll(result.found);
             if (L.rowChecks(list).ticked === 0) return 'ok';
-            why('escapeNoEffect');
+            actionFailed('clearSelection', 'noEffect');
             return 'no effect';
           }
 
@@ -720,10 +756,29 @@ extension Scripts {
           function focusSearch() {
             const result = L.searchField();
             report('searchField', result);
-            if (!result.found) return 'not found';
+            if (!result.found) { actionFailed('focusSearch', 'notFound'); return 'not found'; }
             result.found.focus();
             if (typeof result.found.select === 'function') result.found.select();
-            return document.activeElement === result.found ? 'ok' : 'no effect';
+            if (document.activeElement === result.found) return 'ok';
+            actionFailed('focusSearch', 'noEffect');
+            return 'no effect';
+          }
+
+          // Tab from the sidebar: the keyboard goes to the first conversation on screen in the
+          // list (Gmail's rows take focus), or stays with the page where there is no list.
+          function focusMailList() {
+            const list = L.mailList();
+            if (!list) return 'no list';
+            const area = L.scrollArea(list), top = area ? area.getBoundingClientRect().top : 0;
+            const rows = [...list.querySelectorAll('[role="row"], tr')].filter(r => {
+              const rect = r.getBoundingClientRect();
+              return rect.height > 0 && rect.bottom > top + 1;
+            });
+            const row = rows[0];
+            if (!row) return 'no rows';
+            if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1');
+            row.focus({ preventScroll: true });
+            return document.activeElement === row ? 'ok' : 'no effect';
           }
 
           // MARK: Read and unread
@@ -740,6 +795,9 @@ extension Scripts {
               return read ? 'read' : 'unread';
             }
             report('readButton', { outcome: 'none', via: [] });
+            // Without anything ticked or open Gmail offers neither: nothing went wrong.
+            const list = L.mailList();
+            if ((list && L.rowChecks(list).ticked > 0) || messageToSelect()) actionFailed('toggleRead', 'notFound');
             return 'not found';
           }
 
@@ -762,6 +820,7 @@ extension Scripts {
             turnPage,
             toggleRead,
             focusSearch,
+            focusMailList,
             setEnabled(value) {
               enabled = value;
               if (enabled) start();

@@ -182,3 +182,30 @@ public final class DefaultsPreferences: Preferences {
         defaults.object(forKey: key) as? Bool ?? value
     }
 }
+
+/// Problems reported or dismissed, and the version they were seen in, under
+/// `handledProblems`: `{version: String, signatures: [String]}`. Damaged values read as none.
+@MainActor
+public final class DefaultsProblemReportStore: ProblemReportStore {
+    static let key = "handledProblems"
+    static let maxSignatures = 100
+    static let maxLength = 80
+
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    public func handledProblems() -> (version: String, signatures: Set<String>) {
+        let saved = defaults.dictionary(forKey: Self.key) ?? [:]
+        let signatures = (saved["signatures"] as? [Any] ?? []).compactMap { $0 as? String }
+            .filter { (1...Self.maxLength).contains($0.count) }.prefix(Self.maxSignatures)
+        return (saved["version"] as? String ?? "", Set(signatures))
+    }
+
+    public func saveHandledProblems(version: String, signatures: Set<String>) {
+        let kept = signatures.sorted().filter { (1...Self.maxLength).contains($0.count) }.prefix(Self.maxSignatures)
+        defaults.set(["version": version, "signatures": Array(kept)], forKey: Self.key)
+    }
+}

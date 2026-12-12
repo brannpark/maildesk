@@ -459,3 +459,35 @@ struct PreferencesTests {
         }
     }
 }
+
+@MainActor
+struct ProblemReportStoreTests {
+    private func make() -> (DefaultsProblemReportStore, UserDefaults) {
+        let defaults = UserDefaults(suiteName: "test.\(UUID().uuidString)")!
+        return (DefaultsProblemReportStore(defaults: defaults), defaults)
+    }
+
+    @Test func savedProblemsComeBack() {
+        let (store, _) = make()
+        #expect(store.handledProblems().version == "" && store.handledProblems().signatures.isEmpty)
+        store.saveHandledProblems(version: "1.0", signatures: ["selectAll: notFound", "", String(repeating: "x", count: 81)])
+        #expect(store.handledProblems().version == "1.0")
+        #expect(store.handledProblems().signatures == ["selectAll: notFound"])
+    }
+
+    @Test func onlySoManyAreKept() {
+        let (store, _) = make()
+        store.saveHandledProblems(version: "1", signatures: Set((0..<300).map { "s\($0)" }))
+        #expect(store.handledProblems().signatures.count == DefaultsProblemReportStore.maxSignatures)
+    }
+
+    @Test(arguments: [Raw("text", "a string"), Raw(["version": 3, "signatures": "a"], "wrong types"),
+                      Raw(["signatures": [1, "ok", ""]], "odd signatures")])
+    func damagedValuesReadAsFarAsTheyMakeSense(raw: Raw) {
+        let (store, defaults) = make()
+        defaults.set(raw.value, forKey: DefaultsProblemReportStore.key)
+        let read = store.handledProblems()
+        #expect(read.version == "")
+        #expect(read.signatures.isSubset(of: ["ok"]))
+    }
+}

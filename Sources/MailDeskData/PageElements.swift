@@ -77,10 +77,12 @@ public final class DefaultsPageElementMemory: PageElementMemory {
 }
 
 /// What the page locator reports besides the menu (see the Platform's page scripts): an element
-/// it found and verified, to remember, or how a search went, for the log. Checked field by field.
+/// it found and verified, to remember, how a search went, for the log, or an action the user
+/// asked for that didn't work. Checked field by field.
 public enum PageElementMessage: Equatable {
     case learned(PageElement, ElementFingerprint)
     case located(PageElement, outcome: Outcome, signals: [String])
+    case failed(PageAction, reason: String)
 
     public enum Outcome: String, Sendable {
         /// One candidate clearly ahead of the others.
@@ -98,25 +100,36 @@ public enum PageElementMessage: Equatable {
 
     /// nil for anything else, including the menu script's own messages.
     public static func parse(_ body: Any?) -> PageElementMessage? {
-        guard let message = body as? [String: Any], let type = message["type"] as? String,
-              let element = (message["element"] as? String).flatMap(PageElement.init) else { return nil }
+        guard let message = body as? [String: Any], let type = message["type"] as? String else { return nil }
+        if type == "actionFailed" {
+            guard let action = (message["action"] as? String).flatMap(PageAction.init),
+                  let reason = message["reason"] as? String, isWord(reason) else { return nil }
+            return .failed(action, reason: reason)
+        }
+        guard let element = (message["element"] as? String).flatMap(PageElement.init) else { return nil }
         switch type {
         case "learned":
             return FingerprintCoding.fingerprint(message["fingerprint"]).map { .learned(element, $0) }
         case "locate":
             guard let outcome = (message["outcome"] as? String).flatMap(Outcome.init) else { return nil }
             // Signal names are the script's own words; anything else is dropped.
-            let signals = (message["via"] as? [Any] ?? []).compactMap { $0 as? String }
-                .filter { (1...maxSignal).contains($0.count) && $0.allSatisfy { $0.isASCII && $0.isLetter } }
+            let signals = (message["via"] as? [Any] ?? []).compactMap { $0 as? String }.filter(isWord)
             return .located(element, outcome: outcome, signals: Array(signals.prefix(maxSignals)))
         default:
             return nil
         }
     }
 
+    /// The script's own words: ASCII letters, not too long.
+    static func isWord(_ text: String) -> Bool {
+        (1...maxSignal).contains(text.count) && text.allSatisfy { $0.isASCII && $0.isLetter }
+    }
+
     /// A line for the log: the element, the outcome and the signals it went by.
     public var logLine: String {
         switch self {
+        case .failed(let action, let reason):
+            return "\(action.rawValue) didn't work: \(reason)"
         case .learned(let element, _):
             return "\(element.rawValue): remembered"
         case .located(let element, let outcome, let signals):

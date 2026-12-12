@@ -158,7 +158,7 @@ final class FakePage: GmailPage {
     enum Call: Equatable {
         case load(URL), reload, goBack, goForward, tearDown, openMailbox(String), showQuickSettings
         case setReadingPane(ReadingPane), showNotificationSetting, setGmailMenuInSidebar(Bool), turnPage(older: Bool)
-        case clickNotification(String), toggleRead, focusSearch
+        case clickNotification(String), toggleRead, focusSearch, focusMailList
     }
 
     let accountID: UUID
@@ -185,6 +185,7 @@ final class FakePage: GmailPage {
     func clickNotification(_ note: String) { calls.append(.clickNotification(note)) }
     func toggleRead() { calls.append(.toggleRead) }
     func focusSearch() { calls.append(.focusSearch) }
+    func focusMailList() { calls.append(.focusMailList) }
     func setGmailMenuInSidebar(_ enabled: Bool) { calls.append(.setGmailMenuInSidebar(enabled)) }
 }
 
@@ -442,3 +443,12 @@ final class World {
 /// Runs a mutating call outside `#expect`, which can't mutate the values it inspects.
 @discardableResult
 func run<T>(_ body: () -> T) -> T { body() }
+
+@MainActor
+final class FakeProblemReportStore: ProblemReportStore {
+    var saved: (version: String, signatures: Set<String>) = ("", [])
+    private(set) var saves = 0
+    init(version: String = "", signatures: Set<String> = []) { saved = (version, signatures) }
+    func handledProblems() -> (version: String, signatures: Set<String>) { saved }
+    func saveHandledProblems(version: String, signatures: Set<String>) { saved = (version, signatures); saves += 1 }
+}

@@ -281,6 +281,27 @@ extension Scripts {
         return { ...result, found: { older, newer, range: pairRange(older) } };
       }
 
+      // The pager's range text alone ("1–50 of 1,234"), for when its buttons aren't recognized:
+      // short text above the list's scroll area, on the right.
+      function pagerRange() {
+        const list = mailList();
+        const area = list && scrollArea(list);
+        if (!area) return null;
+        const main = list.closest('[role="main"]'), top = rect(area).top;
+        return [...main.querySelectorAll('span, div')].find(t => {
+          const text = t.textContent || '';
+          if (t.children.length > 2 || text.length > 40 || !RANGE.test(text) || area.contains(t)) return false;
+          const r = rect(t);
+          return r.width > 0 && r.bottom <= top + 4 && r.left > rect(main).left + rect(main).width / 2;
+        }) || null;
+      }
+
+      // The numbers in a range text: first, last and (if Gmail says) how many in all.
+      function rangeNumbers(text) {
+        const n = (text.match(/\d[\d.,\u00a0\u202f ]*\d|\d/g) || []).map(s => +s.replace(/\D/g, ''));
+        return n.length >= 2 ? { first: n[0], last: n[1], total: n.length >= 3 ? n[2] : null } : null;
+      }
+
       const isDisabled = b => b.getAttribute('aria-disabled') === 'true' || b.disabled === true;
 
       // The checkbox above the mail list that selects every conversation on the page: in the
@@ -454,7 +475,7 @@ extension Scripts {
 
       return {
         WORDS, PANE_MODES, says, fingerprint, similarity, pick, logo, settingsButton, menuButton,
-        mailList, scrollArea, pagerButtons, isDisabled, selectAllBox, rowChecks, readButton, searchField,
+        mailList, scrollArea, pagerButtons, pagerRange, rangeNumbers, isDisabled, selectAllBox, rowChecks, readButton, searchField,
         radioGroups, radioLabel, paneMode, readingPaneOptions, readingPaneSetting, notificationOptions,
       };
     })();

@@ -21,7 +21,8 @@ final class AppServices {
             coordinator = try container.resolve()
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
-                readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve())
+                readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
+                problems: try container.resolve())
             settings = try container.resolve()
         } catch {
             // A missing or circular registration is a programming error: fail loudly at launch.
@@ -44,7 +45,8 @@ struct MailDeskApp: App {
         .defaultSize(width: 1280, height: 820)
         .commands {
             SidebarCommands()
-            MenuCommands(model: services.windowModels.window, pager: services.windowModels.pager)
+            MenuCommands(model: services.windowModels.window, pager: services.windowModels.pager,
+                         problems: services.windowModels.problems)
         }
 
         Settings {
@@ -62,7 +64,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        MainActor.assumeIsolated { AppServices.shared.coordinator.start() }
+        MainActor.assumeIsolated {
+            AppServices.shared.coordinator.start()
+            (try? AppServices.shared.container.resolve(CrashWatch.self))?.start()
+        }
         installMouseHistoryButtons()
         installSearchShortcut()
     }
@@ -123,8 +128,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct MenuCommands: Commands {
     @ObservedObject var model: MainWindowViewModel
     @ObservedObject var pager: PagerViewModel
+    let problems: ProblemReportViewModel
 
     var body: some Commands {
+        CommandGroup(replacing: .help) {
+            // Opens a new GitHub issue in the browser, filled in; nothing is sent from here.
+            Button("Report a Problem…") { problems.report() }
+        }
         CommandGroup(replacing: .newItem) {
             Button("New Message") { model.compose() }
                 .keyboardShortcut("n")

@@ -13,6 +13,7 @@ struct WindowModels {
     let readingPane: ReadingPaneViewModel
     let pager: PagerViewModel
     let setup: NotificationSetupViewModel
+    let problems: ProblemReportViewModel
 }
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
@@ -76,6 +77,9 @@ struct ContentView: View {
         }
         // Without accounts these have nothing to act on; the welcome screen says what to do.
         if model.hasAccounts {
+            ToolbarItem(placement: .primaryAction) {
+                ProblemReportButton(model: models.problems)
+            }
             ToolbarItem(placement: .primaryAction) {
                 NotificationSetupButton(setup: models.setup)
             }
@@ -244,6 +248,11 @@ struct AccountSidebar: View {
         .focused(focused)
         .onKeyPress(keys: [.upArrow, .downArrow, .return]) { press in
             keyPressed(press.key, rows: rowsInOrder(groups))
+        }
+        .onKeyPress(keys: [.tab]) { press in
+            // Tab: on to the page, the mail list's first conversation (⇧Tab is left alone).
+            guard press.modifiers.isEmpty else { return .ignored }
+            return model.focusPage() ? .handled : .ignored
         }
         .onChange(of: focused.wrappedValue) { if !focused.wrappedValue { cursor = nil } }
         .onAppear { follow(groups, animated: false) }
