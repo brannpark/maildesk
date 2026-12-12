@@ -282,7 +282,9 @@ kept apart from the selection: selecting loads each folder passed) and Return op
     is left alone. The page gets ⌘A before the Edit menu, so Select All runs whenever the
     script leaves it.
   - **Esc** with rows ticked in the list clears them (Gmail's select-all checkbox again); left
-    to Gmail while typing or while a menu or dialog of its is open.
+    to Gmail while typing or while a menu or dialog of its is open (one on screen: Gmail keeps
+    closed ones in the page). After ⌘A and Esc the keyboard goes back where it was, not to
+    Gmail's Select button; why either left the list alone is logged (`selectAllBox: failed`).
   - **⌘F** (Message menu, Search Mail): Gmail's search field (the locator's `searchField`: a
     text field in the header's search form, `q`, labelled Search), its text selected. Taken by
     a key monitor in `AppDelegate` before the menus (Edit's Find would search the page's text),

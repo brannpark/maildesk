@@ -598,6 +598,23 @@ extension Scripts {
             return !!e && (e.isContentEditable || /^(input|textarea|select)$/i.test(e.tagName));
           };
 
+          // Presses Gmail's select-all checkbox. Gmail then moves the keyboard to its Select button
+          // (a focus ring on it after a key press looks out of place): the keyboard is put back
+          // where it was, or nowhere.
+          function pressSelectAll(box) {
+            const before = document.activeElement;
+            for (const type of ['mousedown', 'mouseup', 'click'])
+              box.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+            const now = document.activeElement, button = box.closest('[role="button"]') || box;
+            if (now && now !== before && (button.contains(now) || now.contains(button))) {
+              if (before && before !== document.body && before.isConnected && typeof before.focus === 'function') before.focus();
+              else now.blur();
+            }
+          }
+
+          // Why Esc or ⌘A left the list alone, for the log (`selectAllBox: failed by …`).
+          const why = reason => report('selectAllBox', { outcome: 'failed', via: [reason] });
+
           // Ticks every row through Gmail's checkbox. "ok", or why not (left to the Edit menu).
           function selectAllMail() {
             const list = L.mailList();
@@ -608,10 +625,10 @@ extension Scripts {
             const rows = () => L.rowChecks(list);
             if (rows().all > 0 && rows().ticked === rows().all) return 'ok';
             // Some rows ticked: Gmail's checkbox clears them first, so a second press ticks all.
-            for (let i = 0; i < 2 && rows().ticked < rows().all; i++)
-              for (const type of ['mousedown', 'mouseup', 'click'])
-                result.found.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-            return rows().ticked === rows().all ? 'ok' : 'no effect';
+            for (let i = 0; i < 2 && rows().ticked < rows().all; i++) pressSelectAll(result.found);
+            if (rows().ticked === rows().all) return 'ok';
+            why('selectNoEffect');
+            return 'no effect';
           }
 
           // The message to select in the conversation shown (its messages are found as the
@@ -668,16 +685,30 @@ extension Scripts {
           // dialogs is open (Esc closes those), and when nothing is ticked.
           function clearSelection() {
             const list = L.mailList();
-            if (!list || L.rowChecks(list).ticked === 0) return 'nothing ticked';
-            const open = [...document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"]')]
-              .some(e => e.getBoundingClientRect().height > 0);
-            if (open) return 'menu open';
+            if (!list) return 'no list';
+            if (L.rowChecks(list).ticked === 0) return 'nothing ticked';
+            // Only a menu or dialog the user can see: Gmail keeps closed ones in the page, some
+            // laid out off screen or transparent.
+            const shown = e => {
+              const r = e.getBoundingClientRect();
+              if (r.width <= 0 || r.height <= 0 || r.bottom <= 0 || r.right <= 0 || r.top >= innerHeight || r.left >= innerWidth) return false;
+              for (let a = e; a; a = a.parentElement) {
+                const style = getComputedStyle(a);
+                if (style.visibility === 'hidden' || style.display === 'none' || +style.opacity === 0) return false;
+              }
+              return true;
+            };
+            if ([...document.querySelectorAll('[role="menu"], [role="dialog"], [role="listbox"]')].some(shown)) {
+              why('escapeMenuOpen');
+              return 'menu open';
+            }
             const result = L.selectAllBox();
             report('selectAllBox', result);
             if (!result.found) return 'not found';
-            for (const type of ['mousedown', 'mouseup', 'click'])
-              result.found.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
-            return L.rowChecks(list).ticked === 0 ? 'ok' : 'no effect';
+            pressSelectAll(result.found);
+            if (L.rowChecks(list).ticked === 0) return 'ok';
+            why('escapeNoEffect');
+            return 'no effect';
           }
 
           window.addEventListener('keydown', e => {

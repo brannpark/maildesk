@@ -334,7 +334,7 @@ private let selectableList = #"""
     <input id="search" style="position:absolute;left:0;top:0;width:200px">
     <div role="main" id="main" style="position:absolute;left:250px;top:60px;width:1000px;height:500px">
       <div style="display:flex;align-items:center;height:40px">
-        <div role="button" aria-label="Select" aria-haspopup="true" style="display:flex">
+        <div role="button" id="select" tabindex="0" aria-label="Select" aria-haspopup="true" style="display:flex">
           <span role="checkbox" id="all" aria-checked="false" style="display:block;width:20px;height:20px"></span>
         </div>
         <div role="button" aria-label="Refresh" style="width:32px;height:32px"></div>
@@ -352,6 +352,8 @@ private let selectableList = #"""
     </div>
     <script>
       const rows = () => [...document.querySelectorAll('#list [role=checkbox]')];
+      // Gmail moves the keyboard to its Select button when its checkbox is pressed.
+      document.getElementById('all').addEventListener('mousedown', () => document.getElementById('select').focus());
       document.getElementById('all').addEventListener('click', () => {
         const none = rows().every(b => b.getAttribute('aria-checked') === 'false');
         rows().forEach(b => b.setAttribute('aria-checked', String(none)));
@@ -543,6 +545,34 @@ struct ClearSelectionTests {
         #expect(!menu.taken && menu.ticked == 2)
         let typing = try await escape(page, before: "document.getElementById('menu').remove(); document.getElementById('search').focus();")
         #expect(!typing.taken && typing.ticked == 2)
+    }
+
+    @Test func theKeyboardDoesntStayOnGmailsSelectButton() async throws {
+        let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
+        let focused = "return document.activeElement === document.getElementById('select')"
+        #expect(try await commandA(page).ticked == 3)
+        #expect(try await page.run(focused) as? Bool == false)
+        #expect(try await escape(page).ticked == 0)
+        #expect(try await page.run(focused) as? Bool == false)
+        // Where the keyboard was before is kept.
+        _ = try await commandA(page)
+        let refocused = try await page.run("""
+            const area = document.getElementById('area'); area.tabIndex = 0; area.focus();
+            document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            return document.activeElement === area
+            """) as? Bool
+        #expect(refocused == true)
+    }
+
+    /// Gmail keeps closed menus and dialogs in the page, some off screen or invisible.
+    @Test(arguments: [
+        "visibility:hidden", "opacity:0", "position:absolute;top:-9999px", "display:none",
+    ])
+    func aMenuNoOneSeesDoesntStopIt(style: String) async throws {
+        let page = try await TestPage(selectableList + #"<div role="dialog" style="height:40px;width:200px;\#(style)">Card</div>"#,
+                                      userScript: Scripts.gmailNav(enabled: false))
+        let pressed = try await escape(page, before: tickTwo)
+        #expect(pressed.taken && pressed.ticked == 0)
     }
 
     @Test func modifiedEscapeIsLeftAlone() async throws {
