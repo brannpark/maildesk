@@ -713,3 +713,57 @@ struct SearchFieldTests {
         #expect(try await page.found("L.searchField()") == "none")
     }
 }
+
+@MainActor
+@Suite(.serialized)
+struct PagerRangeTests {
+    @Test(arguments: [
+        ("1–50 of 1,234", "1,50,1234"), ("51–100 / 1,234", "51,100,1234"),
+        ("41개 중 1–41", "1,41,41"), ("1 234 中 51 – 100", "51,100,1234"), ("1-50", "1,50,-"),
+        ("1–50 of many", "1,50,-"), ("1.001–1.050 von 2.000", "1001,1050,2000"),
+    ])
+    func rangesAreReadByTheDash(text: String, expected: String) async throws {
+        let page = try await TestPage("<div></div>")
+        let read = try await page.run("""
+            const n = L.rangeNumbers(text);
+            return n ? [n.first, n.last, n.total === null ? '-' : n.total].join() : 'none';
+            """, ["text": text]) as? String
+        #expect(read == expected)
+    }
+
+    @Test(arguments: ["50–1 of 100", "1–50 of 20", "0–0 of 0", "no numbers", "12"])
+    func numbersThatDontAddUpGiveNothing(text: String) async throws {
+        let page = try await TestPage("<div></div>")
+        #expect(try await page.run("return L.rangeNumbers(text) === null", ["text": text]) as? Bool == true)
+    }
+
+    /// Gmail's Sent folder in Korean, one page: the range is a menu button ("41개 중 1–41"),
+    /// both arrows are disabled, and the split pane toggle and input tools follow.
+    private var sent: String {
+        let button = { (id: String, label: String?, width: Int, gap: Int, disabled: Bool) in
+            #"<div role="button" id="\#(id)" \#(label.map { #"aria-label="\#($0)""# } ?? "") \#(disabled ? #"aria-disabled="true""# : "") class="T-I J-J5-Ji" style="flex:none;width:\#(width)px;height:20px;margin-left:\#(gap)px"></div>"#
+        }
+        let row = #"<div role="button" id="range" aria-label="메일 더보기" style="flex:none;width:80px;height:36px"><span>41개 중 <span>1–41</span></span></div>"#
+            + button("newer", "다음", 20, 12, true) + button("older", "이전", 20, 20, true)
+            + button("split", "분할 창 모드 전환", 20, 20, false) + button("arrow", nil, 20, 0, false)
+            + button("ime", "입력 도구 선택", 20, 16, false)
+        return """
+            <div role="main" style="position:absolute;left:250px;top:60px;width:1300px;height:700px">
+              <div style="display:flex;align-items:center;height:40px">
+                <div role="button" aria-label="선택" style="width:40px;height:20px"></div><div style="flex:1"></div>\(row)</div>
+              <div style="height:640px;overflow-y:auto"><table role="grid" style="width:100%"><tr><td>row</td></tr></table></div>
+            </div>
+            """
+    }
+
+    @Test func aRememberedButtonLikeItsNeighbourDoesntMisleadIt() async throws {
+        let page = try await TestPage(sent)
+        // Remembered from another view: as like the split pane toggle as can be.
+        let found = try await page.run("""
+            const remembered = L.fingerprint(document.getElementById('split'));
+            const r = L.pagerButtons(remembered);
+            return r.found ? [r.found.older.id, r.found.newer.id, L.isDisabled(r.found.newer)].join() : r.outcome;
+            """) as? String
+        #expect(found == "older,newer,true")
+    }
+}

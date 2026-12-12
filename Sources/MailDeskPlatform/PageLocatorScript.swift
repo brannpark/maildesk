@@ -266,14 +266,19 @@ extension Scripts {
           const between = buttons.some(x => x !== n && !x.contains(t) && rect(x).left >= from - 4 && rect(x).right <= to + 4);
           return between ? null : t;
         };
-        const result = pick(buttons, [
+        const signals = [
           { name: 'iconPair', weight: 4, test: b => { const n = leftNeighbor(b, buttons); return !!n && iconSized(b) && iconSized(n); } },
           { name: 'range', weight: 3, test: b => !!pairRange(b) },
           { name: 'label', weight: 2, test: b => says(labelText(b), 'olderPage') },
           { name: 'newerLabel', weight: -2, test: b => says(labelText(b), 'newerPage') },
           { name: 'pairLabel', weight: 1, test: b => { const n = leftNeighbor(b, buttons); return !!n && says(labelText(n), 'newerPage'); } },
           { name: 'rightSide', weight: 1, test: b => rect(b).left > rect(main).left + rect(main).width / 2 },
-        ], { threshold: 6, margin: 2, remembered });
+        ];
+        // By the page's structure first. The remembered button only decides where that doesn't:
+        // it was learned in another view (a search, another folder), where its neighbours sat
+        // elsewhere, and its likeness could lift the split pane toggle next to it.
+        let result = pick(buttons, signals, { threshold: 6, margin: 2 });
+        if (!result.found && remembered) result = pick(buttons, signals, { threshold: 6, margin: 2, remembered });
         if (!result.found) return result;
         const older = result.found, newer = leftNeighbor(older, buttons);
         // The newer is an icon button too, not the range's menu button beside a lone arrow.
@@ -296,10 +301,18 @@ extension Scripts {
         }) || null;
       }
 
-      // The numbers in a range text: first, last and (if Gmail says) how many in all.
+      // The numbers in a range text: first and last (the two around the dash) and, if Gmail
+      // says, how many in all, before or after them ("1–50 of 1,234", "41개 중 1–41"). Numbers
+      // that don't add up give nothing.
       function rangeNumbers(text) {
-        const n = (text.match(/\d[\d.,\u00a0\u202f ]*\d|\d/g) || []).map(s => +s.replace(/\D/g, ''));
-        return n.length >= 2 ? { first: n[0], last: n[1], total: n.length >= 3 ? n[2] : null } : null;
+        const NUMBER = '\\d(?:[\\d.,\\u00a0\\u202f ]*\\d)?';
+        const pair = new RegExp('(' + NUMBER + ')\\s*[–—~-]\\s*(' + NUMBER + ')').exec(text);
+        if (!pair) return null;
+        const value = s => +s.replace(/\D/g, '');
+        const rest = (text.slice(0, pair.index) + ' ' + text.slice(pair.index + pair[0].length)).match(new RegExp(NUMBER, 'g'));
+        const first = value(pair[1]), last = value(pair[2]), total = rest ? value(rest[0]) : null;
+        if (first < 1 || last < first || (total !== null && total < last)) return null;
+        return { first, last, total };
       }
 
       const isDisabled = b => b.getAttribute('aria-disabled') === 'true' || b.disabled === true;

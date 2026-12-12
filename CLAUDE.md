@@ -285,7 +285,9 @@ focus; `focusMailList`), or just the page where no list is shown.
     the address (`#inbox/p2`, `#search/…/p3`: Gmail's own buttons change it the same way, and it
     doesn't depend on Gmail's markup; a conversation's, settings' or a bare `#label` aren't
     paged); where the address doesn't turn the page (tried once per load), Gmail's buttons. Which
-    pages exist comes from those buttons, found by
+    pages exist comes from those buttons (by structure first; the remembered button only breaks a
+    tie: learned in another view it can look like the split pane toggle beside it), else from the
+    range's numbers around its dash (Korean's Sent says "41개 중 1–41"); the buttons are found by
     the locator (mostly by place: a pair of icon buttons above the list's scroll area with the
     "1–50 of n" on their left; labels count less, and Korean's aren't used: its inbox says
     이전 for older, its search results 이전 결과 for newer);
