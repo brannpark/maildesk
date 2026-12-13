@@ -498,6 +498,16 @@ struct MailNoticeTests {
         #expect(notice == MailNotice(title: "Ann", subtitle: "Work", body: "Hi", accountID: id))
     }
 
+    @Test func oneMessageFromTheFeedOpensItsConversation() {
+        let entry = FeedSummary.Entry(
+            id: "tag:gmail.google.com,2004:1884467202336874988", arrived: nil, sender: "Ann", subject: "Hi")
+        #expect(
+            MailNotice(NewMail(count: 1, newest: entry), accountName: "Work", accountID: id).conversation
+                == "#inbox/1a26f8efaa29e1ec")
+        // Several open the inbox.
+        #expect(MailNotice(NewMail(count: 2, newest: entry), accountName: "Work", accountID: id).conversation == nil)
+    }
+
     @Test func oneMessageWithoutDetails() {
         let notice = MailNotice(
             NewMail(count: 1, newest: .init(id: "1", arrived: nil, sender: " ", subject: nil)),

@@ -69,6 +69,60 @@ public enum LinkPolicy {
 /// Gmail addresses the app opens. Always account 0: each data store holds one account.
 public enum GmailLinks {
     public static let inbox = URL(string: "https://mail.google.com/mail/u/0/")!
+
+    /// The conversation of a message the unread feed listed, as an address hash. The feed names
+    /// a message `tag:gmail.google.com,2004:<decimal id>`; Gmail's page opens the conversation
+    /// of that id written in hex (the form its addresses used before their current one, still
+    /// taken and turned into it). In the inbox, where the feed's mail is: `#all/` would select
+    /// All Mail in the sidebar. nil for anything else.
+    public static func conversation(feedEntryID: String) -> String? {
+        let prefix = "tag:gmail.google.com,2004:"
+        guard feedEntryID.hasPrefix(prefix) else { return nil }
+        let digits = feedEntryID.dropFirst(prefix.count)
+        guard !digits.isEmpty, digits.allSatisfy(\.isASCII), digits.allSatisfy(\.isNumber),
+            let number = UInt64(digits), number > 0
+        else { return nil }
+        return conversationPrefix + String(number, radix: 16)
+    }
+
+    private static let conversationPrefix = "#inbox/"
+
+    /// The conversation of Gmail's popout window, which its notification's click opens while
+    /// the page is out of sight: `/mail/u/0/popout?…&th=#thread-f:<decimal>&cvid=1`, the `#`
+    /// unescaped, so the id lands in the fragment (escaped, it stays in `th`). nil for anything
+    /// else.
+    public static func conversation(popout url: URL) -> String? {
+        guard url.scheme?.lowercased() == "https", url.host?.lowercased() == "mail.google.com",
+            url.path.hasPrefix("/mail/"), url.path.hasSuffix("/popout"),
+            let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        else { return nil }
+        let candidates = [parts.fragment, parts.queryItems?.first { $0.name == "th" }?.value]
+        for case let thread? in candidates {
+            let id = thread.drop { $0 == "#" }.prefix { $0 != "&" }
+            guard id.hasPrefix("thread-f:") else { continue }
+            return conversation(feedEntryID: "tag:gmail.google.com,2004:" + id.dropFirst("thread-f:".count))
+        }
+        return nil
+    }
+
+    /// Whether a hash is one `conversation(feedEntryID:)` makes (it comes back through a
+    /// notification's user info).
+    public static func isConversation(_ hash: String) -> Bool {
+        guard hash.hasPrefix(conversationPrefix) else { return false }
+        let id = hash.dropFirst(conversationPrefix.count)
+        return (1...16).contains(id.count) && id.allSatisfy { "0123456789abcdef".contains($0) }
+    }
+
+    /// The inbox page opened at a hash, e.g. a conversation; not a hash (no "#"): the inbox. The
+    /// fragment is percent-encoded as needed, so the address always parses.
+    public static func inbox(at hash: String) -> URL {
+        var parts = URLComponents()
+        parts.scheme = "https"
+        parts.host = "mail.google.com"
+        parts.path = inbox.path + "/"
+        parts.fragment = hash.hasPrefix("#") ? String(hash.dropFirst()) : nil
+        return parts.url!
+    }
     /// Gmail's settings, General tab, where "Desktop notifications" is.
     public static let generalSettings = URL(string: "https://mail.google.com/mail/u/0/#settings/general")!
 

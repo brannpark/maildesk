@@ -2,6 +2,7 @@ import AppKit
 import MailDeskData
 import MailDeskDomain
 import WebKit
+import os
 
 // Gmail's menu in the sidebar and the reading pane control (see GmailNav.swift).
 extension WebSession {
@@ -68,12 +69,51 @@ extension WebSession {
 
     /// Hands a click on a macOS notification back to the Gmail notification it showed (see
     /// `Scripts.notificationShim`); Gmail then opens the mail.
+    /// What took the click and where the page went 1.5 s later (a conversation or not, no
+    /// names) go to the log, to tell why a click didn't open the mail.
     public func clickNotification(_ note: String) {
         guard role == .main else { return }
+        notificationClickedAt = Date()
+        let before = webView.url?.fragment ?? ""
         webView.callAsyncJavaScript(
-            "window.__mailDeskNotifications && window.__mailDeskNotifications.click(id)", arguments: ["id": note],
-            in: nil, in: .page, completionHandler: nil)
+            "return window.__mailDeskNotifications ? window.__mailDeskNotifications.click(id) : 'noShim'",
+            arguments: ["id": note], in: nil, in: .page
+        ) { [weak self] result in
+            let taken = (try? result.get()) as? String ?? "failed"
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(1.5))
+                guard let self else { return }
+                let after = self.webView.url?.fragment ?? ""
+                let went =
+                    after == before ? "stayed" : Self.isConversation(after) ? "conversation" : "elsewhere"
+                Self.notificationLog.info(
+                    "Gmail notification \(note, privacy: .public): \(taken, privacy: .public), page \(went, privacy: .public)"
+                )
+            }
+        }
     }
+
+    /// Gmail opens a notification's conversation as a popout window while its page was out of
+    /// sight (`Scripts.notificationShim`); the main page is on screen by then, so within a few
+    /// seconds of a click handed over it opens that conversation itself, in the inbox. Gmail's
+    /// own "open in a new window" still opens one.
+    func openedFromNotification(_ url: URL?) -> Bool {
+        guard role == .main, let clicked = notificationClickedAt, Date().timeIntervalSince(clicked) < 5,
+            let url, let conversation = GmailLinks.conversation(popout: url)
+        else { return false }
+        notificationClickedAt = nil
+        openMailbox(conversation)
+        Self.notificationLog.info("Gmail's popout for a notification opened in the page instead")
+        return true
+    }
+
+    /// A conversation's address ends in its id (`#inbox/FMfcgz…`), a long run of letters and digits.
+    private static func isConversation(_ fragment: String) -> Bool {
+        guard let last = fragment.split(separator: "/").last, fragment.contains("/") else { return false }
+        return last.count >= 16 && last.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+    }
+
+    private static let notificationLog = Logger(subsystem: OSEventLog.subsystem, category: "notifications")
 
     /// Goes to Gmail's settings, General tab, at "Desktop notifications", once the page is ready.
     public func showNotificationSetting() {

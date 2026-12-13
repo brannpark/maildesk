@@ -419,13 +419,20 @@ struct NotificationShimTests {
                     first.addEventListener('click', () => clicks.push('first listener'));
                     const second = new Notification('Bob');
                     second.onclick = () => clicks.push('second onclick');
+                    const third = new Notification('Cy');
+                    third.addEventListener('click', () => clicks.push('third listener'));
+                    new Notification('Di');
                     const shim = window.__mailDeskNotifications;
                     return [shim.click('n1'), shim.click('n9'), shim.click('x'), clicks.join(', '),
-                            Notification.permission];
+                            Notification.permission, shim.click('n2'), shim.click('n3'), shim.click('n4')];
                     """) as? [Any]
-        #expect(result?[0] as? Bool == true)
-        #expect(result?[1] as? Bool == false)
-        #expect(result?[2] as? Bool == false)
+        // What took the click goes to the log.
+        #expect(result?[0] as? String == "both")
+        #expect(result?[1] as? String == "missing")
+        #expect(result?[2] as? String == "missing")
+        #expect(result?[5] as? String == "onclick")
+        #expect(result?[6] as? String == "listener")
+        #expect(result?[7] as? String == "none")
         #expect(result?[3] as? String == "first listener, first onclick")
         #expect(result?[4] as? String == "granted")
     }
@@ -439,7 +446,7 @@ struct NotificationShimTests {
                     for (let i = 0; i < 60; i++) new Notification('n');
                     const shim = window.__mailDeskNotifications;
                     return [shim.click('n10'), shim.click('n11'), shim.click('n60')];
-                    """) as? [Bool]
-        #expect(result == [false, true, true])
+                    """) as? [String]
+        #expect(result == ["missing", "none", "none"])
     }
 }

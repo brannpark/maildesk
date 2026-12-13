@@ -98,6 +98,70 @@ struct LinkPolicyTests {
 }
 
 struct GmailLinksTests {
+    @Test func aFeedEntryGivesItsConversationInHex() {
+        #expect(
+            GmailLinks.conversation(feedEntryID: "tag:gmail.google.com,2004:1884467202336874988")
+                == "#inbox/1a26f8efaa29e1ec")
+        #expect(
+            GmailLinks.conversation(feedEntryID: "tag:gmail.google.com,2004:18446744073709551615")
+                == "#inbox/ffffffffffffffff")
+    }
+
+    @Test(arguments: [
+        "", "1", "tag:gmail.google.com,2004:", "tag:gmail.google.com,2004:0", "tag:gmail.google.com,2004:-5",
+        "tag:gmail.google.com,2004:12a", "tag:gmail.google.com,2004: 12", "tag:gmail.google.com,2004:١٢",
+        "tag:gmail.google.com,2004:18446744073709551616", "tag:evil.example,2004:12",
+        "xtag:gmail.google.com,2004:12", "tag:gmail.google.com,2004:12/../settings",
+    ])
+    func anythingElseGivesNone(_ id: String) {
+        #expect(GmailLinks.conversation(feedEntryID: id) == nil)
+    }
+
+    @Test func onlyItsOwnHashesAreConversations() {
+        #expect(GmailLinks.isConversation("#inbox/1a26f8efaa29e1ec"))
+        #expect(GmailLinks.isConversation("#inbox/f"))
+        for hash in [
+            "", "#inbox/", "#inbox/1A26", "#inbox/1a26f8efaa29e1ec0", "#settings/general", "#inbox/12/../x",
+            "#all/12",
+            "all/12", "#inbox/12 ",
+        ] {
+            #expect(!GmailLinks.isConversation(hash), "\(hash)")
+        }
+    }
+
+    @Test(arguments: [
+        "https://mail.google.com/mail/u/0/popout?ver=1a2b&search=inbox&th=#thread-f:1884468911284055748&cvid=1",
+        "https://mail.google.com/mail/u/0/popout?search=inbox&th=%23thread-f%3A1884468911284055748&cvid=1",
+        "https://MAIL.google.com/mail/u/0/popout?th=#thread-f:1884468911284055748",
+        "https://mail.google.com/mail/popout?th=thread-f%3A1884468911284055748",
+    ])
+    func gmailsPopoutGivesItsConversation(_ link: String) {
+        #expect(GmailLinks.conversation(popout: URL(string: link)!) == "#inbox/1a26fa7d8f5a6ec4")
+    }
+
+    @Test(arguments: [
+        "http://mail.google.com/mail/u/0/popout?th=#thread-f:12",
+        "https://mail.google.com.evil.example/mail/u/0/popout?th=#thread-f:12",
+        "https://evil.example/mail/u/0/popout?th=#thread-f:12",
+        "https://mail.google.com/mail/u/0/?th=#thread-f:12",
+        "https://mail.google.com/other/popout?th=#thread-f:12",
+        "https://mail.google.com/mail/u/0/popout?th=#thread-a:r123",
+        "https://mail.google.com/mail/u/0/popout?th=#thread-f:12a",
+        "https://mail.google.com/mail/u/0/popout?th=#thread-f:",
+        "https://mail.google.com/mail/u/0/popout",
+        "https://mail.google.com/mail/u/0/popout?th=#inbox",
+    ])
+    func otherAddressesGiveNone(_ link: String) {
+        #expect(GmailLinks.conversation(popout: URL(string: link)!) == nil)
+    }
+
+    @Test func theInboxOpensAtAHash() {
+        #expect(GmailLinks.inbox(at: "#inbox/1a2").absoluteString == "https://mail.google.com/mail/u/0/#inbox/1a2")
+        #expect(GmailLinks.inbox(at: "") == GmailLinks.inbox)
+        #expect(GmailLinks.inbox(at: "all/1a2") == GmailLinks.inbox)
+        #expect(GmailLinks.inbox(at: "#a b").absoluteString == "https://mail.google.com/mail/u/0/#a%20b")
+    }
+
     private func query(_ link: URL) -> [String: String] {
         let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems ?? []
         return Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })

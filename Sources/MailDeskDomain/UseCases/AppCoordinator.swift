@@ -274,11 +274,25 @@ public final class AppCoordinator {
     }
 
     /// A notification was clicked: its account comes up, and a notification Gmail raised gets
-    /// the click, so Gmail opens the mail (if the page that raised it is still open).
-    public func noticeClicked(accountID: UUID?, pageNote: String? = nil) {
+    /// the click, so Gmail opens the mail (if the page that raised it is still open). One told
+    /// from the feed opens its conversation: in the page if there was one, else the new page
+    /// loads at it.
+    public func noticeClicked(accountID: UUID?, pageNote: String? = nil, conversation: String? = nil) {
+        let hadPage = accountID.map { pages.hasPage($0) } ?? false
         if let accountID { accounts.select(accountID) }
         windows.bringMainWindowToFront()
-        if let accountID, let pageNote, let page = pages.page(for: accountID) { page.clickNotification(pageNote) }
+        let page = accountID.flatMap { pages.page(for: $0) }
+        let opens = conversation.map(GmailLinks.isConversation) ?? false
+        let position = accountID.map { "\(accounts.list.position(of: $0))" } ?? "none"
+        let source = pageNote != nil ? "from Gmail" : opens ? "from the feed, one message" : "from the feed"
+        log.note(
+            "Notification clicked: account \(position), \(source), \(hadPage ? "had a page" : "no page before")")
+        guard let page else { return }
+        if let pageNote {
+            page.clickNotification(pageNote)
+        } else if opens, let conversation {
+            if hadPage { page.openMailbox(conversation) } else { page.load(GmailLinks.inbox(at: conversation)) }
+        }
     }
 
     /// The account comes up in the main window at Gmail's "Desktop notifications" setting.

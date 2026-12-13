@@ -258,7 +258,15 @@ focus; `focusMailList`), or just the page where no list is shown.
 - **`PageScripts.swift`**: `Scripts.notificationShim` (Gmail's web notifications → macOS). Each
   is named (`n1`, `n2`, …; the last 50 kept); clicking the macOS notification selects the account
   and hands the click back to Gmail's notification (`clickNotification`), on which Gmail opens
-  the mail. Feed notifications (accounts without a page) only bring the account up.
+  the mail: in a popout window (`/popout?…th=#thread-f:<id>`) if its page was out of sight, which
+  the main page, on screen by then, opens itself within 5 s of the click
+  (`openedFromNotification`, `GmailLinks.conversation(popout:)`), handing Gmail a web view that
+  loads nothing and isn't shown (refused, Gmail alerts about a popup blocker); an old
+  notification's click Gmail ignores. Feed notifications (accounts without a page) of one message open its conversation
+  (`GmailLinks.conversation`: the feed's decimal message id in hex, `#inbox/<hex>`, which Gmail
+  still takes), in a new page loaded at it; of several, the inbox. Why a click didn't open the
+  mail is in the log (`pages`: where it came from; `notifications`: what took Gmail's click and
+  where the page went).
 - **`PageLocatorScript.swift`**: `Scripts.pageLocator` (`MailDeskLocator`), how the page scripts
   find the Gmail elements they act on without depending on one detail of Gmail's markup. Each
   candidate is scored by independent signals (ARIA roles and states, form names and values, link

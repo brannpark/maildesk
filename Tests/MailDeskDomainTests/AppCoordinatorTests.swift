@@ -419,6 +419,36 @@ struct AppCoordinatorTests {
         #expect(world.fakePage(a)?.calls.filter { $0 == .clickNotification("n5") }.isEmpty == true)
     }
 
+    @Test func clickingAFeedNotificationOpensItsConversation() async {
+        let world = world(last: a)
+        // The account has a page: Gmail goes there.
+        world.coordinator.start()
+        world.coordinator.noticeClicked(accountID: a, conversation: "#inbox/1a2")
+        #expect(world.accounts.selectedID == a)
+        #expect(world.fakePage(a)?.calls.last == .openMailbox("#inbox/1a2"))
+        // It had none: its new page loads at it.
+        world.coordinator.noticeClicked(accountID: b, conversation: "#inbox/3b4")
+        #expect(world.fakePage(b)?.calls.last == .load(GmailLinks.inbox(at: "#inbox/3b4")))
+        // Anything else that comes back as a conversation is ignored.
+        world.coordinator.noticeClicked(accountID: a, conversation: "#settings/general")
+        #expect(world.fakePage(a)?.calls.last == .openMailbox("#inbox/1a2"))
+        // Gmail's own notification wins.
+        world.coordinator.noticeClicked(accountID: a, pageNote: "n1", conversation: "#inbox/1a2")
+        #expect(world.fakePage(a)?.calls.last == .clickNotification("n1"))
+        world.coordinator.noticeClicked(accountID: nil, conversation: "#inbox/1a2")
+        #expect(
+            world.pageLog.notes.filter { $0.hasPrefix("Notification clicked") } == [
+                "Notification clicked: account 1, from the feed, one message, had a page",
+                "Notification clicked: account 2, from the feed, one message, no page before",
+                "Notification clicked: account 1, from the feed, had a page",
+                "Notification clicked: account 1, from Gmail, had a page",
+                "Notification clicked: account none, from the feed, one message, no page before",
+            ])
+        world.unread.stopPolling()
+        world.coordinator.tasks.last?.cancel()
+        await finish(world)
+    }
+
     @Test func gmailNotificationSettingIsShown() {
         let world = world()
         world.coordinator.showGmailNotificationSetting(b)

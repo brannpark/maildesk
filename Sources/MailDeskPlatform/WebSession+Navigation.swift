@@ -99,6 +99,7 @@ extension WebSession: WKUIDelegate {
         _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
         for action: WKNavigationAction, windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
+        if openedFromNotification(action.request.url) { return DiscardedPopup.make(configuration) }
         switch NavigationPolicy.newWindow(for: action.request.url) {
         case .accountSwitch(let url):
             Task { [weak self] in
@@ -162,5 +163,31 @@ extension WebSession: WKUIDelegate {
         alert.addButton(withTitle: String(localized: "OK"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
+    }
+}
+
+/// A window Gmail asked for that isn't shown: refused (nil), Gmail tells the user to turn off
+/// their popup blocker. It gets a web view that loads nothing, out of any window, let go of
+/// after a few seconds.
+@MainActor
+private final class DiscardedPopup: NSObject, WKNavigationDelegate {
+    private static var kept: [WKWebView] = []
+    private static let refuse = DiscardedPopup()
+
+    static func make(_ configuration: WKWebViewConfiguration) -> WKWebView {
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.navigationDelegate = refuse
+        kept.append(webView)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(5))
+            kept.removeAll { $0 === webView }
+        }
+        return webView
+    }
+
+    func webView(
+        _ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
+        .cancel
     }
 }

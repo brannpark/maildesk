@@ -170,13 +170,20 @@ public struct MailNotice: Equatable, Sendable {
     /// Gmail's own notification it shows, as its page named it: clicking hands the click back to
     /// it, and Gmail opens the mail. nil for mail told from the feed.
     public let pageNote: String?
+    /// For one message told from the feed, its conversation (`GmailLinks.conversation`): there is
+    /// no Gmail notification to hand the click to, so the click opens it.
+    public let conversation: String?
 
-    public init(title: String, subtitle: String, body: String, accountID: UUID, pageNote: String? = nil) {
+    public init(
+        title: String, subtitle: String, body: String, accountID: UUID, pageNote: String? = nil,
+        conversation: String? = nil
+    ) {
         self.title = title
         self.subtitle = subtitle
         self.body = body
         self.accountID = accountID
         self.pageNote = pageNote
+        self.conversation = conversation
     }
 
     /// One message: its sender and subject. Several: how many, and the newest.
@@ -184,8 +191,10 @@ public struct MailNotice: Equatable, Sendable {
         if mail.count == 1 {
             self.init(
                 title: mail.newest.sender ?? String(localized: "New message"), subtitle: accountName,
-                body: mail.newest.subject ?? "", accountID: accountID)
+                body: mail.newest.subject ?? "", accountID: accountID,
+                conversation: GmailLinks.conversation(feedEntryID: mail.newest.id))
         } else {
+            // Several: the inbox, where they all are.
             let latest = [mail.newest.sender, mail.newest.subject].compactMap { $0 }.joined(separator: ": ")
             self.init(
                 title: String(localized: "\(mail.count) new messages"), subtitle: accountName, body: latest,

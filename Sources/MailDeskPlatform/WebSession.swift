@@ -22,6 +22,8 @@ public final class WebSession: NSObject, GmailPage {
     var window: NSWindow?
     /// The sign-in window, and popups opened from it, show the page's address.
     var showsAddressBar: Bool
+    /// When a macOS notification's click was last handed to Gmail (`openedFromNotification`).
+    var notificationClickedAt: Date?
     /// Back and forward for the toolbar. Gmail's views are hash changes, so each folder or
     /// message opened is an entry.
     public let history = PageHistory()

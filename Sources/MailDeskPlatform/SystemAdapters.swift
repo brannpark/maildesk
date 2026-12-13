@@ -85,9 +85,9 @@ private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
 /// macOS notifications for new mail. Clicking one brings up its account.
 @MainActor
 public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotificationCenterDelegate {
-    /// A notification was clicked; the account it belongs to, if it names one, and the Gmail
-    /// notification it showed, if any.
-    public var clicked: ((UUID?, String?) -> Void)?
+    /// A notification was clicked; the account it belongs to, if it names one, the Gmail
+    /// notification it showed, if any, and the conversation of one told from the feed.
+    public var clicked: ((UUID?, String?, String?) -> Void)?
 
     private var center: UNUserNotificationCenter { .current() }
 
@@ -111,6 +111,7 @@ public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotific
         content.threadIdentifier = notice.accountID.uuidString  // grouped per account
         var info = ["account": notice.accountID.uuidString]
         if let note = notice.pageNote { info["note"] = note }
+        if let conversation = notice.conversation { info["conversation"] = conversation }
         content.userInfo = info
         center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
@@ -152,7 +153,8 @@ public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotific
         let info = response.notification.request.content.userInfo
         let account = (info["account"] as? String).flatMap(UUID.init(uuidString:))
         let note = info["note"] as? String
-        await MainActor.run { clicked?(account, note) }
+        let conversation = info["conversation"] as? String
+        await MainActor.run { clicked?(account, note, conversation) }
     }
 }
 
