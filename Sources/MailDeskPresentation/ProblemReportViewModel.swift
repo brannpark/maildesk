@@ -39,6 +39,8 @@ public final class ProblemReportViewModel: ObservableObject {
         switch failure.action {
         case .selectAll: what = String(localized: "Select All (⌘A)")
         case .clearSelection: what = String(localized: "Clearing the selection (Esc)")
+        case .toggleRow: what = String(localized: "Ticking a conversation (Space)")
+        case .tickRange: what = String(localized: "Ticking the next conversation (⇧↑ ⇧↓)")
         case .turnPage: what = String(localized: "Newer or Older Mail")
         case .toggleRead: what = String(localized: "Mark as Read or Unread (⇧⌘U)")
         case .focusSearch: what = String(localized: "Search Mail (⌘F)")

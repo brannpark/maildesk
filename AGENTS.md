@@ -274,7 +274,9 @@ focus; `focusMailList`), or just the page where no list is shown.
   update might (renamed classes and attributes, other languages, extra buttons, hidden copies).
 - **`GmailNavScript.swift`** and **`WebSession+GmailNav.swift`**: Gmail's left menu in the sidebar
   (pref `gmailMenuInSidebar`, on by default). `Scripts.gmailNav` runs at document start in
-  `WKContentWorld.gmailNav`, invisible to Gmail.
+  `WKContentWorld.gmailNav`, invisible to Gmail. The mail list's keys (⌘A, Esc, Space, ⇧↑ ⇧↓,
+  ⌘F, Tab) are `Scripts.gmailNavKeyboard` (`GmailNavKeyboardScript.swift`), put into that script
+  where they stand (apart for length only; tests in `GmailNavKeyboardTests.swift`).
   - Nothing changes unless a probe confirms the layout. The menu column is found by structure, not
     class names: climb from the `#inbox`/`#sent`/`#drafts` links until the parent holds
     `[role="main"]`. Workspace accounts also have a Mail/Chat/Meet `role="navigation"` rail, hidden
@@ -332,6 +334,22 @@ focus; `focusMailList`), or just the page where no list is shown.
     to Gmail while typing or while a menu or dialog of its is open (one on screen: Gmail keeps
     closed ones in the page). After ⌘A and Esc the keyboard goes back where it was, not to
     Gmail's Select button; why either left the list alone is logged (`selectAllBox: failed`).
+  - **Space** on a conversation in the list (the keyboard on its row: Tab from the sidebar or
+    Gmail's arrow keys) ticks or unticks it by the row's own checkbox, as Gmail's `x` does
+    (that one only with Gmail's keyboard shortcuts on); the keyboard stays on the row. A row
+    without exactly one checkbox is left alone. Elsewhere, and on the checkbox itself, Space
+    stays Gmail's. **⇧↑ / ⇧↓** there extend or shrink a run of ticked rows from the row they
+    were first pressed on (its anchor, ticked by the first step), as in Mail: away from it they
+    tick the next row, back toward it they untick the last one; the keyboard goes along, and
+    another row focused starts a new run. Rows ticked outside the run are unticked, as Mail's
+    selection would be; **⇧⌘↑ / ⇧⌘↓** keep them (macOS has no keyboard way to add to a
+    selection; nothing in the list uses these keys). Held down they go on row by row. Gmail's
+    cursor (with its keyboard shortcuts on, a blue bar beside the row) follows the checkbox
+    pressed last, not the keyboard: a row the keyboard moves to that is ticked already gets its
+    checkbox pressed twice (it stays ticked) to bring the bar along. Gmail's inbox types other than Default
+    ("Unread first", Multiple inboxes…) show a grid per section: these keys, ⌘A's check and
+    Esc see every section (`mailLists`), not only the locator's `mailList` (the first), and
+    ⇧↑ ⇧↓ go on into the next section.
   - **⌘F** (Message menu, Search Mail): Gmail's search field (the locator's `searchField`: a
     text field in the header's search form, `q`, labelled Search), its text selected. Taken by
     a key monitor in `AppDelegate` before the menus (Edit's Find would search the page's text),
@@ -340,7 +358,7 @@ focus; `focusMailList`), or just the page where no list is shown.
     selected or open is unread), else "Mark as unread" (the locator's `readButton`: Gmail's
     `act` 1/2 or the label, not a row's hover buttons).
   - Navigation sets `location.hash`.
-  - **Actions that didn't work** (⌘A, Esc, a page, ⇧⌘U, ⌘F, the reading pane) are posted as
+  - **Actions that didn't work** (⌘A, Esc, Space or ⇧↑ ⇧↓ on a row, a page, ⇧⌘U, ⌘F, the reading pane) are posted as
     `actionFailed` (action and reason, the script's own words) for the problem report. Only
     where something should have worked: ⇧⌘U with nothing ticked or open isn't one.
 - **`GmailSettingPage.swift`**: reads Gmail's "Desktop notifications": loads `#settings/general`

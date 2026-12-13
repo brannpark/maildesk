@@ -83,6 +83,8 @@
 "MailDesk quit unexpectedly last time." = "MailDesk quit unexpectedly last time.";
 "Select All (⌘A)" = "Select All (⌘A)";
 "Clearing the selection (Esc)" = "Clearing the selection (Esc)";
+"Ticking a conversation (Space)" = "Ticking a conversation (Space)";
+"Ticking the next conversation (⇧↑ ⇧↓)" = "Ticking the next conversation (⇧↑ ⇧↓)";
 "Newer or Older Mail" = "Newer or Older Mail";
 "Mark as Read or Unread (⇧⌘U)" = "Mark as Read or Unread (⇧⌘U)";
 "Search Mail (⌘F)" = "Search Mail (⌘F)";

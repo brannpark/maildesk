@@ -83,6 +83,8 @@
 "MailDesk quit unexpectedly last time." = "지난번에 MailDesk가 예기치 않게 종료되었습니다.";
 "Select All (⌘A)" = "전체 선택(⌘A)";
 "Clearing the selection (Esc)" = "선택 해제(Esc)";
+"Ticking a conversation (Space)" = "대화 체크(Space)";
+"Ticking the next conversation (⇧↑ ⇧↓)" = "이어지는 대화 체크(⇧↑ ⇧↓)";
 "Newer or Older Mail" = "최신 또는 이전 메일";
 "Mark as Read or Unread (⇧⌘U)" = "읽음/읽지 않음으로 표시(⇧⌘U)";
 "Search Mail (⌘F)" = "메일 검색(⌘F)";

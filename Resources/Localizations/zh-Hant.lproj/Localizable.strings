@@ -83,6 +83,8 @@
 "MailDesk quit unexpectedly last time." = "MailDesk 上次意外結束了。";
 "Select All (⌘A)" = "全選 (⌘A)";
 "Clearing the selection (Esc)" = "正在取消選取 (Esc)";
+"Ticking a conversation (Space)" = "勾選對話 (Space)";
+"Ticking the next conversation (⇧↑ ⇧↓)" = "勾選相鄰對話 (⇧↑ ⇧↓)";
 "Newer or Older Mail" = "較新或較舊郵件";
 "Mark as Read or Unread (⇧⌘U)" = "標示為已讀或未讀 (⇧⌘U)";
 "Search Mail (⌘F)" = "搜尋郵件 (⌘F)";

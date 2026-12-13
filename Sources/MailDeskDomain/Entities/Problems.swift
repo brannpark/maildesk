@@ -7,6 +7,10 @@ public enum PageAction: String, CaseIterable, Sendable {
     case selectAll
     /// Esc with rows ticked.
     case clearSelection
+    /// Space on a conversation in the list.
+    case toggleRow
+    /// ⇧↑ or ⇧↓ on a conversation in the list.
+    case tickRange
     /// Newer or older mail.
     case turnPage
     /// ⇧⌘U.

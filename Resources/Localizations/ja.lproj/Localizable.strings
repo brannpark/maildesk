@@ -83,6 +83,8 @@
 "MailDesk quit unexpectedly last time." = "前回、MailDeskが予期せず終了しました。";
 "Select All (⌘A)" = "すべて選択(⌘A)";
 "Clearing the selection (Esc)" = "選択の解除(Esc)";
+"Ticking a conversation (Space)" = "スレッドのチェック(Space)";
+"Ticking the next conversation (⇧↑ ⇧↓)" = "隣のスレッドのチェック(⇧↑ ⇧↓)";
 "Newer or Older Mail" = "新しいメール/古いメール";
 "Mark as Read or Unread (⇧⌘U)" = "既読/未読にする(⇧⌘U)";
 "Search Mail (⌘F)" = "メールを検索(⌘F)";

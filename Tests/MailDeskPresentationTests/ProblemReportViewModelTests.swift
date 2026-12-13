@@ -40,6 +40,8 @@ struct ProblemReportViewModelTests {
                 "MailDesk quit unexpectedly last time.",
                 "Select All (⌘A) didn't work.",
                 "Clearing the selection (Esc) didn't work.",
+                "Ticking a conversation (Space) didn't work.",
+                "Ticking the next conversation (⇧↑ ⇧↓) didn't work.",
                 "Newer or Older Mail didn't work (2 times).",
                 "Mark as Read or Unread (⇧⌘U) didn't work.",
                 "Search Mail (⌘F) didn't work.",
