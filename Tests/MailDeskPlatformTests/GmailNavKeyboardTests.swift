@@ -438,6 +438,9 @@ struct ToggleRowTests {
         #expect(unticked.taken && unticked.ticked.isEmpty && unticked.focused == "r2")
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(page).isEmpty)
+        // The tutorial hears of it.
+        #expect(
+            page.messages.of(type: "actionDone").compactMap { $0["action"] as? String } == ["toggleRow", "toggleRow"])
     }
 
     @Test func heldDownItTogglesOnce() async throws {
@@ -533,6 +536,7 @@ struct TickRangeTests {
         #expect(end.taken && end.ticked == ["r1", "r2", "r3"] && end.focused == "r3")
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(page).isEmpty)
+        #expect(page.messages.of(type: "actionDone").compactMap { $0["action"] as? String }.last == "tickRange")
     }
 
     @Test func shiftUpAfterShiftDownUnticksTheLastRow() async throws {

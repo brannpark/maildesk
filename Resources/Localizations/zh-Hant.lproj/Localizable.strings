@@ -114,6 +114,10 @@
 "↑ and ↓ move between folders without opening them. Return opens the one outlined." = "↑ 和 ↓ 在資料夾之間移動，但不會開啟它們。Return 開啟有外框的那一個。";
 "On to the Mail" = "前往郵件";
 "Tab goes on to the mail list, on its first conversation." = "Tab 會前往郵件列表，停在第一個對話上。";
+"Tick a Conversation" = "勾選對話";
+"Space ticks the conversation the keyboard is on. Press it again to untick it." = "按空白鍵勾選鍵盤所在的對話，再按一次取消勾選。";
+"Tick Several" = "勾選多個";
+"⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked." = "⇧↓ 和 ⇧↑ 會一併勾選下方或上方的對話，往回則取消勾選。使用 ⇧⌘ 時，之前勾選的對話保持勾選。";
 "Select All" = "全選";
 "In the mail list, ⌘A selects every conversation on the page. In an open message it selects the message's text." = "在郵件列表中，⌘A 會選取頁面上的所有對話。在開啟的郵件中，它會選取郵件的文字。";
 "Clear the Selection" = "取消選取";

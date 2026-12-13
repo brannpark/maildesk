@@ -114,6 +114,10 @@
 "↑ and ↓ move between folders without opening them. Return opens the one outlined." = "↑ and ↓ move between folders without opening them. Return opens the one outlined.";
 "On to the Mail" = "On to the Mail";
 "Tab goes on to the mail list, on its first conversation." = "Tab goes on to the mail list, on its first conversation.";
+"Tick a Conversation" = "Tick a Conversation";
+"Space ticks the conversation the keyboard is on. Press it again to untick it." = "Space ticks the conversation the keyboard is on. Press it again to untick it.";
+"Tick Several" = "Tick Several";
+"⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked." = "⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked.";
 "Select All" = "Select All";
 "In the mail list, ⌘A selects every conversation on the page. In an open message it selects the message's text." = "In the mail list, ⌘A selects every conversation on the page. In an open message it selects the message's text.";
 "Clear the Selection" = "Clear the Selection";

@@ -114,6 +114,10 @@
 "↑ and ↓ move between folders without opening them. Return opens the one outlined." = "Mit ↑ und ↓ wechselst du zwischen Ordnern, ohne sie zu öffnen. Return öffnet den umrandeten Ordner.";
 "On to the Mail" = "Weiter zu den E-Mails";
 "Tab goes on to the mail list, on its first conversation." = "Tab führt zur E-Mail-Liste, zur ersten Unterhaltung.";
+"Tick a Conversation" = "Konversation markieren";
+"Space ticks the conversation the keyboard is on. Press it again to untick it." = "Die Leertaste markiert die Konversation, auf der die Tastatur steht. Nochmals drücken hebt die Markierung auf.";
+"Tick Several" = "Mehrere markieren";
+"⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked." = "⇧↓ und ⇧↑ markieren auch die Konversationen darunter oder darüber; zurück hebt die Markierung auf. Mit ⇧⌘ bleiben die zuvor markierten markiert.";
 "Select All" = "Alles auswählen";
 "In the mail list, ⌘A selects every conversation on the page. In an open message it selects the message's text." = "In der E-Mail-Liste wählt ⌘A alle Unterhaltungen auf der Seite aus. In einer geöffneten Nachricht wählt es den Text der Nachricht aus.";
 "Clear the Selection" = "Auswahl aufheben";

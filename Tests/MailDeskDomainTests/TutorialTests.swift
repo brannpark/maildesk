@@ -44,7 +44,7 @@ struct TutorialInteractorTests {
         #expect(TutorialStep.allCases.filter(\.isTour) == tour)
         let waits: [TutorialStep: TutorialEvent] = [
             .selectByNumber: .selectedByNumber, .folderByKeyboard: .openedFolderByKeyboard,
-            .toMailList: .movedToMailList,
+            .toMailList: .movedToMailList, .tickOne: .tickedConversation, .tickRun: .tickedRun,
             .selectAll: .selectedAllMail, .clearSelection: .clearedSelection, .turnPage: .turnedPage,
             .search: .searched,
         ]
@@ -55,6 +55,8 @@ struct TutorialInteractorTests {
     func whatThePageDidIsAnEventForSomeActions(action: PageAction) {
         let expected: TutorialEvent? =
             switch action {
+            case .toggleRow: .tickedConversation
+            case .tickRange: .tickedRun
             case .selectAll: .selectedAllMail
             case .clearSelection: .clearedSelection
             default: nil

@@ -75,6 +75,45 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 - **Easy on memory.** A Gmail page can take a gigabyte of memory, so only the three most recently
   used accounts keep their page open. The others are checked for new mail every minute.
 
+## Keyboard shortcuts
+
+Help › MailDesk Tutorial walks through most of these.
+
+**Accounts and window**
+
+| Keys | Action |
+| --- | --- |
+| ⌘1 – ⌘9 | Go to an account (in sidebar order); the keyboard moves to the sidebar |
+| ⌃Tab / ⌃⇧Tab | Next / previous account |
+| ⇧⌘N | Add Account |
+| ⌘N | New Message |
+| ⌘[ / ⌘] | Back / forward |
+| ⌘R | Reload the page |
+| ⇧⌘I | Go to the inbox |
+
+**Sidebar**
+
+| Keys | Action |
+| --- | --- |
+| ↑ / ↓ | Move between folders without opening them |
+| Return | Open the folder outlined |
+| Tab | On to the mail list, on its first conversation |
+
+**Mail list**
+
+| Keys | Action |
+| --- | --- |
+| Space | Tick or untick the conversation the keyboard is on |
+| ⇧↓ / ⇧↑ | Tick the conversations below / above too (going back unticks them); others are unticked |
+| ⇧⌘↓ / ⇧⌘↑ | The same, keeping the conversations ticked before |
+| ⌘A | Select every conversation on the page (in an open message: its text) |
+| Esc | Clear the selection |
+| ⌥⌘→ / ⌥⌘← | Older / newer mail (Gmail's next / previous page) |
+| ⇧⌘U | Mark as read, or as unread |
+| ⌘F | Search mail, wherever the keyboard is |
+
+Gmail's own keyboard shortcuts (on in Gmail's settings) work too.
+
 ## Requirements
 
 macOS 26 or later on a Mac with Apple silicon.

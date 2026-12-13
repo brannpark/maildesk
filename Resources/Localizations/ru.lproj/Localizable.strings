@@ -114,6 +114,10 @@
 "↑ and ↓ move between folders without opening them. Return opens the one outlined." = "↑ и ↓ перемещают между папками, не открывая их. Return открывает папку, выделенную рамкой.";
 "On to the Mail" = "К письмам";
 "Tab goes on to the mail list, on its first conversation." = "Tab переходит к списку писем, к первой переписке.";
+"Tick a Conversation" = "Отметить цепочку";
+"Space ticks the conversation the keyboard is on. Press it again to untick it." = "Пробел отмечает цепочку, на которой стоит клавиатура. Нажмите ещё раз, чтобы снять отметку.";
+"Tick Several" = "Отметить несколько";
+"⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked." = "⇧↓ и ⇧↑ отмечают также цепочки ниже или выше; при возврате отметка снимается. С ⇧⌘ отмеченные ранее остаются отмеченными.";
 "Select All" = "Выбрать все";
 "In the mail list, ⌘A selects every conversation on the page. In an open message it selects the message's text." = "В списке писем ⌘A выбирает все переписки на странице. В открытом письме выделяет текст сообщения.";
 "Clear the Selection" = "Снять выбор";

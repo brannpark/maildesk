@@ -9,7 +9,7 @@ public enum TutorialStep: String, CaseIterable, Sendable {
     // The tour.
     case accounts, folders, addAccount, history, readingPane, gmailSettings, compose
     // Shortcuts to try.
-    case selectByNumber, folderByKeyboard, toMailList, selectAll, clearSelection, turnPage, search
+    case selectByNumber, folderByKeyboard, toMailList, tickOne, tickRun, selectAll, clearSelection, turnPage, search
     case readUnread
     case finish
 
@@ -27,6 +27,8 @@ public enum TutorialStep: String, CaseIterable, Sendable {
         case .selectByNumber: .selectedByNumber
         case .folderByKeyboard: .openedFolderByKeyboard
         case .toMailList: .movedToMailList
+        case .tickOne: .tickedConversation
+        case .tickRun: .tickedRun
         case .selectAll: .selectedAllMail
         case .clearSelection: .clearedSelection
         case .turnPage: .turnedPage
@@ -38,12 +40,14 @@ public enum TutorialStep: String, CaseIterable, Sendable {
 
 /// What the user did that a tutorial step may wait for.
 public enum TutorialEvent: Sendable, Equatable {
-    case selectedByNumber, openedFolderByKeyboard, movedToMailList, selectedAllMail, clearedSelection
-    case turnedPage, searched
+    case selectedByNumber, openedFolderByKeyboard, movedToMailList, tickedConversation, tickedRun
+    case selectedAllMail, clearedSelection, turnedPage, searched
 
     /// What the page script says worked, as the tutorial sees it.
     public init?(done action: PageAction) {
         switch action {
+        case .toggleRow: self = .tickedConversation
+        case .tickRange: self = .tickedRun
         case .selectAll: self = .selectedAllMail
         case .clearSelection: self = .clearedSelection
         default: return nil

@@ -64,7 +64,7 @@ struct TutorialEventTests {
         sidebar.openFromKeyboard(.account(a))
         #expect(world.coordinator.tutorial.step == .toMailList)
         sidebar.focusPage()
-        #expect(world.coordinator.tutorial.step == .selectAll)
+        #expect(world.coordinator.tutorial.step == .tickOne)
         practising(.search, world)
         window.focusSearch()
         #expect(world.coordinator.tutorial.step == .readUnread)

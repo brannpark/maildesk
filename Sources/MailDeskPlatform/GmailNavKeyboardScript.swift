@@ -284,10 +284,14 @@ extension Scripts {
               if (focusedRow()) { e.preventDefault(); e.stopPropagation(); }
               return;
             }
-            if (toggleRow() === 'ok') { e.preventDefault(); e.stopPropagation(); }
+            if (toggleRow() === 'ok') { e.preventDefault(); e.stopPropagation(); actionDone('toggleRow'); }
           } else if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
             // Held down it goes on, row by row.
-            if (tickToward(e.key === 'ArrowDown', e.metaKey) === 'ok') { e.preventDefault(); e.stopPropagation(); }
+            if (tickToward(e.key === 'ArrowDown', e.metaKey) === 'ok') {
+              e.preventDefault();
+              e.stopPropagation();
+              actionDone('tickRange');
+            }
           }
         }, { capture: true });
 

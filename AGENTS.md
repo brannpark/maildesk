@@ -167,7 +167,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
     (these two always read). Signed-out stores aren't read.
   - `TutorialInteractor` (owned by the coordinator): the tutorial's `TutorialStep`s, a tour of
     MailDesk's controls, then shortcuts to try (each waits for its `TutorialEvent`: ⌘1–9, Return
-    on a folder, Tab, ⌘A and Esc as the page script reports them done (`actionDone`), a page,
+    on a folder, Tab, Space, ⇧↓ ⇧↑, ⌘A and Esc as the page script reports them done (`actionDone`), a page,
     ⌘F); ⇧⌘U is only described, nothing that changes mail is tried. Starts by itself once
     (`tutorialSeen`), 5 s after the first account is added or after a launch with accounts (an
     update from before the tutorial); Help › MailDesk Tutorial at any time; every step can skip

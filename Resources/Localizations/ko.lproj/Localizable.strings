@@ -114,6 +114,10 @@
 "↑ and ↓ move between folders without opening them. Return opens the one outlined." = "↑ 및 ↓ 키로 폴더를 열지 않고 이동합니다. Return 키를 누르면 윤곽선이 표시된 폴더가 열립니다.";
 "On to the Mail" = "메일로 이동";
 "Tab goes on to the mail list, on its first conversation." = "Tab 키를 누르면 메일 목록의 첫 번째 대화로 이동합니다.";
+"Tick a Conversation" = "대화 체크하기";
+"Space ticks the conversation the keyboard is on. Press it again to untick it." = "Space를 누르면 키보드가 놓인 대화가 체크됩니다. 한 번 더 누르면 해제됩니다.";
+"Tick Several" = "여러 개 체크하기";
+"⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked." = "⇧↓와 ⇧↑는 아래나 위의 대화도 함께 체크하고, 되돌아가면 해제합니다. ⇧⌘를 쓰면 앞서 체크한 대화가 그대로 남습니다.";
 "Select All" = "전체 선택";
 "In the mail list, ⌘A selects every conversation on the page. In an open message it selects the message's text." = "메일 목록에서 ⌘A는 페이지의 모든 대화를 선택합니다. 열린 메시지에서는 메시지 텍스트를 선택합니다.";
 "Clear the Selection" = "선택 해제";

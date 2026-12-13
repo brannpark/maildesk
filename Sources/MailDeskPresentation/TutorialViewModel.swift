@@ -118,6 +118,18 @@ public final class TutorialViewModel: ObservableObject {
                 String(localized: "On to the Mail"),
                 String(localized: "Tab goes on to the mail list, on its first conversation."), "Tab"
             ),
+            .tickOne: (
+                String(localized: "Tick a Conversation"),
+                String(localized: "Space ticks the conversation the keyboard is on. Press it again to untick it."),
+                "Space"
+            ),
+            .tickRun: (
+                String(localized: "Tick Several"),
+                String(
+                    localized:
+                        "⇧↓ and ⇧↑ tick the conversations below or above too; going back unticks them. With ⇧⌘ the ones ticked before stay ticked."
+                ), "⇧↓ ⇧↑"
+            ),
             .selectAll: (
                 String(localized: "Select All"),
                 String(
