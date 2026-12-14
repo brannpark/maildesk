@@ -100,6 +100,14 @@ struct SelectAllMailTests {
             try await commandA(
                 page, before: "document.querySelector('#list [role=checkbox]').setAttribute('aria-checked', 'false');"
             ).taken)
+        // The keyboard back on a row (J K beside the list, where the address stays): the list.
+        let byKeyboard = try await commandA(
+            page,
+            before: clickPane + """
+                document.querySelectorAll('#list [role=checkbox]').forEach(b => b.setAttribute('aria-checked', 'false'));
+                const row = document.querySelector('#list tr'); row.tabIndex = -1; row.focus();
+                """)
+        #expect(byKeyboard.taken && byKeyboard.ticked == 3)
     }
 
     @Test func otherShortcutsAreLeftAlone() async throws {
@@ -375,11 +383,11 @@ struct ActionFailureTests {
     }
 }
 
-// MARK: Space on a conversation
+// MARK: X on a conversation
 
 /// A mail list whose rows take the keyboard and whose checkboxes tick on a click, as Gmail's do
 /// (Gmail moves the keyboard to the checkbox it pressed). `box` puts other checkboxes in a row.
-private func tickableList(box: String = "", rows count: Int = 3) -> String {
+func tickableList(box: String = "", rows count: Int = 3) -> String {
     let rows = (1...count).map {
         #"<tr role="row" id="r\#($0)" tabindex="-1"><td><div role="checkbox" tabindex="-1" aria-checked="false" style="width:20px;height:20px"></div>\#(box)</td><td>row</td></tr>"#
     }
@@ -400,17 +408,17 @@ private func tickableList(box: String = "", rows count: Int = 3) -> String {
         """#
 }
 
-/// Presses Space where the keyboard is (after `before`); whether MailDesk took it, the rows
+/// Presses X where the keyboard is (after `before`); whether MailDesk took it, the rows
 /// ticked (by id) and where the keyboard is.
 @MainActor
-private func space(_ page: TestPage, before: String = "", repeated: Bool = false) async throws -> (
+private func pressX(_ page: TestPage, before: String = "", repeated: Bool = false) async throws -> (
     taken: Bool, ticked: [String], focused: String
 ) {
     let result =
         try await page.run(
             """
             \(before)
-            const event = new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: \(repeated), bubbles: true, cancelable: true });
+            const event = new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', repeat: \(repeated), bubbles: true, cancelable: true });
             (document.activeElement || document.body).dispatchEvent(event);
             const ticked = [...document.querySelectorAll('#list tr')]
               .filter(r => r.querySelector('[role=checkbox]')?.getAttribute('aria-checked') === 'true').map(r => r.id);
@@ -428,13 +436,13 @@ struct ToggleRowTests {
         }
     }
 
-    @Test func spaceTicksAndUnticksTheFocusedConversation() async throws {
+    @Test func xTicksAndUnticksTheFocusedConversation() async throws {
         let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
-        let ticked = try await space(page, before: "document.getElementById('r2').focus();")
+        let ticked = try await pressX(page, before: "document.getElementById('r2').focus();")
         #expect(ticked.taken && ticked.ticked == ["r2"])
-        // The keyboard stays on the row, so the next Space unticks it.
+        // The keyboard stays on the row, so the next X unticks it.
         #expect(ticked.focused == "r2")
-        let unticked = try await space(page)
+        let unticked = try await pressX(page)
         #expect(unticked.taken && unticked.ticked.isEmpty && unticked.focused == "r2")
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(page).isEmpty)
@@ -445,23 +453,23 @@ struct ToggleRowTests {
 
     @Test func heldDownItTogglesOnce() async throws {
         let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
-        _ = try await space(page, before: "document.getElementById('r1').focus();")
-        let held = try await space(page, repeated: true)
+        _ = try await pressX(page, before: "document.getElementById('r1').focus();")
+        let held = try await pressX(page, repeated: true)
         #expect(held.taken && held.ticked == ["r1"])
     }
 
-    @Test func elsewhereSpaceIsGmails() async throws {
+    @Test func elsewhereXIsGmails() async throws {
         let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
-        // Nothing focused, typing, or on the checkbox itself (it takes Space on its own).
-        #expect(try await space(page).taken == false)
-        #expect(try await space(page, before: "document.getElementById('search').focus();").taken == false)
-        let onBox = try await space(page, before: "document.querySelector('#r1 [role=checkbox]').focus();")
+        // Nothing focused, typing, or on the checkbox itself.
+        #expect(try await pressX(page).taken == false)
+        #expect(try await pressX(page, before: "document.getElementById('search').focus();").taken == false)
+        let onBox = try await pressX(page, before: "document.querySelector('#r1 [role=checkbox]').focus();")
         #expect(!onBox.taken && onBox.ticked.isEmpty)
         let modified =
             try await page.run(
                 """
                 document.getElementById('r1').focus();
-                const event = new KeyboardEvent('keydown', { key: ' ', shiftKey: true, bubbles: true, cancelable: true });
+                const event = new KeyboardEvent('keydown', { key: 'X', shiftKey: true, bubbles: true, cancelable: true });
                 document.activeElement.dispatchEvent(event);
                 return event.defaultPrevented;
                 """) as? Bool
@@ -474,11 +482,11 @@ struct ToggleRowTests {
         let none = try await TestPage(
             tickableList().replacingOccurrences(of: #"role="checkbox""#, with: #"role="img""#),
             userScript: Scripts.gmailNav(enabled: false))
-        #expect(try await space(none, before: "document.getElementById('r1').focus();").taken == false)
+        #expect(try await pressX(none, before: "document.getElementById('r1').focus();").taken == false)
         let two = try await TestPage(
             tickableList(box: #"<div role="checkbox" aria-checked="false"></div>"#),
             userScript: Scripts.gmailNav(enabled: false))
-        let pressed = try await space(two, before: "document.getElementById('r1').focus();")
+        let pressed = try await pressX(two, before: "document.getElementById('r1').focus();")
         #expect(!pressed.taken && pressed.ticked.isEmpty)
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(none) == ["toggleRow:notFound"])
@@ -489,7 +497,7 @@ struct ToggleRowTests {
         let page = try await TestPage(
             tickableList().replacingOccurrences(of: "b.addEventListener('click'", with: "b.addEventListener('nothing'"),
             userScript: Scripts.gmailNav(enabled: false))
-        #expect(try await space(page, before: "document.getElementById('r1').focus();").taken == false)
+        #expect(try await pressX(page, before: "document.getElementById('r1').focus();").taken == false)
         try await Task.sleep(for: .milliseconds(200))
         #expect(failures(page) == ["toggleRow:noEffect"])
     }
@@ -526,7 +534,7 @@ struct TickRangeTests {
 
     @Test func shiftDownTicksTheNextRowAndMovesThere() async throws {
         let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
-        _ = try await space(page, before: "document.getElementById('r1').focus();")
+        _ = try await pressX(page, before: "document.getElementById('r1').focus();")
         let once = try await shiftArrow(page, down: true)
         #expect(once.taken && once.ticked == ["r1", "r2"] && once.focused == "r2")
         let twice = try await shiftArrow(page, down: true)
@@ -553,6 +561,10 @@ struct TickRangeTests {
         #expect(above.taken && above.ticked == ["r1", "r2"] && above.focused == "r1")
         let down = try await shiftArrow(page, down: true)
         #expect(down.taken && down.ticked == ["r2"] && down.focused == "r2")
+        // The tutorial ticks off each way.
+        try await Task.sleep(for: .milliseconds(200))
+        let ticks = page.messages.of(type: "actionDone").filter { $0["action"] as? String == "tickRange" }
+        #expect(ticks.map { $0["backward"] as? Bool ?? false } == [false, false, true, true, true, false])
     }
 
     @Test func anotherRowFocusedStartsANewRunAndClearsTheOldOne() async throws {
@@ -577,9 +589,9 @@ struct TickRangeTests {
         #expect(plain.taken && plain.ticked == ["r4", "r5"] && plain.focused == "r4")
     }
 
-    @Test func spaceTickedRowsAreClearedByAPlainRun() async throws {
+    @Test func xTickedRowsAreClearedByAPlainRun() async throws {
         let page = try await TestPage(tickableList(rows: 5), userScript: Scripts.gmailNav(enabled: false))
-        _ = try await space(page, before: "document.getElementById('r1').focus();")
+        _ = try await pressX(page, before: "document.getElementById('r1').focus();")
         let run = try await shiftArrow(page, down: true, before: "document.getElementById('r3').focus();")
         #expect(run.taken && run.ticked == ["r3", "r4"])
     }
@@ -693,9 +705,9 @@ struct ListSectionTests {
         return (result?[0] as? Bool ?? false, result?[1] as? [String] ?? [], result?[2] as? String ?? "")
     }
 
-    @Test func spaceWorksInEverySection() async throws {
+    @Test func xWorksInEverySection() async throws {
         let page = try await TestPage(sectionedList, userScript: Scripts.gmailNav(enabled: false))
-        let pressed = try await press(page, " ", before: "document.getElementById('e2').focus();")
+        let pressed = try await press(page, "x", before: "document.getElementById('e2').focus();")
         #expect(pressed.taken && pressed.ticked == ["e2"] && pressed.focused == "e2")
     }
 
@@ -729,11 +741,14 @@ struct ListSectionTests {
     }
 }
 
-// MARK: Tab from the sidebar
+// MARK: ⌘L, and a folder opened from the sidebar
 
 @MainActor
 @Suite(.serialized, .oneFocusedPageAtATime)
 struct FocusMailListTests {
+    /// A key of the user's, as before moving the keyboard: ends the hold on the row ⌘L went to.
+    private let userTurn = "document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));"
+
     private func focusList(_ page: TestPage) async throws -> String? {
         try await page.webView.callAsyncJavaScript(
             "return window.__mailDeskNav.focusMailList()", arguments: [:],
@@ -757,6 +772,54 @@ struct FocusMailListTests {
         #expect(try await page.run("return document.activeElement.id") as? String == "r1")
     }
 
+    /// The row with the keyboard is outlined, apart from Gmail's cursor, which stays when the
+    /// keyboard leaves. (Windowless, the page never has the keyboard, so :focus-within itself
+    /// can't match here: the rule's rows are checked without it.)
+    @Test func theRowWithTheKeyboardIsOutlined() async throws {
+        let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
+        let result =
+            try await page.run(
+                """
+                const style = document.querySelector('style[data-maildesk="keyboardRow"]');
+                const rule = style && style.sheet.cssRules[0];
+                if (!rule) return 'no rule';
+                const rows = rule.selectorText.replaceAll(':focus-within', '');
+                return [
+                  document.getElementById('r1').matches(rows),
+                  document.getElementById('area').matches(rows),
+                  rule.selectorText.split(',').every(s => s.trim().endsWith(':focus-within')),
+                  rule.style.getPropertyValue('box-shadow').includes('rgb(77, 144, 240)'),
+                  rule.style.getPropertyPriority('box-shadow'),
+                ].join(' ');
+                """) as? String
+        #expect(result == "true false true true important")
+    }
+
+    /// Gmail moved the keyboard to the row above a moment after ⌘L: for a moment it is put
+    /// back, until the user presses a key or clicks.
+    @Test func theRowItWentToIsKeptForAMoment() async throws {
+        let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await focusList(page) == "ok")
+        let active = "return document.activeElement.id"
+        try await page.run("document.getElementById('r5').focus();")
+        #expect(try await page.run(active) as? String == "r1")
+        // A key of the user's ends it.
+        try await page.run(
+            """
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+            document.getElementById('r5').focus();
+            """)
+        #expect(try await page.run(active) as? String == "r5")
+        // As does time.
+        #expect(try await focusList(page) == "ok")
+        #expect(try await page.run(active) as? String == "r1")
+        // (The list drawn after the page loaded puts it on the first row once more, so this waits
+        // past that one's moment too.)
+        try await Task.sleep(for: .milliseconds(2200))
+        try await page.run("document.getElementById('r2').focus();")
+        #expect(try await page.run(active) as? String == "r2")
+    }
+
     @Test func scrolledItIsTheFirstOneOnScreen() async throws {
         let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
         _ = try await page.webView.callAsyncJavaScript(
@@ -775,6 +838,100 @@ struct FocusMailListTests {
             userScript: Scripts.gmailNav(enabled: false))
         #expect(try await focusList(page) == "ok")
         #expect(try await page.run("return document.activeElement.id") as? String == "r1")
+    }
+
+    private func focusSelected(_ page: TestPage) async throws -> String? {
+        try await page.webView.callAsyncJavaScript(
+            "return window.__mailDeskNav.focusMailList(true)", arguments: [:],
+            in: nil, contentWorld: .gmailNav) as? String
+    }
+
+    private func focused(_ page: TestPage) async throws -> String? {
+        try await page.run("return document.activeElement.id") as? String
+    }
+
+    @Test func commandLGoesBackToTheConversationTheKeyboardWasOn() async throws {
+        let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
+        // The keyboard was on a row, then went elsewhere (the sidebar, a field).
+        try await page.run("document.getElementById('r4').focus(); document.activeElement.blur();")
+        #expect(try await focusSelected(page) == "ok")
+        #expect(try await focused(page) == "r4")
+        // Scrolled away, it is brought into view.
+        // (The user moves it: a key or a click, which ends the hold on the row ⌘L went to.)
+        try await page.run(
+            userTurn + "document.getElementById('r30').focus(); document.getElementById('area').scrollTop = 0;")
+        #expect(try await focusSelected(page) == "ok")
+        #expect(try await focused(page) == "r30")
+        #expect(try await page.run("return document.getElementById('area').scrollTop") as? Int ?? 0 > 0)
+        // A row no longer listed (Gmail redrew the list) isn't gone back to.
+        try await page.run("document.getElementById('r30').remove(); document.getElementById('area').scrollTop = 0;")
+        #expect(try await focusSelected(page) == "ok")
+        #expect(try await focused(page) == "r1")
+    }
+
+    @Test func otherwiseGmailsSelectedOrTheFirstTickedConversation() async throws {
+        let ticked = list.replacingOccurrences(
+            of: #"<tr role="row" id="r7" tabindex="-1" style="height:40px"><td>row</td></tr>"#,
+            with:
+                #"<tr role="row" id="r7" style="height:40px"><td><div role="checkbox" aria-checked="true"></div></td></tr>"#
+        )
+        let page = try await TestPage(ticked, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await focusSelected(page) == "ok")
+        #expect(try await focused(page) == "r7")
+        let marked = try await TestPage(
+            ticked.replacingOccurrences(of: #"id="r9""#, with: #"id="r9" aria-selected="true""#),
+            userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await focusSelected(marked) == "ok")
+        #expect(try await focused(marked) == "r9")
+    }
+
+    @Test func aFolderOpenedFromTheSidebarPutsTheKeyboardOnItsFirstConversation() async throws {
+        // Gmail draws the folder's list a moment after the address changes.
+        let page = try await TestPage(
+            list + #"""
+                <script>
+                  window.addEventListener('hashchange', () => setTimeout(() => {
+                    document.getElementById('list').innerHTML =
+                      '<tr role="row" id="s1" style="height:40px"><td>row</td></tr><tr role="row" id="s2" style="height:40px"><td>row</td></tr>';
+                  }, 300));
+                </script>
+                """#, userScript: Scripts.gmailNav(enabled: false))
+        try await page.run("document.getElementById('r4').focus()")
+        let result =
+            try await page.webView.callAsyncJavaScript(
+                "return await window.__mailDeskNav.openFolder('#sent', true)", arguments: [:],
+                in: nil, contentWorld: .gmailNav) as? String
+        #expect(result == "ok")
+        #expect(try await focused(page) == "s1")
+        #expect(try await page.run("return location.hash") as? String == "#sent")
+    }
+
+    /// Gmail's ↑ ↓ move its own cursor (from where it is, not from the focused row) and draw
+    /// its focus there; the keyboard is brought to the row that way, so Gmail's style shows.
+    @Test(arguments: [0, 5])
+    func gmailsCursorIsBroughtToTheRow(cursorAt: Int) async throws {
+        let gmailKeys = #"""
+            <script>
+              let cursor = \#(cursorAt);
+              const rows = () => [...document.querySelectorAll('#list tr')];
+              const show = () => rows().forEach((r, i) => r.classList.toggle('cursor', i === cursor));
+              document.addEventListener('keydown', e => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                cursor = Math.max(0, Math.min(rows().length - 1, cursor + (e.key === 'ArrowUp' ? -1 : 1)));
+                show();
+                rows()[cursor].focus();
+                e.preventDefault();
+              });
+            </script>
+            """#
+        let page = try await TestPage(list + gmailKeys, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await focusList(page) == "ok")
+        #expect(try await focused(page) == "r1")
+        #expect(try await page.run("return document.querySelector('.cursor').id") as? String == "r1")
+        // ⌘L back to a row further down: the cursor goes along.
+        try await page.run(userTurn + "document.getElementById('r4').focus(); document.activeElement.blur();")
+        #expect(try await focusSelected(page) == "ok")
+        #expect(try await page.run("return document.querySelector('.cursor').id") as? String == "r4")
     }
 
     @Test func withoutAListNothingIsFocused() async throws {

@@ -48,22 +48,6 @@ struct SidebarViewModelTests {
         return (model, world, page)
     }
 
-    // MARK: Tab
-
-    @Test func tabTakesTheKeyboardToTheSelectedAccountsPage() throws {
-        let (model, world) = make()
-        // No page yet: the key is left to the list.
-        #expect(model.focusPage() == false)
-        let page = try #require(world.showSelected())
-        #expect(model.focusPage() == true)
-        #expect(page.calls.last == .focusMailList)
-    }
-
-    @Test func withoutAnAccountTabIsLeftAlone() {
-        let (model, _) = make([])
-        #expect(model.focusPage() == false)
-    }
-
     // MARK: Account rows
 
     @Test func noAccountsNoRows() {
@@ -320,7 +304,32 @@ struct SidebarViewModelTests {
         let (model, _, page) = withFolders([item("#label/My Label", hash: "#label/My+Label")])
         model.select(.mailbox(a, "#label/My Label"), byUser: true)
         model.select(.mailbox(a, "#trash"), byUser: true)
-        #expect(page.calls.suffix(2) == [.openMailbox("#label/My+Label"), .openMailbox("#trash")])
+        #expect(page.calls.suffix(2) == [.openFolder("#label/My+Label"), .openFolder("#trash")])
+    }
+
+    /// Gmail reports the new location only once it has drawn it, seconds later on a slow page:
+    /// the folder opened is highlighted meanwhile, until the location moves (there or anywhere).
+    @Test func aFolderOpenedIsHighlightedUntilGmailsLocationMoves() {
+        let (model, world, _) = withFolders()
+        model.openFromKeyboard(.mailbox(a, "#sent"))
+        #expect(model.selection == .mailbox(a, "#sent"))
+        // Other menu updates (counts) don't end it.
+        world.menuActive(a, items: [item("#inbox", count: 3)], current: "#inbox")
+        #expect(model.selection == .mailbox(a, "#sent"))
+        world.menuActive(a, current: "#starred")
+        #expect(model.selection == .mailbox(a, "#starred"))
+        // Back where it was opened from: the location, not the folder opened before.
+        world.menuActive(a, current: "#inbox")
+        #expect(model.selection == .mailbox(a, "#inbox"))
+    }
+
+    @Test func anotherAccountEndsTheFolderOpened() {
+        let (model, world, _) = withFolders()
+        model.select(.mailbox(a, "#sent"), byUser: true)
+        model.select(.account(b), byUser: true)
+        #expect(model.selection == .account(b))
+        world.accounts.select(a)
+        #expect(model.selection == .mailbox(a, "#inbox"))
     }
 
     @Test func clickingAnUnknownFolderDoesNothing() {

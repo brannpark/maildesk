@@ -164,6 +164,7 @@ final class FakePage: GmailPage {
         case load(URL)
         case reload, goBack, goForward, tearDown
         case openMailbox(String)
+        case openFolder(String)
         case showQuickSettings
         case setReadingPane(ReadingPane)
         case showNotificationSetting
@@ -187,6 +188,7 @@ final class FakePage: GmailPage {
     func goForward() { calls.append(.goForward) }
     func tearDown() { calls.append(.tearDown) }
     func openMailbox(_ hash: String) { calls.append(.openMailbox(hash)) }
+    func openFolder(_ hash: String) { calls.append(.openFolder(hash)) }
     func showQuickSettings() { calls.append(.showQuickSettings) }
     func setReadingPane(_ pane: ReadingPane) async -> String? {
         calls.append(.setReadingPane(pane))

@@ -34,8 +34,11 @@ struct ContentView: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
-            AccountSidebar(model: models.sidebar, tutorial: models.tutorial, focused: $sidebarFocused)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
+            AccountSidebar(
+                model: models.sidebar, tutorial: models.tutorial, focused: $sidebarFocused,
+                focusRequests: model.sidebarFocusRequests
+            )
+            .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
         } detail: {
             detail
                 .navigationTitle(model.title)
@@ -44,10 +47,17 @@ struct ContentView: View {
         // An empty sidebar only repeats the welcome screen's Add Account: fold it away until
         // there is an account, then bring it back.
         .onAppear { if !model.hasAccounts { columns = .detailOnly } }
-        // ⌘1–9: the keyboard goes to the sidebar, on the folder shown (arrows walk the folders).
+        // ⌘1–9 of the account shown: the keyboard goes to the sidebar, on the folder shown
+        // (arrows walk the folders).
         .onChange(of: model.sidebarFocusRequests) {
             if columns == .detailOnly { withAnimation { columns = .all } }
             sidebarFocused = true
+        }
+        // ⌘1–9 to another account: the keyboard goes to its mail list, once `WebViewHost` has
+        // moved its web view into the window (the next turn of the run loop). A page still
+        // loading takes it when its list is drawn.
+        .onChange(of: model.mailListFocusRequests) {
+            DispatchQueue.main.async { session?.focusMailList() }
         }
         .onChange(of: model.hasAccounts) { _, hasAccounts in
             withAnimation { columns = hasAccounts ? .all : .detailOnly }
@@ -214,10 +224,16 @@ struct AccountSidebar: View {
     let tutorial: TutorialViewModel
     /// The keyboard is in the list (⌘1–9 puts it there).
     var focused: FocusState<Bool>.Binding
-    /// The row the arrow keys are on, outlined; Return opens it. The arrows don't select (each
+    /// The row the arrow keys are on, filled; Return opens it. The arrows don't select (each
     /// folder would load as they pass), so this is kept apart from the selection; nil starts
     /// from the selected row.
     @State private var cursor: SidebarItem?
+    /// ⌘1–9 of the account shown put the keyboard here on the row selected: the cursor follows the selection (an
+    /// account's folders arrive after it) until an arrow moves it, so Return opens that folder
+    /// and takes the keyboard on to its mail.
+    @State private var cursorOnSelection = false
+    /// Counts ⌘1–9 of the account shown (`MainWindowViewModel.sidebarFocusRequests`).
+    let focusRequests: Int
     @State private var newName = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Accounts drawn as a disclosure group (unfolded, or folding away), and those unfolded.
@@ -236,6 +252,9 @@ struct AccountSidebar: View {
     @State private var recheck: Task<Void, Never>?
     private static let settle: TimeInterval = 0.5
     private static let longestWait: TimeInterval = 2
+    /// How groups fold and unfold; `foldTime` is a little longer than it takes.
+    private static let fold = Animation.easeInOut(duration: 0.25)
+    private static let foldTime: TimeInterval = 0.3
 
     var body: some View {
         let groups = model.groups
@@ -260,15 +279,20 @@ struct AccountSidebar: View {
         .listStyle(.sidebar)
         .tutorialTip(.accounts, tutorial, arrowEdge: .trailing)
         .focused(focused)
-        .onKeyPress(keys: [.upArrow, .downArrow, .return]) { press in
-            keyPressed(press.key, rows: rowsInOrder(groups))
+        .onKeyPress(phases: .down) { press in
+            keyPressed(press, rows: rowsInOrder(groups))
         }
-        .onKeyPress(keys: [.tab]) { press in
-            // Tab: on to the page, the mail list's first conversation (⇧Tab is left alone).
-            guard press.modifiers.isEmpty else { return .ignored }
-            return model.focusPage() ? .handled : .ignored
+        // Esc: the cursor goes away, the keyboard stays in the list (as before the arrows).
+        .onKeyPress(.escape) {
+            guard keyboardRow != nil else { return .ignored }
+            clearCursor()
+            return .handled
         }
-        .onChange(of: focused.wrappedValue) { if !focused.wrappedValue { cursor = nil } }
+        .onChange(of: focused.wrappedValue) { if !focused.wrappedValue { clearCursor() } }
+        .onChange(of: focusRequests) {
+            cursor = nil
+            cursorOnSelection = true
+        }
         .onAppear { follow(groups, animated: false) }
         .onChange(of: groups.map { "\($0.id)\($0.isFoldable)\($0.isExpanded)" }) {
             follow(model.groups, animated: !reduceMotion)
@@ -317,46 +341,22 @@ struct AccountSidebar: View {
             set: { item in
                 let event = NSApp.currentEvent
                 let byUser = event.map { [.leftMouseDown, .leftMouseUp, .keyDown].contains($0.type) } ?? false
-                if byUser { cursor = nil }
+                if byUser { clearCursor() }
                 model.select(item, byUser: byUser)
             })
     }
 
-    /// The rows as drawn, top to bottom: each account, then its folders while unfolded.
-    private func rowsInOrder(_ groups: [SidebarViewModel.AccountGroup]) -> [SidebarItem] {
-        groups.flatMap { group in
-            [SidebarItem.account(group.id)] + (expanded.contains(group.id) ? group.folders.map(\.item) : [])
+    /// The keyboard's row while the list has the keyboard: filled like the selection (its
+    /// colour, lighter), the same size: the sidebar's selection is inset 10 pt on either side,
+    /// the row's full height, with 8 pt corners (measured on macOS 26). A row background,
+    /// not an overlay: an overlay takes the size of the row's content.
+    @ViewBuilder
+    private func cursorFill(_ item: SidebarItem) -> some View {
+        if focused.wrappedValue && keyboardRow == item {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .selectedContentBackgroundColor).opacity(0.3))
+                .padding(.horizontal, 10)
         }
-    }
-
-    /// ↑ ↓ move the outline; Return opens the outlined row, as a click would.
-    private func keyPressed(_ key: KeyEquivalent, rows: [SidebarItem]) -> KeyPress.Result {
-        let current = cursor.flatMap(rows.firstIndex(of:)) ?? model.selection.flatMap(rows.firstIndex(of:))
-        switch key {
-        case .upArrow, .downArrow:
-            guard !rows.isEmpty else { return .ignored }
-            let step = key == .upArrow ? -1 : 1
-            let next = current.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
-            cursor = rows[next]
-            return .handled
-        case .return:
-            guard let cursor else { return .ignored }
-            self.cursor = nil
-            model.openFromKeyboard(cursor)
-            return .handled
-        default:
-            return .ignored
-        }
-    }
-
-    /// The keyboard's row, outlined while the list has the keyboard.
-    private func outlined(_ item: SidebarItem) -> some View {
-        RoundedRectangle(cornerRadius: 6)
-            .strokeBorder(Color.accentColor, lineWidth: 2)
-            .padding(.horizontal, -6)
-            .padding(.vertical, -2)
-            .opacity(focused.wrappedValue && cursor == item ? 1 : 0)
-            .allowsHitTesting(false)
     }
 
     /// Unfolds what the model unfolds. An account that is no longer foldable (another one was
@@ -390,18 +390,27 @@ struct AccountSidebar: View {
                 wait = max(wait, left)
             }
         }
-        recheck?.cancel()
-        if wait > 0 {
-            recheck = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(wait))
-                guard !Task.isCancelled else { return }
-                follow(model.groups, animated: !reduceMotion)
-            }
-        }
-        grouped.formUnion(foldable)
-        withAnimation {
+        // One account folding while another unfolds (switching accounts) left a row of the one
+        // folding drawn over the other's, its selected folder, for good: rows removed and
+        // inserted in one animation. So the fold goes first and the other unfolds after it.
+        let later = expanded.subtracting(target).isEmpty ? [] : target.subtracting(expanded)
+        target.subtract(later)
+        grouped.formUnion(foldable.subtracting(later))
+        withAnimation(Self.fold) {
             expanded = target
-        } completion: {
+        }
+        // Once nothing moves any more: groups folded away become plain rows again (a change to
+        // the list's structure, which mid-animation also left rows drawn over each other), and
+        // what waited unfolds. A timer, not the animation's completion: that one isn't called
+        // every time, and an account was then left folded, or without its disclosure triangle.
+        recheck?.cancel()
+        let pause = max(wait, Self.foldTime)
+        let again = wait > 0 || !later.isEmpty
+        recheck = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(pause))
+            guard !Task.isCancelled else { return }
+            // What waited goes first; the rows wait for the last timer, after it has moved.
+            if again { return follow(model.groups, animated: !reduceMotion) }
             // Read again: the selection may have moved on meanwhile.
             let keep = Set(model.groups.filter(\.isFoldable).map(\.id))
             grouped = grouped.filter { keep.contains($0) || expanded.contains($0) }
@@ -419,7 +428,7 @@ struct AccountSidebar: View {
             ) {
                 ForEach(group.folders) { folder in
                     mailboxRow(folder)
-                        .overlay { outlined(folder.item) }
+                        .listRowBackground(cursorFill(folder.item))
                         .tutorialTip(
                             .folders, tutorial, arrowEdge: .trailing, when: folder.id == group.folders.first?.id
                         )
@@ -428,14 +437,14 @@ struct AccountSidebar: View {
                 }
             } label: {
                 accountRow(group.account)
-                    .overlay { outlined(.account(group.id)) }
+                    .listRowBackground(cursorFill(.account(group.id)))
                     .tag(SidebarItem.account(group.id))
                     .contextMenu { menu(for: group.account) }
             }
         } else {
             // The selected account without Gmail's folders listed: the folders tip says why here.
             accountRow(group.account)
-                .overlay { outlined(.account(group.id)) }
+                .listRowBackground(cursorFill(.account(group.id)))
                 .tutorialTip(.folders, tutorial, arrowEdge: .trailing, when: isSelected(group.id))
                 .tag(SidebarItem.account(group.id))
                 .contextMenu { menu(for: group.account) }
@@ -601,5 +610,69 @@ struct WebViewHost: NSViewRepresentable {
         webView.autoresizingMask = [.width, .height]
         host.addSubview(webView)
         host.window?.makeFirstResponder(webView)
+    }
+}
+
+// The sidebar's keyboard: apart from the view's body for length only.
+extension AccountSidebar {
+    /// The rows as drawn, top to bottom: each account, then its folders while unfolded.
+    private func rowsInOrder(_ groups: [SidebarViewModel.AccountGroup]) -> [SidebarItem] {
+        groups.flatMap { group in
+            [SidebarItem.account(group.id)] + (expanded.contains(group.id) ? group.folders.map(\.item) : [])
+        }
+    }
+
+    /// The row the keyboard is on, if it shows.
+    private var keyboardRow: SidebarItem? { cursorOnSelection ? model.selection : cursor }
+
+    private func clearCursor() {
+        cursor = nil
+        cursorOnSelection = false
+    }
+
+    /// J K and ⌃N ⌃P are ↓ ↑, for keyboards without arrow keys (as in the mail list).
+    fileprivate func keyPressed(_ press: KeyPress, rows: [SidebarItem]) -> KeyPress.Result {
+        let key: KeyEquivalent? =
+            switch (Self.letter(of: press), press.modifiers.subtracting(.numericPad).subtracting(.function)) {
+            case ("j", []), ("n", .control): .downArrow
+            case ("k", []), ("p", .control): .upArrow
+            case _ where [.upArrow, .downArrow].contains(press.key): press.key
+            case _ where press.key == .return && press.modifiers.isEmpty: .return
+            default: nil
+            }
+        return key.map { keyPressed($0, rows: rows) } ?? .ignored
+    }
+
+    /// The letter of a key: its character, or with an input method that gives no Latin letter
+    /// (Korean's gives ㅓ for J) the letter at the key's place on a US keyboard, as the mail
+    /// list's script does.
+    private static func letter(of press: KeyPress) -> String {
+        let typed = press.characters.lowercased()
+        if typed.count == 1, typed.first?.isASCII == true, typed.first?.isLetter == true { return typed }
+        guard let event = NSApp.currentEvent, event.type == .keyDown else { return "" }
+        return [38: "j", 40: "k", 45: "n", 35: "p"][event.keyCode] ?? ""
+    }
+
+    /// ↑ ↓ move the cursor; Return opens its row, as a click would.
+    private func keyPressed(_ key: KeyEquivalent, rows: [SidebarItem]) -> KeyPress.Result {
+        let current = keyboardRow.flatMap(rows.firstIndex(of:)) ?? model.selection.flatMap(rows.firstIndex(of:))
+        switch key {
+        case .upArrow, .downArrow:
+            guard !rows.isEmpty else { return .ignored }
+            let step = key == .upArrow ? -1 : 1
+            let next = current.map { min(max($0 + step, 0), rows.count - 1) } ?? 0
+            cursor = rows[next]
+            cursorOnSelection = false
+            model.movedFromKeyboard(down: key == .downArrow)
+            return .handled
+        case .return:
+            // Without the highlight (the list was clicked into), the folder selected.
+            guard let row = keyboardRow ?? model.selection else { return .ignored }
+            clearCursor()
+            model.openFromKeyboard(row)
+            return .handled
+        default:
+            return .ignored
+        }
     }
 }

@@ -7,7 +7,13 @@ public enum PageAction: String, CaseIterable, Sendable {
     case selectAll
     /// Esc with rows ticked.
     case clearSelection
-    /// Space on a conversation in the list.
+    /// J or K (⌃N ⌃P) on a conversation in the list.
+    case moveRow
+    /// Return on a conversation in the list.
+    case openRow
+    /// Space or ⇧Space on a conversation in the list, beside the one shown.
+    case scrollPane
+    /// X on a conversation in the list.
     case toggleRow
     /// ⇧↑ or ⇧↓ on a conversation in the list.
     case tickRange

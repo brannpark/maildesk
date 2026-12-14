@@ -1,10 +1,36 @@
 import Foundation
 
-// The mail list's keys (⌘A, Esc, Space, ⇧↑ ⇧↓, ⌘F, Tab from the sidebar), apart from the rest of
+// The mail list's keys (⌘A, Esc, Return, J K, Space, X, ⇧↑ ⇧↓, ⌘F, ⌘L), apart from the rest of
 // `gmailNav` for length only: it is put into that script where it stands, and uses its `L`,
 // `report`, `actionDone` and `actionFailed`.
 extension Scripts {
     static let gmailNavKeyboard = #"""
+        // MARK: The keyboard's row
+        //
+        // Gmail's cursor (a raised row, with its keyboard shortcuts on a blue bar beside it)
+        // stays where it was when the keyboard is elsewhere (the sidebar, a field, another
+        // app). The row that really has the keyboard gets an outline in the colour of Gmail's
+        // cursor bar (`.PE.PF::before`, rgb(77, 144, 240)), so the two are told apart. WebKit
+        // matches :focus-within only while the page has the keyboard and the window is active.
+        const KEYBOARD_ROW = ['tr', '[role="row"]'].map(r => `[role="main"] [role="grid"] ${r}:focus-within`).join(', ');
+        const keyboardRowStyle = document.createElement('style');
+        keyboardRowStyle.dataset.maildesk = 'keyboardRow';
+        keyboardRowStyle.textContent = `${KEYBOARD_ROW} {
+          box-shadow: inset 0 0 0 1px rgb(77, 144, 240), rgba(60, 64, 67, .3) 0 1px 2px 0,
+            rgba(60, 64, 67, .15) 0 1px 3px 1px !important; }`;
+        document.documentElement.appendChild(keyboardRowStyle);
+
+        // MARK: The row the keyboard was put on
+        //
+        // Kept for a moment after ⌘L or a folder opened (`focusMailList`): Gmail moved the
+        // keyboard to the row above afterwards, its cursor staying (seen after ⌘L, likely the
+        // reading pane loading the conversation the ↑ of `gmailCursorTo` showed on the way).
+        // Any key or click ends it; registered first, so before the keys below act.
+        let held = null;
+        const HOLD_MS = 1500;
+        for (const type of ['keydown', 'pointerdown'])
+          window.addEventListener(type, () => { held = null; }, { capture: true });
+
         // MARK: ⌘A
         //
         // ⌘A selects every conversation on the page while the list is what the user is in, as
@@ -166,16 +192,15 @@ extension Scripts {
           if (clearSelection() === 'ok') { e.preventDefault(); e.stopPropagation(); actionDone('clearSelection'); }
         }, { capture: true });
 
-        // Space on a conversation in the list (the keyboard on its row: Tab from the sidebar,
-        // or Gmail's arrow keys) ticks or unticks it, by the row's own checkbox, as Gmail's `x`
-        // does (that one only with Gmail's keyboard shortcuts on). ⇧↑ and ⇧↓ extend or
+        // X on a conversation in the list (the keyboard on its row: a folder opened, ⌘L, or
+        // the arrow keys) ticks or unticks it, by the row's own checkbox, as Gmail's `x` does
+        // (that one only with Gmail's keyboard shortcuts on). ⇧↑ and ⇧↓ (⇧J ⇧K) extend or
         // shrink a run of ticked rows from where they were first pressed (its anchor), as Shift
         // with the arrows does in Mail: away from there they tick the next row, back toward it
         // they untick the last one, and the keyboard goes along; rows ticked outside the run are
         // unticked, as Mail's selection would be. ⇧⌘↑ and ⇧⌘↓ do the same but keep the rows
         // ticked before (macOS has no keyboard way to add to a selection; nothing in the list
-        // uses these keys). Elsewhere these keys stay Gmail's (Space
-        // scrolls), and so does Space on the checkbox itself (it handles it).
+        // uses these keys). Elsewhere these keys stay Gmail's.
         function focusedRow() {
           const active = document.activeElement;
           if (!active || active.matches('[role="checkbox"], input')) return null;
@@ -276,22 +301,132 @@ extension Scripts {
           return 'ok';
         }
 
+        // Gmail's ↑ or ↓, as if pressed: Gmail moves its cursor (and, beside the list, the
+        // conversation shown) from where it is, and focuses that row; it takes them from a script.
+        // Set while the script sends them: not the user's ↓ ↑, so not told to the tutorial.
+        let sendingArrow = false;
+        function sendArrow(up, on) {
+          const init = { key: up ? 'ArrowUp' : 'ArrowDown', code: up ? 'ArrowUp' : 'ArrowDown',
+                         keyCode: up ? 38 : 40, which: up ? 38 : 40, bubbles: true, cancelable: true };
+          sendingArrow = true;
+          try {
+            on.dispatchEvent(new KeyboardEvent('keydown', init));
+            on.dispatchEvent(new KeyboardEvent('keyup', init));
+          } finally {
+            sendingArrow = false;
+          }
+        }
+
+        // J K (and ⌃N ⌃P) on a conversation: the next or previous one, as ↓ ↑ (for keyboards
+        // without arrow keys; Gmail's own J K need its keyboard shortcuts on). Gmail's ↓ ↑ do
+        // it, so its cursor comes along and the reading pane follows. Without a cursor yet
+        // Gmail's first only shows it on the row: then one more. If Gmail ignores them, the
+        // keyboard moves by focus. At the first or last row it stays.
+        function moveRow(down) {
+          const row = focusedRow();
+          if (!row) return 'no row';
+          const rows = mailLists().flatMap(l => [...l.querySelectorAll('[role="row"], tr')])
+            .filter(r => r.getBoundingClientRect().height > 0);
+          const at = rows.indexOf(row), next = rows[at + (down ? 1 : -1)];
+          if (!next) return 'ok';
+          const now = () => { const a = document.activeElement; return a ? rows.indexOf(a.closest('[role="row"], tr')) : -1; };
+          for (let i = 0; i < 2 && now() === at; i++) sendArrow(!down, document.activeElement);
+          if (now() === at) {
+            if (!next.hasAttribute('tabindex')) next.setAttribute('tabindex', '-1');
+            next.focus({ preventScroll: true });
+            next.scrollIntoView({ block: 'nearest' });
+          }
+          return 'ok';
+        }
+
+        // Space (⇧Space) with the keyboard on a conversation scrolls the one shown beside the
+        // list (the reading pane) a page down (up), as in Mail, the keyboard staying in the
+        // list. The pane: the scroll area around a conversation's messages (a list of list
+        // items) that holds no mail list. Without a pane, Space stays Gmail's.
+        function scrollPane(up) {
+          if (!focusedRow()) return 'no row';
+          const main = document.querySelector('[role="main"]');
+          const lists = mailLists();
+          const shown = e => e.getBoundingClientRect().height > 0;
+          const conversation = main && [...main.querySelectorAll('[role="list"]')].find(l =>
+            shown(l) && l.querySelector('[role="listitem"]') && !lists.some(g => g.contains(l) || l.contains(g)));
+          if (!conversation) return 'no pane';
+          let area = conversation;
+          while (area && area !== main.parentElement &&
+                 !(/(auto|scroll)/.test(getComputedStyle(area).overflowY) && !lists.some(g => area.contains(g))))
+            area = area.parentElement;
+          if (!area || area === main.parentElement) { actionFailed('scrollPane', 'notFound'); return 'not found'; }
+          area.scrollBy({ top: (up ? -1 : 1) * Math.max(40, area.clientHeight - 40), behavior: 'smooth' });
+          return 'ok';
+        }
+
+        // The letter of a key: from the character, or with an input method that gives none
+        // (Korean's, say) from the key's place on a US keyboard.
+        function letter(e) {
+          if (/^[a-z]$/i.test(e.key)) return e.key.toLowerCase();
+          const place = /^Key([A-Z])$/.exec(e.code || '');
+          return place && !/^[\x20-\x7e]$/.test(e.key) ? place[1].toLowerCase() : '';
+        }
+
+        // Return on a conversation in the list opens it, as a click on its subject would (Gmail's
+        // own Enter does only with its keyboard shortcuts on): the widest cell of the row that
+        // holds no control (not the checkbox, star, sender's link or hover buttons) is pressed.
+        // In the split layout the conversation opens beside the list and the keyboard stays.
+        function openRow() {
+          const row = focusedRow();
+          if (!row) return 'no row';
+          const active = document.activeElement;
+          if (active !== row && active.matches('[role="button"], button, a[href]')) return 'no row';
+          const CONTROL = '[role="checkbox"], input, [role="button"], button, a[href]';
+          const body = [...row.querySelectorAll('td, [role="gridcell"]')]
+            .filter(c => c.getBoundingClientRect().width > 0 && !c.matches(CONTROL) && !c.querySelector(CONTROL))
+            .sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
+          if (!body) { actionFailed('openRow', 'notFound'); return 'not found'; }
+          for (const type of ['mousedown', 'mouseup', 'click'])
+            body.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+          return 'ok';
+        }
+
         window.addEventListener('keydown', e => {
-          if (e.ctrlKey || e.altKey || typing()) return;
-          if (e.key === ' ' && !e.shiftKey && !e.metaKey) {
-            // Held down: one toggle, not a flicker (nor Gmail's scroll).
-            if (e.repeat) {
-              if (focusedRow()) { e.preventDefault(); e.stopPropagation(); }
-              return;
-            }
-            if (toggleRow() === 'ok') { e.preventDefault(); e.stopPropagation(); actionDone('toggleRow'); }
-          } else if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
-            // Held down it goes on, row by row.
-            if (tickToward(e.key === 'ArrowDown', e.metaKey) === 'ok') {
-              e.preventDefault();
-              e.stopPropagation();
-              actionDone('tickRange');
-            }
+          if (e.altKey || e.metaKey || typing()) return;
+          const take = () => { e.preventDefault(); e.stopPropagation(); };
+          const key = letter(e);
+          if (e.ctrlKey) {
+            // ⌃N ⌃P, as in macOS's text fields; held down they go on.
+            if (!e.shiftKey && (key === 'n' || key === 'p') && moveRow(key === 'n') === 'ok') { take(); actionDone('moveRow', key === 'p'); }
+            return;
+          }
+          if ((e.key === 'Enter' || key === 'o') && !e.shiftKey) {
+            // Held down: opened once.
+            if (e.repeat) { if (focusedRow()) take(); return; }
+            if (openRow() === 'ok') { take(); actionDone('openRow'); }
+          } else if (key === 'x' && !e.shiftKey) {
+            // Held down: one toggle, not a flicker.
+            if (e.repeat) { if (focusedRow()) take(); return; }
+            if (toggleRow() === 'ok') { take(); actionDone('toggleRow'); }
+          } else if (e.key === ' ') {
+            // Held down it goes on scrolling.
+            if (scrollPane(e.shiftKey) === 'ok') { take(); actionDone('scrollPane', e.shiftKey); }
+          } else if ((key === 'j' || key === 'k') && !e.shiftKey) {
+            if (moveRow(key === 'j') === 'ok') { take(); actionDone('moveRow', key !== 'j'); }
+          } else if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || key === 'j' || key === 'k')) {
+            // ⇧J ⇧K as ⇧↓ ⇧↑. Held down it goes on, row by row.
+            const down = e.key === 'ArrowDown' || key === 'j';
+            if (tickToward(down, false) === 'ok') { take(); actionDone('tickRange', !down); }
+          } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !sendingArrow && focusedRow()) {
+            // ↓ ↑ are Gmail's own (they move its cursor): only told, for the tutorial.
+            actionDone('moveRow', e.key === 'ArrowUp');
+          }
+        }, { capture: true });
+
+        // ⇧⌘↑ ⇧⌘↓: as ⇧↑ ⇧↓, keeping the rows ticked before.
+        window.addEventListener('keydown', e => {
+          if (!e.metaKey || !e.shiftKey || e.altKey || e.ctrlKey || typing()) return;
+          if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+          if (tickToward(e.key === 'ArrowDown', true) === 'ok') {
+            e.preventDefault();
+            e.stopPropagation();
+            actionDone('tickRange', e.key === 'ArrowUp');
           }
         }, { capture: true });
 
@@ -307,21 +442,89 @@ extension Scripts {
           return 'no effect';
         }
 
-        // Tab from the sidebar: the keyboard goes to the first conversation on screen in the
-        // list (Gmail's rows take focus), or stays with the page where there is no list.
-        function focusMailList() {
+        // The first conversation on screen in the list: rows above the list's scroll area's top
+        // are scrolled away.
+        function firstRowOnScreen() {
           const list = L.mailList();
-          if (!list) return 'no list';
+          if (!list) return null;
           const area = L.scrollArea(list), top = area ? area.getBoundingClientRect().top : 0;
-          const rows = [...list.querySelectorAll('[role="row"], tr')].filter(r => {
+          return [...list.querySelectorAll('[role="row"], tr')].find(r => {
             const rect = r.getBoundingClientRect();
             return rect.height > 0 && rect.bottom > top + 1;
-          });
-          const row = rows[0];
+          }) || null;
+        }
+
+        // The row the keyboard was on last in a list, for ⌘L to come back to. The keyboard on a
+        // row (J K, ↑ ↓, ⌘L) also means the list is what the user is in again, for ⌘A: beside the
+        // list the address doesn't change from one conversation to the next, so a click in the
+        // reading pane before would otherwise still count.
+        let lastRow = null;
+        document.addEventListener('focusin', e => {
+          const row = e.target instanceof Element && e.target.closest('[role="row"], tr');
+          if (row && mailLists().some(l => l.contains(row))) {
+            if (held && row !== held.row && performance.now() < held.until && held.row.isConnected) {
+              held.row.focus({ preventScroll: true });
+              return;
+            }
+            lastRow = row;
+            clickedInList = true;
+          }
+        }, { capture: true });
+
+
+        // The conversation ⌘L goes back to: the one the keyboard was on last if it is still
+        // listed, else one Gmail marks selected, else the first ticked one.
+        function selectedRow() {
+          const lists = mailLists();
+          const listed = r => r && r.isConnected && r.getBoundingClientRect().height > 0 &&
+            lists.some(l => l.contains(r));
+          if (listed(lastRow)) return lastRow;
+          const rows = lists.flatMap(l => [...l.querySelectorAll('[role="row"], tr')]).filter(listed);
+          return rows.find(r => r.getAttribute('aria-selected') === 'true')
+            || rows.find(r => { const box = r.querySelector('[role="checkbox"], input[type="checkbox"]'); return box && isTicked(box); })
+            || null;
+        }
+
+        // Gmail draws its focus (a border, and a bar beside the row) only on the row its own
+        // cursor is on, which its ↑ ↓ move; a row focused by a script gets none, so the user
+        // can't see where the keyboard is. So Gmail's ↑ ↓ are sent until its cursor is on the
+        // row: the first moves it one step from wherever it was (and focuses that row), the
+        // rest go toward the row. Gmail takes these keys synchronously. If it doesn't move (no
+        // such handler, another layout), the row is only focused. True when Gmail's cursor
+        // (or, without Gmail's keys, the focus) is on the row.
+        function gmailCursorTo(row) {
+          const rows = mailLists().flatMap(l => [...l.querySelectorAll('[role="row"], tr')])
+            .filter(r => r.getBoundingClientRect().height > 0);
+          const target = rows.indexOf(row);
+          if (target < 0) return false;
+          const at = () => { const a = document.activeElement; return a ? rows.indexOf(a.closest('[role="row"], tr')) : -1; };
+          const arrow = up => sendArrow(up, document.activeElement || row);
+          row.focus({ preventScroll: true });
+          arrow(true);
+          for (let i = 0; i <= rows.length; i++) {
+            const now = at();
+            if (now === target) return true;
+            if (now < 0) return false;
+            arrow(now > target);
+            if (at() === now) return false;
+          }
+          return false;
+        }
+
+        // ⌘L (`selected`): the keyboard goes to the mail list, on the conversation selected
+        // before or else the first on screen. After a folder opened from the sidebar: on the
+        // first. Without a list it stays with the page.
+        function focusMailList(selected) {
+          if (!L.mailList()) return 'no list';
+          const chosen = selected ? selectedRow() : null;
+          const row = chosen || firstRowOnScreen();
           if (!row) return 'no rows';
           if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1');
-          row.focus({ preventScroll: true });
-          return document.activeElement === row ? 'ok' : 'no effect';
+          if (!gmailCursorTo(row)) row.focus({ preventScroll: !chosen });
+          if (chosen) row.scrollIntoView({ block: 'nearest' });
+          if (document.activeElement !== row) return 'no effect';
+          held = { row, until: performance.now() + HOLD_MS };
+          return 'ok';
         }
         """#
 }

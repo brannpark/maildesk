@@ -87,8 +87,9 @@ public enum PageElementMessage: Equatable {
     case learned(PageElement, ElementFingerprint)
     case located(PageElement, outcome: Outcome, signals: [String])
     case failed(PageAction, reason: String)
-    /// An action the user asked for worked (the tutorial waits for some).
-    case done(PageAction)
+    /// An action the user asked for worked (the tutorial waits for some). `backward`: up the
+    /// list (K, ⇧K, ⇧Space); only `true` counts.
+    case done(PageAction, backward: Bool)
 
     public enum Outcome: String, Sendable {
         /// One candidate clearly ahead of the others.
@@ -108,7 +109,8 @@ public enum PageElementMessage: Equatable {
     public static func parse(_ body: Any?) -> PageElementMessage? {
         guard let message = body as? [String: Any], let type = message["type"] as? String else { return nil }
         if type == "actionDone" {
-            return (message["action"] as? String).flatMap(PageAction.init).map { .done($0) }
+            let backward = message["backward"] as? Bool == true
+            return (message["action"] as? String).flatMap(PageAction.init).map { .done($0, backward: backward) }
         }
         if type == "actionFailed" {
             guard let action = (message["action"] as? String).flatMap(PageAction.init),
@@ -140,8 +142,8 @@ public enum PageElementMessage: Equatable {
         switch self {
         case .failed(let action, let reason):
             return "\(action.rawValue) didn't work: \(reason)"
-        case .done(let action):
-            return "\(action.rawValue) done"
+        case .done(let action, let backward):
+            return "\(action.rawValue) done" + (backward ? " backward" : "")
         case .learned(let element, _):
             return "\(element.rawValue): remembered"
         case .located(let element, let outcome, let signals):

@@ -64,30 +64,71 @@ struct TutorialPanel: View {
             Text(model.message)
                 .fixedSize(horizontal: false, vertical: true)
             if let keys = model.keys {
-                Text(keys)
-                    .font(.system(.title3, design: .rounded).weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 6))
-                    .accessibilityLabel("Keys: \(keys)")
+                // One chip a key, ticked off as it is pressed: what is still to do shows.
+                HStack(spacing: 6) {
+                    ForEach(model.keyChips) { chip in
+                        KeyChipView(chip: chip)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Keys: \(keys)")
             }
             HStack {
-                if model.step != .finish {
-                    // Secondary text, not a link: the accent colour reads weakly on the dark card,
-                    // and skipping shouldn't stand out more than going on.
+                if !model.isLast {
+                    // Plain text, not a link: the accent colour reads weakly on the dark card, and
+                    // skipping shouldn't stand out more than going on. Primary, not secondary: the
+                    // secondary grey was hard to read on the card's dark material.
                     Button("Skip Tutorial") { model.skipTutorial() }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary)
                 }
                 Spacer()
+                if model.offersShortcuts {
+                    Button("Try the Shortcuts") { model.tryShortcuts() }
+                }
                 if model.waitsForKeys {
-                    Button(model.nextTitle) { model.next() }
-                } else {
+                    // Skip Step: the step's own action is pressing its keys, so not the blue
+                    // button. Filled grey, not the default push button (which `.bordered` is on
+                    // macOS too): that one is near black on the dark card.
                     Button(model.nextTitle) { model.next() }
                         .buttonStyle(.borderedProminent)
+                        .tint(.gray)
+                } else {
+                    // Return does it too (`AppDelegate`): the ⏎ says so.
+                    Button {
+                        model.next()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(model.nextTitle)
+                            Image(systemName: "return").font(.caption.weight(.semibold)).opacity(0.8)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityLabel(model.nextTitle)
                 }
             }
             .padding(.top, 4)
         }
+    }
+}
+
+/// A key to press; green with a tick once pressed.
+private struct KeyChipView: View {
+    let chip: TutorialViewModel.KeyChip
+
+    var body: some View {
+        let pressed = chip.pressed
+        HStack(spacing: 4) {
+            if pressed { Image(systemName: "checkmark").font(.caption.weight(.bold)) }
+            Text(chip.label)
+        }
+        .font(.system(.title3, design: .rounded).weight(.semibold))
+        .foregroundStyle(pressed ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(
+            pressed ? AnyShapeStyle(Color.green) : AnyShapeStyle(.quaternary), in: RoundedRectangle(cornerRadius: 6)
+        )
+        .animation(.easeOut(duration: 0.15), value: pressed)
     }
 }

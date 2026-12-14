@@ -194,8 +194,16 @@ struct PageElementMessageTests {
     @Test(arguments: PageAction.allCases)
     func aDoneActionIsRead(action: PageAction) {
         let message = PageElementMessage.parse(["type": "actionDone", "action": action.rawValue])
-        #expect(message == .done(action))
+        #expect(message == .done(action, backward: false))
         #expect(message?.logLine == "\(action.rawValue) done")
+        let backward = PageElementMessage.parse(["type": "actionDone", "action": action.rawValue, "backward": true])
+        #expect(backward == .done(action, backward: true))
+        #expect(backward?.logLine == "\(action.rawValue) done backward")
+        // Only a true counts.
+        for odd: Any in [false, "true", 1] {
+            let message = PageElementMessage.parse(["type": "actionDone", "action": action.rawValue, "backward": odd])
+            #expect(message == .done(action, backward: false))
+        }
         #expect(PageElementMessage.parse(["type": "actionDone", "action": "deleteAll"]) == nil)
         #expect(PageElementMessage.parse(["type": "actionDone"]) == nil)
     }

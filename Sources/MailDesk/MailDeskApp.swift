@@ -154,9 +154,11 @@ struct MenuCommands: Commands {
             Button("Check for Updates…") { Task { await settings.checkForUpdatesNow() } }
         }
         CommandGroup(replacing: .help) {
-            // Opens a new GitHub issue in the browser, filled in; nothing is sent from here.
-            Button("MailDesk Tutorial") { model.showTutorial() }
+            Button("MailDesk Tour") { model.showTutorial(.tour) }
                 .disabled(!model.hasAccounts)
+            Button("Keyboard Shortcuts Tutorial") { model.showTutorial(.shortcuts) }
+                .disabled(!model.hasAccounts)
+            // Opens a new GitHub issue in the browser, filled in; nothing is sent from here.
             Button("Report a Problem…") { problems.report() }
         }
         CommandGroup(replacing: .newItem) {
@@ -187,6 +189,9 @@ struct MenuCommands: Commands {
         CommandMenu("Message") {
             Button("Search Mail") { model.focusSearch() }
                 .keyboardShortcut("f")
+                .disabled(!model.hasSelectedPage)
+            Button("Go to Mail List") { model.focusMailList() }
+                .keyboardShortcut("l")
                 .disabled(!model.hasSelectedPage)
             Divider()
             Button("Mark as Read or Unread") { model.toggleRead() }

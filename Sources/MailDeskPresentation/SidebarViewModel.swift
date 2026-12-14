@@ -67,6 +67,11 @@ public final class SidebarViewModel: ObservableObject {
 
     private let coordinator: AppCoordinator
     private var subscriptions: Set<AnyCancellable> = []
+    /// A folder the user opened, highlighted until Gmail's location moves: the highlight follows
+    /// the location Gmail reports, which on a slow page comes seconds later, and the row would
+    /// show nothing meanwhile (the keyboard's highlight is gone once Return opened it). `from`:
+    /// the location when it was opened.
+    private var opening: (account: UUID, item: SidebarItem, from: String?)?
 
     public init(coordinator: AppCoordinator) {
         self.coordinator = coordinator
@@ -76,6 +81,14 @@ public final class SidebarViewModel: ObservableObject {
         ] {
             publisher.sink { [weak self] in self?.objectWillChange.send() }.store(in: &subscriptions)
         }
+        // Any move of the location (to that folder or anywhere else) or of the account ends it.
+        coordinator.pages.$menus.sink { [weak self] menus in
+            guard let self, let opening else { return }
+            if menus[opening.account]?.current != opening.from { self.opening = nil }
+        }
+        .store(in: &subscriptions)
+        coordinator.accounts.$selectedID.dropFirst().sink { [weak self] _ in self?.opening = nil }
+            .store(in: &subscriptions)
     }
 
     private var accounts: AccountsInteractor { coordinator.accounts }
@@ -128,7 +141,9 @@ public final class SidebarViewModel: ObservableObject {
     /// The Gmail folder on screen is highlighted; otherwise (a search, settings) the account is.
     public var selection: SidebarItem? {
         guard let id = accounts.selectedID else { return nil }
-        if let entries = mailboxes(for: id), let current = coordinator.pages.menus[id]?.current,
+        guard let entries = mailboxes(for: id) else { return .account(id) }
+        if let opening, opening.account == id { return opening.item }
+        if let current = coordinator.pages.menus[id]?.current,
             let entry = MailboxCatalog.match(current, in: entries)
         {
             return .mailbox(id, entry.key)
@@ -153,24 +168,24 @@ public final class SidebarViewModel: ObservableObject {
         case .mailbox(let id, let key):
             // Folders of an account folding away are still listed for a moment: not clickable.
             guard let entry = mailboxes(for: id)?.first(where: { $0.key == key }) else { return }
-            coordinator.pages.page(for: id)?.openMailbox(entry.hash)
+            // The keyboard goes on to the folder's mail, as the user asked (also after a click).
+            // (Its folders are listed only while its page reports Gmail's menu.)
+            opening = (id, item, coordinator.pages.menus[id]?.current)
+            objectWillChange.send()
+            coordinator.pages.page(for: id)?.openFolder(entry.hash)
         }
     }
 
-    /// Tab in the sidebar: the keyboard goes to the selected account's page, on its mail list's
-    /// first conversation. False without a page (the key is left to the list).
-    @discardableResult
-    public func focusPage() -> Bool {
-        guard let id = accounts.selectedID, let page = coordinator.pages.page(for: id) else { return false }
-        page.focusMailList()
-        coordinator.tutorial.handle(.movedToMailList)
-        return true
+    /// The keyboard's row moved (↑ ↓, J K): the shortcuts tutorial ticks the key off.
+    public func movedFromKeyboard(down: Bool) {
+        coordinator.tutorial.handle(down ? .movedDownFolders : .movedUpFolders)
     }
 
-    /// Return on the row the arrow keys are on: opened as a click would.
+    /// Return on the row the arrow keys are on: opened as a click would. The shortcuts
+    /// tutorial waits for the Inbox: its next steps need mail, and another folder may be empty.
     public func openFromKeyboard(_ item: SidebarItem) {
         select(item, byUser: true)
-        coordinator.tutorial.handle(.openedFolderByKeyboard)
+        if case .mailbox(_, SystemFolder.inbox.rawValue) = item { coordinator.tutorial.handle(.openedInboxByKeyboard) }
     }
 
     // MARK: Changes

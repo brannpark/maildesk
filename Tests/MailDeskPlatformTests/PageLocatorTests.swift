@@ -719,6 +719,16 @@ struct ReadButtonTests {
         #expect(try await loaded.found("L.readButton(true)") == "none")
     }
 
+    @Test func pressingItTellsTheTutorial() async throws {
+        let html = page(toolbar: button("read", act: "1", label: "Mark as read"))
+        let loaded = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
+        let result = try await loaded.webView.callAsyncJavaScript(
+            "return window.__mailDeskNav.toggleRead()", arguments: [:], in: nil, contentWorld: .gmailNav)
+        #expect(result as? String == "read")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(loaded.messages.of(type: "actionDone").compactMap { $0["action"] as? String } == ["toggleRead"])
+    }
+
     @Test func aRowsOwnButtonOrTheHeadersIsNotTaken() async throws {
         // Nothing selected: only a row's hover button (inside the list) says Mark as read.
         let loaded = try await TestPage(page(toolbar: "", rows: button("rowRead", act: "1", label: "Mark as read")))

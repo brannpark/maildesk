@@ -68,7 +68,6 @@ public final class PagerViewModel: ObservableObject {
     private func turn(older: Bool) {
         guard older ? canShowOlder : canShowNewer else { return }
         page?.turnPage(older: older)
-        coordinator.tutorial.handle(.turnedPage)
     }
 }
 

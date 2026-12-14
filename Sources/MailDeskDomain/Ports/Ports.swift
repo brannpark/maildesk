@@ -94,8 +94,11 @@ public protocol GmailPage: AnyObject {
     func goForward()
     /// Stops the page and releases it; it can't be used afterwards.
     func tearDown()
-    /// Shows a Gmail folder or label, e.g. "#sent" or "#label/Work".
+    /// Shows a Gmail location, e.g. "#sent", "#settings/general" or a conversation.
     func openMailbox(_ hash: String)
+    /// Shows a folder or label of the sidebar, e.g. "#imp" or "#label/Work", as Gmail's own menu
+    /// would, then puts the keyboard on its mail list's first conversation.
+    func openFolder(_ hash: String)
     func showQuickSettings()
     /// Picks the layout in Gmail's quick settings. - Returns: nil when it worked, else why not.
     func setReadingPane(_ pane: ReadingPane) async -> String?
@@ -105,7 +108,8 @@ public protocol GmailPage: AnyObject {
     func turnPage(older: Bool)
     /// Puts the keyboard in Gmail's search field.
     func focusSearch()
-    /// Puts the keyboard in the page, on the mail list's first conversation on screen if any.
+    /// Puts the keyboard in the page, on the mail list's conversation selected before, else its
+    /// first on screen (if there is a list).
     func focusMailList()
     /// Marks what is selected or open as read if any of it is unread, else as unread (Mail's ⇧⌘U).
     func toggleRead()

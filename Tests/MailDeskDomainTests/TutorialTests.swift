@@ -8,60 +8,108 @@ private let b = UUID()
 
 @MainActor
 struct TutorialInteractorTests {
-    @Test func itGoesThroughEveryStepToTheEnd() {
+    @Test(arguments: [Tutorial.tour, .shortcuts])
+    func eachGoesThroughItsStepsToTheEnd(_ kind: Tutorial) {
         let preferences = MemoryPreferences()
         let tutorial = TutorialInteractor(preferences: preferences)
         #expect(tutorial.startsByItself && tutorial.step == nil && tutorial.position == nil)
         tutorial.next()
         #expect(tutorial.step == nil)
-        tutorial.start()
+        tutorial.start(kind)
         #expect(preferences.tutorialSeen && !tutorial.startsByItself)
         var seen: [TutorialStep] = []
         while let step = tutorial.step {
             seen.append(step)
-            #expect(tutorial.position?.index == seen.count && tutorial.position?.count == TutorialStep.allCases.count)
+            let count = TutorialStep.steps(of: kind).count
+            #expect(tutorial.position?.index == seen.count && tutorial.position?.count == count)
             tutorial.next()
         }
-        #expect(seen == TutorialStep.allCases)
+        #expect(seen == TutorialStep.steps(of: kind))
+        // Together they are every step, the tour first.
+        #expect(TutorialStep.steps(of: .tour) + TutorialStep.steps(of: .shortcuts) == TutorialStep.allCases)
+    }
+
+    @Test func theTourStartsByDefault() {
+        let tutorial = TutorialInteractor(preferences: MemoryPreferences())
+        tutorial.start()
+        #expect(tutorial.step == .welcome)
     }
 
     @Test func aStepWaitingForKeysGoesOnOnlyWithThem() {
         let tutorial = TutorialInteractor(preferences: MemoryPreferences())
-        tutorial.start()
-        while tutorial.step != .selectByNumber { tutorial.next() }
-        tutorial.handle(.searched)
+        tutorial.start(.shortcuts)
+        tutorial.next()
         #expect(tutorial.step == .selectByNumber)
+        tutorial.handle(.searched)
+        #expect(tutorial.step == .selectByNumber && tutorial.pressed.isEmpty)
         tutorial.handle(.selectedByNumber)
-        #expect(tutorial.step == .folderByKeyboard)
-        // Nothing waits during the tour or once it is over.
+        #expect(tutorial.step == .folderByKeyboard && tutorial.pressed.isEmpty)
+        // Nothing waits once it is over.
         tutorial.skip()
-        tutorial.handle(.openedFolderByKeyboard)
-        #expect(tutorial.step == nil)
+        tutorial.handle(.openedInboxByKeyboard)
+        #expect(tutorial.step == nil && tutorial.pressed.isEmpty)
+    }
+
+    @Test func aStepOfSeveralKeysTicksEachOffInAnyOrder() {
+        let tutorial = TutorialInteractor(preferences: MemoryPreferences())
+        tutorial.start(.shortcuts)
+        tutorial.next()
+        tutorial.next()
+        #expect(tutorial.step == .folderByKeyboard)
+        tutorial.handle(.movedUpFolders)
+        tutorial.handle(.movedUpFolders)
+        tutorial.handle(.movedDownMail)
+        #expect(tutorial.step == .folderByKeyboard && tutorial.pressed == [.movedUpFolders])
+        tutorial.handle(.openedInboxByKeyboard)
+        #expect(tutorial.pressed == [.movedUpFolders, .openedInboxByKeyboard])
+        tutorial.handle(.movedDownFolders)
+        // The next step starts with none pressed.
+        #expect(tutorial.step == .backToFolders && tutorial.pressed.isEmpty)
+        // The account's number again: back to the folders, then ⌘L.
+        tutorial.handle(.selectedByNumber)
+        #expect(tutorial.step == .toMailList)
+        // Skipped part-way, the next starts afresh too.
+        tutorial.next()
+        tutorial.handle(.movedDownMail)
+        #expect(tutorial.pressed == [.movedDownMail])
+        tutorial.next()
+        #expect(tutorial.step == .tickOne && tutorial.pressed.isEmpty)
     }
 
     @Test func theTourExplainsAndTheShortcutsWait() {
         let tour: [TutorialStep] = [.accounts, .folders, .addAccount, .history, .readingPane, .gmailSettings, .compose]
         #expect(TutorialStep.allCases.filter(\.isTour) == tour)
-        let waits: [TutorialStep: TutorialEvent] = [
-            .selectByNumber: .selectedByNumber, .folderByKeyboard: .openedFolderByKeyboard,
-            .toMailList: .movedToMailList, .tickOne: .tickedConversation, .tickRun: .tickedRun,
-            .selectAll: .selectedAllMail, .clearSelection: .clearedSelection, .turnPage: .turnedPage,
-            .search: .searched,
+        #expect(TutorialStep.steps(of: .tour) == [.welcome] + tour + [.finish])
+        let waits: [TutorialStep: [TutorialEvent]] = [
+            .selectByNumber: [.selectedByNumber], .backToFolders: [.selectedByNumber],
+            .folderByKeyboard: [.movedDownFolders, .movedUpFolders, .openedInboxByKeyboard],
+            .toMailList: [.movedToMailList], .moveRows: [.movedDownMail, .movedUpMail],
+            .tickOne: [.tickedConversation], .tickRun: [.tickedDown, .tickedUp],
+            .readUnread: [.markedReadOrUnread], .selectAll: [.selectedAllMail],
+            .clearSelection: [.clearedSelection], .openConversation: [.openedConversation],
+            .scrollConversation: [.scrolledDown, .scrolledUp], .search: [.searched],
+            .turnPage: [.turnedOlder, .turnedNewer],
         ]
-        for step in TutorialStep.allCases { #expect(step.awaits == waits[step]) }
+        for step in TutorialStep.allCases { #expect(step.awaits == waits[step] ?? []) }
     }
 
-    @Test(arguments: PageAction.allCases)
-    func whatThePageDidIsAnEventForSomeActions(action: PageAction) {
+    @Test(arguments: PageAction.allCases, [false, true])
+    func whatThePageDidIsAnEventForSomeActions(action: PageAction, backward: Bool) {
         let expected: TutorialEvent? =
             switch action {
+            case .moveRow: backward ? .movedUpMail : .movedDownMail
+            case .openRow: .openedConversation
+            case .scrollPane: backward ? .scrolledUp : .scrolledDown
             case .toggleRow: .tickedConversation
-            case .tickRange: .tickedRun
+            case .tickRange: backward ? .tickedUp : .tickedDown
             case .selectAll: .selectedAllMail
             case .clearSelection: .clearedSelection
+            case .toggleRead: .markedReadOrUnread
+            case .turnPage: backward ? .turnedNewer : .turnedOlder
             default: nil
             }
-        #expect(TutorialEvent(done: action) == expected)
+        #expect(TutorialEvent(done: action, backward: backward) == expected)
+        if !backward { #expect(TutorialEvent(done: action) == expected) }
     }
 }
 

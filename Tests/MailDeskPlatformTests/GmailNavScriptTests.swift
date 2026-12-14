@@ -102,6 +102,26 @@ struct GmailNavScriptTests {
         #expect(page.messages.of(type: "drawn").count == 1)
     }
 
+    /// As after a folder opened from the sidebar, the keyboard starts on the first conversation,
+    /// unless the user is typing somewhere already. Gmail's own focus holder (focused after a
+    /// reload) doesn't count.
+    @Test(arguments: [nil, "holder", "field"])
+    func theListDrawnFocusesItsFirstConversation(focusedBefore: String?) async throws {
+        let page = try await TestPage(
+            Header().html + layout() + #"<input id="field"><div id="holder" tabindex="0"></div>"#,
+            userScript: Scripts.gmailNav(enabled: true))
+        if let focusedBefore { try await page.run("document.getElementById('\(focusedBefore)').focus()") }
+        try await page.run(
+            """
+            document.getElementById('main').innerHTML = '<div style="height:300px;overflow:auto">' +
+              '<table role="grid"><tbody><tr role="row" id="r1"><td>…</td></tr>' +
+              '<tr role="row" id="r2"><td>…</td></tr></tbody></table></div>';
+            """)
+        #expect(try await page.wait { page.messages.of(type: "drawn").count == 1 })
+        let focused = try await page.run("return document.activeElement.id") as? String
+        #expect(focused == (focusedBefore == "field" ? "field" : "r1"))
+    }
+
     @Test func aConversationsMessagesAlsoCount() async throws {
         let page = try await TestPage(
             #"<div role="main"><div role="list"><div role="listitem">A message</div></div></div>"#,
@@ -231,6 +251,92 @@ private let pagedList = #"""
     """#
 
 @MainActor
+/// Gmail's menu with "More" folding some system folders away (out of the page) and a label
+/// list's "+" without text. Clicks on links are noted in the body's `data-clicked`.
+private let foldedMenu = #"""
+    <div style="display:flex">
+      <div id="col" style="width:256px;flex:none">
+        <div><a href="#inbox">Inbox</a></div>
+        <div><a href="#sent">Sent</a></div>
+        <div><a href="#drafts">Drafts</a></div>
+        <div id="folded"></div>
+        <span role="button" id="more">More</span>
+        <div><a href="#label/Work">Work</a></div>
+        <span role="button" id="newLabel" aria-label="Create new label"></span>
+      </div>
+      <div role="main" id="main" style="flex:1">Mail list</div>
+    </div>
+    <script>
+      const more = document.getElementById('more'), folded = document.getElementById('folded');
+      more.addEventListener('click', () => {
+        const open = folded.children.length > 0;
+        folded.innerHTML = open ? '' : '<div><a href="#imp">Important</a></div><div><a href="#all">All Mail</a></div>';
+        more.textContent = open ? 'More' : 'Less';
+      });
+      document.addEventListener('click', e => {
+        const a = e.target.closest && e.target.closest('a');
+        if (a) document.body.dataset.clicked = (document.body.dataset.clicked || '') + a.getAttribute('href') + ' ';
+      }, true);
+    </script>
+    """#
+
+@MainActor
+@Suite(.serialized, .oneFocusedPageAtATime)
+struct OpenFolderTests {
+    private func open(_ page: TestPage, _ hash: String) async throws {
+        _ = try await page.webView.callAsyncJavaScript(
+            "return await window.__mailDeskNav.openFolder(hash, false)", arguments: ["hash": hash],
+            in: nil, contentWorld: .gmailNav)
+    }
+
+    private func state(_ page: TestPage) async throws -> [String] {
+        let value = try await page.run(
+            """
+            return [location.hash, (document.body.dataset.clicked || '').trim(),
+                    document.getElementById('more').textContent];
+            """)
+        return value as? [String] ?? []
+    }
+
+    private func activePage() async throws -> TestPage {
+        let page = try await TestPage(Header().html + foldedMenu, userScript: Scripts.gmailNav(enabled: true))
+        #expect(try await page.wait { status(page) == "active" })
+        return page
+    }
+
+    @Test func aFolderInGmailsMenuIsOpenedByItsLink() async throws {
+        let page = try await activePage()
+        try await open(page, "#sent")
+        #expect(try await state(page) == ["#sent", "#sent", "More"])
+    }
+
+    /// Gmail ignores the address for Important on a page just loaded; its link works.
+    @Test func aFolderFoldedUnderMoreIsUnfoldedForAMomentAndFoldedAgain() async throws {
+        let page = try await activePage()
+        try await open(page, "#imp")
+        #expect(try await state(page) == ["#imp", "#imp", "More"])
+        // The folded folders never reached the sidebar.
+        try await Task.sleep(for: .milliseconds(500))
+        let reported = page.messages.of(type: "tree").flatMap { ($0["items"] as? [[String: Any]]) ?? [] }
+        #expect(!reported.contains { $0["key"] as? String == "#imp" })
+    }
+
+    @Test func aFolderNotInGmailsMenuIsOpenedByTheAddress() async throws {
+        let page = try await activePage()
+        try await open(page, "#label/Gone")
+        #expect(try await state(page) == ["#label/Gone", "", "More"])
+        // A conversation isn't looked for in the menu at all.
+        try await open(page, "#inbox/1a2")
+        #expect(try await state(page) == ["#inbox/1a2", "", "More"])
+    }
+
+    @Test func withGmailsMenuInThePageTheAddressIsUsed() async throws {
+        let page = try await TestPage(Header().html + foldedMenu, userScript: Scripts.gmailNav(enabled: false))
+        try await open(page, "#imp")
+        #expect(try await state(page) == ["#imp", "", "More"])
+    }
+}
+
 private func pressed(_ page: TestPage) async throws -> [String] {
     let list = try await page.run("return document.body.dataset.pressed || ''") as? String ?? ""
     return list.split(separator: " ").map(String.init)
@@ -285,6 +391,9 @@ struct ListPagerTests {
         // The button that turned the page is remembered; the new list gets buttons again.
         #expect(page.messages.of(type: "learned").contains { $0["element"] as? String == "olderPageButton" })
         #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
+        // The tutorial hears which way.
+        let turned = page.messages.of(type: "actionDone").filter { $0["action"] as? String == "turnPage" }
+        #expect(turned.count == 1 && turned.first?["backward"] == nil)
     }
 
     @Test func newerMailIsShownFromTheTopToo() async throws {

@@ -35,6 +35,9 @@ extension Scripts {
           let enabled = \#(enabled), column = null, rail = null, observer = null;
           let pollTimer = null, checkTimer = null, sendTimer = null, retryTimer = null, lastSent = '';
           let retryDelay = RETRY_FIRST;
+          // While "More" is unfolded for a moment to open a folder in it (`openFolder`), the
+          // menu isn't reported: its hidden labels would flash in the sidebar.
+          let holdSend = false;
           // Columns whose hiding didn't give their space to the mail list: not tried again.
           const rejected = new WeakSet();
 
@@ -64,7 +67,7 @@ extension Scripts {
           // offers to report it (action and reason are the script's own words, letters only).
           function actionFailed(action, reason) { post({ type: 'actionFailed', action, reason }); }
           // It did work (the tutorial waits for some).
-          function actionDone(action) { post({ type: 'actionDone', action }); }
+          function actionDone(action, backward) { post(backward ? { type: 'actionDone', action, backward: true } : { type: 'actionDone', action }); }
 
           // A verified element: remembered here and by the app, so it is recognized after Gmail
           // changes its markup. Once per page load is enough (its place changes as it scrolls).
@@ -259,7 +262,7 @@ extension Scripts {
           }
 
           function send() {
-            if (!column) return;
+            if (!column || holdSend) return;
             const seen = new Set();
             const items = [];
             for (const a of links(column)) {
@@ -472,7 +475,18 @@ extension Scripts {
               clearInterval(timer);
               // A page out of sight draws no frames: don't wait for one.
               let sent = false;
-              const done = () => { if (!sent) { sent = true; post({ type: 'drawn' }); } };
+              const done = () => {
+                if (sent) return;
+                sent = true;
+                // As after a folder opened from the sidebar, the keyboard starts on the list's
+                // first conversation, unless the user is typing somewhere already. Not only when
+                // nothing is focused: a reload finds Gmail's own empty focus holder (a div with
+                // tabindex 0, outside the list) focused.
+                const active = document.activeElement;
+                const typing = active && active.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+                if (!typing) focusMailList(false);
+                post({ type: 'drawn' });
+              };
               requestAnimationFrame(() => setTimeout(done, 0));
               setTimeout(done, 300);
             }, 100);
@@ -607,7 +621,7 @@ extension Scripts {
             if (list) { const area = L.scrollArea(list); if (area) area.scrollTop = 0; }
             paging = false;
             updatePager();
-            if (!list) actionFailed('turnPage', 'noNewPage');
+            if (list) actionDone('turnPage', !older); else actionFailed('turnPage', 'noNewPage');
             return list ? 'ok' : 'no new page';
           }
 
@@ -624,6 +638,7 @@ extension Scripts {
               report('readButton', result);
               for (const type of ['mousedown', 'mouseup', 'click'])
                 result.found.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, view: window }));
+              actionDone('toggleRead');
               return read ? 'read' : 'unread';
             }
             report('readButton', { outcome: 'none', via: [] });
@@ -644,7 +659,66 @@ extension Scripts {
             post({ type: 'location', current: decode(location.hash || '#inbox') });
           });
 
+          // MARK: Opening a folder
+          //
+          // Gmail opens some folders only from its menu's link: on a page just loaded it ignores
+          // `location.hash` set to Important (`#imp`, seen on two accounts; the page doesn't
+          // change) until that folder has been opened by its link once. So a folder is opened by
+          // clicking its link in Gmail's menu (hidden, still in the page), unfolding Gmail's
+          // "More" for a moment when it is folded there (its links are then not in the page at
+          // all); the address is the fallback.
+          const SYSTEM = FOLDERS.filter(f => !f.endsWith('/'));
+          const isMenuFolder = h => SYSTEM.includes(h) || /^#(label|category)\/./.test(h);
+
+          function menuLink(want) {
+            return column && column.isConnected ? links(column).find(a => decode(hashOf(a)) === want) : null;
+          }
+
+          // "More": a button in the menu after its system folders, with text and no link in it
+          // (not New Message above them, not the label list's empty "+"). Which one is checked
+          // by its effect; the first two are tried.
+          function moreToggles() {
+            if (!column || !column.isConnected) return [];
+            const last = links(column).filter(a => SYSTEM.includes(decode(hashOf(a)))).pop();
+            if (!last) return [];
+            return [...column.querySelectorAll('[role="button"]')]
+              .filter(b => !b.querySelector('a') && (b.textContent || '').trim() &&
+                (last.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING))
+              .slice(0, 2);
+          }
+
+          // Opens a folder of the sidebar; with `focusList` the keyboard then goes to the first
+          // conversation of its list once Gmail has drawn it.
+          async function openFolder(hash, focusList) {
+            const want = decode(hash), before = focusList ? firstRowOnScreen() : null;
+            let link = isMenuFolder(want) ? menuLink(want) : null, toggle = null;
+            if (isMenuFolder(want) && !link) {
+              holdSend = true;
+              for (const b of moreToggles()) {
+                press(b);
+                link = await waitFor(() => menuLink(want), 800);
+                if (link) { toggle = b; break; }
+                press(b);
+              }
+            }
+            try {
+              if (link) link.click();
+              if (decode(location.hash) !== want) location.hash = hash;
+            } finally {
+              // Folded again as the user left it.
+              if (toggle && toggle.isConnected) press(toggle);
+              if (holdSend) { holdSend = false; scheduleSend(); }
+            }
+            if (!focusList) return 'ok';
+            // Gmail draws the folder's list after the address changes: rows other than those
+            // shown before (or, for the folder already shown, the same ones after a while).
+            await waitFor(() => { const row = firstRowOnScreen(); return row && row !== before; }, 3000);
+            if (decode(location.hash) !== want) return 'moved on';
+            return focusMailList(false);
+          }
+
           window.__mailDeskNav = {
+            openFolder,
             showQuickSettings,
             showReadingPaneSetting,
             showNotificationSetting,

@@ -6,10 +6,20 @@ import os
 
 // Gmail's menu in the sidebar and the reading pane control (see GmailNav.swift).
 extension WebSession {
-    /// Shows a Gmail folder or label, e.g. "#sent" or "#label/Work".
+    /// Shows a Gmail location, e.g. "#sent", "#settings/general" or a conversation.
     public func openMailbox(_ hash: String) {
         webView.callAsyncJavaScript(
             "location.hash = hash", arguments: ["hash": hash], in: nil, in: .gmailNav, completionHandler: nil)
+    }
+
+    /// A folder of the sidebar: opened by Gmail's own menu link (Gmail ignores the address for
+    /// some, see `openFolder` in the script), and the keyboard goes to its list.
+    public func openFolder(_ hash: String) {
+        guard role == .main else { return }
+        webView.window?.makeFirstResponder(webView)
+        webView.callAsyncJavaScript(
+            "if (window.__mailDeskNav) { await window.__mailDeskNav.openFolder(hash, true); } else { location.hash = hash; }",
+            arguments: ["hash": hash], in: nil, in: .gmailNav, completionHandler: nil)
     }
 
     /// Opens Gmail's quick settings panel with its reading pane options in view (or, if Gmail's
@@ -50,12 +60,12 @@ extension WebSession {
             in: nil, in: .gmailNav, completionHandler: nil)
     }
 
-    /// Tab from the sidebar: the keyboard goes to the page, on the list's first conversation.
+    /// ⌘L: the keyboard goes to the page, on the list's conversation selected before, else its first.
     public func focusMailList() {
         guard role == .main else { return }
         webView.window?.makeFirstResponder(webView)
         webView.callAsyncJavaScript(
-            "window.__mailDeskNav && window.__mailDeskNav.focusMailList()", arguments: [:],
+            "window.__mailDeskNav && window.__mailDeskNav.focusMailList(true)", arguments: [:],
             in: nil, in: .gmailNav, completionHandler: nil)
     }
 
@@ -151,8 +161,10 @@ extension WebSession {
                 platform.problems.located(element, outcome: outcome.rawValue, signals: signals)
             case .failed(let action, let reason):
                 platform.problems.actionFailed(action, reason: reason)
-            case .done(let action):
-                if let event = TutorialEvent(done: action) { platform.coordinator?.tutorial.handle(event) }
+            case .done(let action, let backward):
+                if let event = TutorialEvent(done: action, backward: backward) {
+                    platform.coordinator?.tutorial.handle(event)
+                }
                 return
             }
             platform.pageLog.note(found.logLine)
@@ -161,6 +173,7 @@ extension WebSession {
         guard let message = GmailMenuMessage.parse(body) else { return }
         if case .drawn = message {
             measure("mail list drawn")
+            takeKeyboardWhenFree()
             loading.finish(after: PageLoading.afterListDrawn)
             return
         }
@@ -171,5 +184,21 @@ extension WebSession {
         }
         if case .menu(let items, _, _) = message { measure("menu with \(items.count) items") }
         platform.coordinator?.menuChanged(for: accountID) { message.apply(to: &$0) }
+    }
+}
+
+extension WebSession {
+    /// The page has drawn its mail list, its first conversation focused (the script): the
+    /// keyboard comes to the page too, as after a folder opened from the sidebar, unless it
+    /// is somewhere the user put it (the sidebar after ⌘1–9, a field).
+    private static let keyboardLog = Logger(subsystem: OSEventLog.subsystem, category: "pages")
+
+    func takeKeyboardWhenFree() {
+        guard role == .main, let window = webView.window else { return }
+        let responder = window.firstResponder
+        let free = responder == nil || responder === window || (responder as? NSView)?.isDescendant(of: webView) == true
+        let holder = responder.map { String(describing: type(of: $0)) } ?? "nothing"
+        Self.keyboardLog.info("Mail list drawn: keyboard \(free ? "taken" : "left with \(holder)", privacy: .public)")
+        if free { window.makeFirstResponder(webView) }
     }
 }

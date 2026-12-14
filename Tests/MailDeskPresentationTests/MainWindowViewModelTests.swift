@@ -134,9 +134,10 @@ struct MainWindowViewModelTests {
         #expect(model.selectedAccountID == c)
         model.select(index: 0)
         #expect(model.selectedAccountID == a)
-        // Each moves the keyboard to the sidebar, also for the account already shown.
+        // Switching puts the keyboard on the mail; the account shown again, in the sidebar.
+        #expect(model.mailListFocusRequests == 2 && model.sidebarFocusRequests == 0)
         model.select(index: 0)
-        #expect(model.sidebarFocusRequests == 3)
+        #expect(model.mailListFocusRequests == 2 && model.sidebarFocusRequests == 1)
     }
 
     @Test(arguments: [-1, 3, 9, Int.min, Int.max])
@@ -145,14 +146,14 @@ struct MainWindowViewModelTests {
         model.select(index: index)
         #expect(model.selectedAccountID == b)
         #expect(world.accountStore.lastSelection == b)
-        #expect(model.sidebarFocusRequests == 0)
+        #expect(model.sidebarFocusRequests == 0 && model.mailListFocusRequests == 0)
     }
 
     @Test func otherWaysOfSwitchingLeaveTheKeyboardWhereItIs() {
         let (model, _) = make()
         model.selectNext()
         model.selectPrevious()
-        #expect(model.sidebarFocusRequests == 0)
+        #expect(model.sidebarFocusRequests == 0 && model.mailListFocusRequests == 0)
     }
 
     @Test func nextAndPreviousWrapAround() {
@@ -186,6 +187,7 @@ struct MainWindowViewModelTests {
         model.goToInbox()
         model.toggleRead()
         model.focusSearch()
+        model.focusMailList()
         #expect(world.factory.made.isEmpty)
 
         let page = try #require(world.showSelected())
@@ -198,10 +200,11 @@ struct MainWindowViewModelTests {
         model.goToInbox()
         model.toggleRead()
         model.focusSearch()
+        model.focusMailList()
         #expect(
             page.calls == [
                 .load(GmailLinks.inbox), .openMailbox("#settings/general"), .reload, .goBack, .goForward,
-                .load(GmailLinks.inbox), .toggleRead, .focusSearch,
+                .load(GmailLinks.inbox), .toggleRead, .focusSearch, .focusMailList,
             ])
     }
 

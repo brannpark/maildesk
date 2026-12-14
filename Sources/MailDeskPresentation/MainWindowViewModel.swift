@@ -50,9 +50,12 @@ public final class MainWindowViewModel: ObservableObject {
         }
     }
 
-    /// Goes up each time the keyboard should move to the sidebar (⌘1–9 picked an account), so
+    /// Goes up each time the keyboard should move to the sidebar (⌘1–9 of the account shown), so
     /// the arrow keys walk its folders from the one on screen (the Inbox by default).
     @Published public private(set) var sidebarFocusRequests = 0
+    /// Goes up each time ⌘1–9 switched accounts: the keyboard goes to the mail list of the
+    /// account switched to, once its page is in the window (the view does it).
+    @Published public private(set) var mailListFocusRequests = 0
 
     /// The selected account's page, for the view that shows it.
     public var selectedPage: GmailPage? { accounts.selectedID.flatMap(coordinator.pages.page(for:)) }
@@ -78,19 +81,32 @@ public final class MainWindowViewModel: ObservableObject {
         page.focusSearch()
         coordinator.tutorial.handle(.searched)
     }
+    /// ⌘L: the keyboard goes to the mail list, on the conversation selected before or its first.
+    public func focusMailList() {
+        guard let page = selectedPage else { return }
+        page.focusMailList()
+        coordinator.tutorial.handle(.movedToMailList)
+    }
     public func selectNext() { accounts.selectAdjacent(1) }
     public func selectPrevious() { accounts.selectAdjacent(-1) }
+    /// ⌘1–9. Another account: switched to, the keyboard on its mail. The account shown: the
+    /// keyboard to the sidebar, on its folders.
     public func select(index: Int) {
         guard accounts.accounts.indices.contains(index) else { return }
-        accounts.select(index: index)
+        guard accounts.accounts[index].id == accounts.selectedID else {
+            accounts.select(index: index)
+            mailListFocusRequests += 1
+            return
+        }
         sidebarFocusRequests += 1
         coordinator.tutorial.handle(.selectedByNumber)
     }
 
-    /// Help › MailDesk Tutorial (there is something to show only with an account).
-    public func showTutorial() {
+    /// Help › MailDesk Tour or Keyboard Shortcuts Tutorial (there is something to show only
+    /// with an account).
+    public func showTutorial(_ tutorial: Tutorial) {
         guard hasAccounts else { return }
-        coordinator.tutorial.start()
+        coordinator.tutorial.start(tutorial)
     }
 
     public func signOutSelected() {
