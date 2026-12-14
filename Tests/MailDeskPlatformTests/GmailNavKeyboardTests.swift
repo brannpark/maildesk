@@ -63,7 +63,7 @@ private let clickRow =
     "document.querySelector('#list td:last-child').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));"
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct SelectAllMailTests {
     @Test func commandASelectsEveryConversation() async throws {
         let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
@@ -160,7 +160,7 @@ private func selectText(_ page: TestPage, before: String = "") async throws -> (
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct SelectMessageTextTests {
     @Test func selectsTheNewestMessagesBody() async throws {
         let page = try await TestPage(conversation, userScript: Scripts.gmailNav(enabled: false))
@@ -227,7 +227,7 @@ private let tickTwo =
     "[...document.querySelectorAll('#list [role=checkbox]')].slice(0, 2).forEach(b => b.setAttribute('aria-checked', 'true'));"
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct ClearSelectionTests {
     @Test func escapeClearsTheTickedRows() async throws {
         let page = try await TestPage(selectableList, userScript: Scripts.gmailNav(enabled: false))
@@ -300,7 +300,7 @@ struct ClearSelectionTests {
 // MARK: Actions that didn't work
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct ActionFailureTests {
     /// The list without Gmail's select-all checkbox (as if Gmail had changed it beyond recognition).
     private let withoutTheBox = selectableList.replacingOccurrences(
@@ -420,7 +420,7 @@ private func space(_ page: TestPage, before: String = "", repeated: Bool = false
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct ToggleRowTests {
     private func failures(_ page: TestPage) -> [String] {
         page.messages.of(type: "actionFailed").map {
@@ -516,7 +516,7 @@ private func shiftArrow(_ page: TestPage, down: Bool, command: Bool = false, bef
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct TickRangeTests {
     private func failures(_ page: TestPage) -> [String] {
         page.messages.of(type: "actionFailed").map {
@@ -673,7 +673,7 @@ private let sectionedList = #"""
     """#
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct ListSectionTests {
     /// Presses `key` (with Shift if `shift`) where the keyboard is, after `before`; whether
     /// MailDesk took it, the rows ticked and where the keyboard is.
@@ -732,7 +732,7 @@ struct ListSectionTests {
 // MARK: Tab from the sidebar
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct FocusMailListTests {
     private func focusList(_ page: TestPage) async throws -> String? {
         try await page.webView.callAsyncJavaScript(

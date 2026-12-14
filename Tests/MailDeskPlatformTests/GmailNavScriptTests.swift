@@ -45,7 +45,7 @@ private func status(_ page: TestPage) -> String? {
 }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct GmailNavScriptTests {
     @Test func hidesGmailsMenuAndItsButtonAndReportsTheFolders() async throws {
         let page = try await TestPage(Header().html + layout(), userScript: Scripts.gmailNav(enabled: true))
@@ -250,7 +250,7 @@ private func moreButtons(_ page: TestPage) async throws -> [String] {
 private func pagerMessage(_ page: TestPage) -> [String: Any]? { page.messages.of(type: "pager").last }
 
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .oneFocusedPageAtATime)
 struct ListPagerTests {
     @Test func theListGetsButtonsAndTheAppItsPlace() async throws {
         let page = try await TestPage(pagedList, userScript: Scripts.gmailNav(enabled: false))

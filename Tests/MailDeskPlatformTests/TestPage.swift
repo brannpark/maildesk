@@ -153,3 +153,50 @@ struct NotificationSettings {
             """#
     }
 }
+
+// MARK: One focused page at a time
+
+/// Pages that press keys or move the keyboard run one at a time, also across suites: run
+/// beside each other (seen only in the full run, each passing alone) a page lost its focused
+/// row or its messages between two key presses, as if focus moved to another test's page.
+struct OneFocusedPageAtATime: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool { true }
+
+    func provideScope(
+        for test: Test, testCase: Test.Case?, performing function: @Sendable () async throws -> Void
+    ) async throws {
+        // The suite's own scope holds no page; its tests take the turn one by one.
+        guard testCase != nil else { return try await function() }
+        await FocusTurn.shared.take()
+        do {
+            try await function()
+        } catch {
+            await FocusTurn.shared.give()
+            throw error
+        }
+        await FocusTurn.shared.give()
+    }
+}
+
+extension Trait where Self == OneFocusedPageAtATime {
+    static var oneFocusedPageAtATime: Self { Self() }
+}
+
+/// A turn handed from test to test, in order of asking.
+private actor FocusTurn {
+    static let shared = FocusTurn()
+    private var taken = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func take() async {
+        if !taken {
+            taken = true
+            return
+        }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func give() {
+        if waiting.isEmpty { taken = false } else { waiting.removeFirst().resume() }
+    }
+}
