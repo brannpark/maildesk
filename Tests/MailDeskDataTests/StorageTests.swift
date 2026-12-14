@@ -547,3 +547,34 @@ struct ProblemReportStoreTests {
         #expect(read.signatures.isSubset(of: ["ok"]))
     }
 }
+
+@MainActor
+struct ShortcutStoreTests {
+    @Test func changesComeBackAndNoneRemovesThem() {
+        withScratchDefaults { defaults in
+            let store = DefaultsShortcutStore(defaults: defaults)
+            #expect(store.shortcutOverrides().isEmpty)
+            store.saveShortcutOverrides(["search": "cmd+k", "toggleRead": ""])
+            #expect(store.shortcutOverrides() == ["search": "cmd+k", "toggleRead": ""])
+            store.saveShortcutOverrides([:])
+            #expect(defaults.object(forKey: DefaultsShortcutStore.key) == nil)
+        }
+    }
+
+    @Test func damagedValuesReadAsFarAsTheyMakeSense() {
+        withScratchDefaults { defaults in
+            let store = DefaultsShortcutStore(defaults: defaults)
+            defaults.set("text", forKey: DefaultsShortcutStore.key)
+            #expect(store.shortcutOverrides().isEmpty)
+            let long = String(repeating: "x", count: DefaultsShortcutStore.maxLength + 1)
+            defaults.set(
+                ["search": "cmd+k", "reload": 3, "": "cmd+r", long: "cmd+r", "back": long],
+                forKey: DefaultsShortcutStore.key)
+            #expect(store.shortcutOverrides() == ["search": "cmd+k"])
+            defaults.set(
+                Dictionary(uniqueKeysWithValues: (0..<200).map { ("a\($0)", "cmd+k") }),
+                forKey: DefaultsShortcutStore.key)
+            #expect(store.shortcutOverrides().count == DefaultsShortcutStore.maxEntries)
+        }
+    }
+}

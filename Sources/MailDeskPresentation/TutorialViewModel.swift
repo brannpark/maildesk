@@ -139,7 +139,7 @@ public final class TutorialViewModel: ObservableObject {
                 String(localized: "Keyboard Shortcuts"),
                 String(
                     localized:
-                        "Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped."
+                        "Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped. The steps name MailDesk's own keys; Settings › Shortcuts can change the menus' ones."
                 ), nil
             ),
             .selectByNumber: (
@@ -234,7 +234,9 @@ public final class TutorialViewModel: ObservableObject {
             .shortcutsDone: (
                 String(localized: "That's All"),
                 String(
-                    localized: "Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut."),
+                    localized:
+                        "Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut. To use other keys for the menus' shortcuts, change them in Settings › Shortcuts."
+                ),
                 nil
             ),
         ]

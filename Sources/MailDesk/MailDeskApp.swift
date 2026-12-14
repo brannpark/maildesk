@@ -14,6 +14,7 @@ final class AppServices {
     let coordinator: AppCoordinator
     let windowModels: WindowModels
     let settings: SettingsViewModel
+    let shortcuts: ShortcutsViewModel
 
     private init() {
         do {
@@ -24,6 +25,7 @@ final class AppServices {
                 readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
                 problems: try container.resolve(), tutorial: try container.resolve())
             settings = try container.resolve()
+            shortcuts = try container.resolve()
         } catch {
             // A missing or circular registration is a programming error: fail loudly at launch.
             fatalError("MailDesk could not be put together: \(error)")
@@ -47,11 +49,16 @@ struct MailDeskApp: App {
             SidebarCommands()
             MenuCommands(
                 model: services.windowModels.window, pager: services.windowModels.pager,
-                problems: services.windowModels.problems, settings: services.settings)
+                problems: services.windowModels.problems, settings: services.settings, shortcuts: services.shortcuts)
         }
 
         Settings {
-            SettingsView(model: services.settings)
+            TabView {
+                SettingsView(model: services.settings)
+                    .tabItem { Label("General", systemImage: "gearshape") }
+                ShortcutsSettingsView(model: services.shortcuts)
+                    .tabItem { Label("Shortcuts", systemImage: "keyboard") }
+            }
         }
     }
 }
@@ -100,15 +107,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated { AppServices.shared.coordinator.compose(mailto: url) }
     }
 
-    /// ⌘F in the main window goes to Gmail's search field, wherever the keyboard is (also the
-    /// sidebar). Taken before the menus, whose Find would search the page's text instead.
+    /// ⌘F (or the key chosen for Search Mail) in the main window goes to Gmail's search field,
+    /// wherever the keyboard is (also the sidebar). Taken before the menus, whose Find would
+    /// search the page's text instead.
     private func installSearchShortcut() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
-                event.charactersIgnoringModifiers?.lowercased() == "f"
-            else { return event }
             let windowNumber = event.windowNumber
             let handled = MainActor.assumeIsolated { () -> Bool in
+                guard let combo = AppServices.shared.shortcuts.combo(for: .search), KeyCombo(event: event) == combo
+                else { return false }
                 let model = AppServices.shared.windowModels.window
                 guard let webView = (model.selectedPage as? WebSession)?.webView,
                     webView.window?.windowNumber == windowNumber
@@ -148,6 +155,8 @@ struct MenuCommands: Commands {
     @ObservedObject var pager: PagerViewModel
     let problems: ProblemReportViewModel
     let settings: SettingsViewModel
+    /// The keys the user chose in Settings › Shortcuts, else MailDesk's own.
+    @ObservedObject var shortcuts: ShortcutsViewModel
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
@@ -163,47 +172,47 @@ struct MenuCommands: Commands {
         }
         CommandGroup(replacing: .newItem) {
             Button("New Message") { model.compose() }
-                .keyboardShortcut("n")
+                .shortcut(shortcuts.combo(for: .newMessage))
             Button("Add Account…") { model.addAccount() }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
+                .shortcut(shortcuts.combo(for: .addAccount))
         }
 
         CommandGroup(after: .toolbar) {
             Button("Reload Page") { model.reload() }
-                .keyboardShortcut("r")
+                .shortcut(shortcuts.combo(for: .reload))
             Button("Back") { model.goBack() }
-                .keyboardShortcut("[")
+                .shortcut(shortcuts.combo(for: .back))
             Button("Forward") { model.goForward() }
-                .keyboardShortcut("]")
+                .shortcut(shortcuts.combo(for: .forward))
             Button("Go to Inbox") { model.goToInbox() }
-                .keyboardShortcut("i", modifiers: [.command, .shift])
+                .shortcut(shortcuts.combo(for: .inbox))
             Button("Newer Mail") { pager.showNewer() }
-                .keyboardShortcut(.leftArrow, modifiers: [.command, .option])
+                .shortcut(shortcuts.combo(for: .newerMail))
                 .disabled(!pager.canShowNewer)
             Button("Older Mail") { pager.showOlder() }
-                .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
+                .shortcut(shortcuts.combo(for: .olderMail))
                 .disabled(!pager.canShowOlder)
             Divider()
         }
 
         CommandMenu("Message") {
             Button("Search Mail") { model.focusSearch() }
-                .keyboardShortcut("f")
+                .shortcut(shortcuts.combo(for: .search))
                 .disabled(!model.hasSelectedPage)
             Button("Go to Mail List") { model.focusMailList() }
-                .keyboardShortcut("l")
+                .shortcut(shortcuts.combo(for: .mailList))
                 .disabled(!model.hasSelectedPage)
             Divider()
             Button("Mark as Read or Unread") { model.toggleRead() }
-                .keyboardShortcut("u", modifiers: [.command, .shift])
+                .shortcut(shortcuts.combo(for: .toggleRead))
                 .disabled(!model.hasSelectedPage)
         }
 
         CommandMenu("Account") {
             Button("Next Account") { model.selectNext() }
-                .keyboardShortcut(.tab, modifiers: .control)
+                .shortcut(shortcuts.combo(for: .nextAccount))
             Button("Previous Account") { model.selectPrevious() }
-                .keyboardShortcut(.tab, modifiers: [.control, .shift])
+                .shortcut(shortcuts.combo(for: .previousAccount))
             Divider()
             // ⌘1…⌘9 for the first nine, in sidebar order; the rest are listed without a key.
             ForEach(model.accountMenu) { item in

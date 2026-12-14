@@ -182,6 +182,15 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
     update from before the tutorial); Help › MailDesk Tour and Help › Keyboard Shortcuts
     Tutorial at any time; every step can skip the rest. The launch's notification alerts wait until it is neither due nor shown
     (`untilOver`), so they don't cover it.
+  - `ShortcutsInteractor`: the menus' shortcuts (`ShortcutAction`, `KeyCombo` kept as text
+    such as `shift+cmd+n`): MailDesk's own, or the user's from Settings › Shortcuts; each can be
+    changed, removed or reset, all reset at once. `ShortcutRules`: a key needs ⌘ or ⌃ (else it
+    would be typed into Gmail), macOS's and the fixed menus' keys (⌘Q, ⌘W, Edit, ⌘1–9…) are
+    refused, as is another action's. Resetting always works: whoever holds the key loses it.
+    Saved values are read one by one; a bad or taken one falls back to the default, or none.
+    An action that lost its key that way keeps a `Clash` (the key and who has it), shown on its
+    row in Settings and counted above the list, until either of the two changes. The shortcuts
+    tutorial says at its start and end that the menus' keys can be changed there.
   - `UpdatesInteractor`: new versions. Off until the user agrees: asked once
     (`askedAboutUpdates`), a minute after there is an account and the tutorial is over; then
     `checkForUpdates` (Settings) checks once a day while running, and MailDesk › Check for
@@ -206,7 +215,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, `checkForUpdates`, `askedAboutUpdates`, `skippedUpdate`, the Settings keys; the element
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, `checkForUpdates`, `askedAboutUpdates`, `skippedUpdate`, `shortcuts.v1` (only what differs from the defaults), the Settings keys; the element
   fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
@@ -227,7 +236,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 
 `MainWindowViewModel` (title, theme, toolbar and menu actions, Account menu), `SidebarViewModel`
 (rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`, `ProblemReportViewModel`, `TutorialViewModel` (its words),
-`SettingsViewModel`, `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
+`SettingsViewModel`, `ShortcutsViewModel` (Settings › Shortcuts: rows by menu, recording, why a key is refused), `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
 `SpinnerArc`, icons). The sidebar's `AccountGroup`s: each account with its folders (listed for
 every account whose page has Gmail's menu in the sidebar, unfolded for the selected one only;
 folder items carry their account). The view draws the selected account as a `DisclosureGroup`
@@ -451,7 +460,10 @@ ticked row, else the first on screen.
   `CrashWatch`, maps a mouse's back/forward buttons over the page to `goBack`/`goForward`
   (WKWebView ignores them), takes ⌘F in the main window for Gmail's search, and Return for the
   tutorial tip's Next.
-  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order); all but ⌘1–9 as
+  `ShortcutsInteractor` has them (`ShortcutKeys.swift`: `KeyCombo` ↔ SwiftUI and `NSEvent`, the
+  Shortcuts tab, which records a key with a local key monitor: Esc cancels, Delete removes).
+  The ⌘F monitor follows Search Mail's key. Settings is a `TabView`: General and Shortcuts.
 - **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar`, `WebViewHost` (moves the
   selected account's long-lived web view in, never recreates it), and the toolbar (back/forward,
   problem report "!", notification setup "!", the list's range and ‹ ›, reading pane, Gmail settings, New Message). Without accounts the detail

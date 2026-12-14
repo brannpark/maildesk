@@ -65,6 +65,14 @@ public protocol PageElementMemory: AnyObject {
     func remember(_ fingerprint: ElementFingerprint, for element: PageElement)
 }
 
+/// The shortcuts the user changed: action (`ShortcutAction.rawValue`) to key
+/// (`KeyCombo.description`, empty for none). Only what differs from MailDesk's own is kept.
+@MainActor
+public protocol ShortcutStore: AnyObject {
+    func shortcutOverrides() -> [String: String]
+    func saveShortcutOverrides(_ overrides: [String: String])
+}
+
 /// Problems the user already reported or dismissed (`ActionFailure.signature`), with the app
 /// version they were seen in: the same problem isn't offered again until a new version.
 @MainActor

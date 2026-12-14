@@ -167,7 +167,7 @@
 "A quick look at what MailDesk adds around Gmail. You can skip this at any time." = "Un aperçu rapide de ce que MailDesk ajoute à Gmail. Vous pouvez passer à tout moment.";
 "MailDesk can also be used without the mouse: try its keyboard shortcuts now, or later from Help › Keyboard Shortcuts Tutorial. Help › MailDesk Tour shows this tour again." = "MailDesk s'utilise aussi sans souris : essayez ses raccourcis clavier maintenant, ou plus tard depuis Aide › Tutoriel des raccourcis clavier. Aide › Visite de MailDesk affiche à nouveau cette visite.";
 "Keyboard Shortcuts" = "Raccourcis clavier";
-"Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped." = "Lisez et triez vos messages au clavier seul, même sur un clavier sans flèches. Chaque étape attend ses touches, sur les messages de la boîte de réception ; chaque étape peut être passée.";
+"Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped. The steps name MailDesk's own keys; Settings › Shortcuts can change the menus' ones." = "Lisez et triez vos messages au clavier seul, même sur un clavier sans flèches. Chaque étape attend ses touches, sur les messages de la boîte de réception ; chaque étape peut être passée. Les étapes indiquent les touches de MailDesk ; Réglages › Raccourcis permet de changer celles des menus.";
 "Go to the Folders" = "Aller aux dossiers";
 "⌘1 (the number of the account shown) moves the keyboard to the sidebar, on the folder shown. With several accounts, another account's number switches to it." = "⌘1 (le numéro du compte affiché) place le clavier dans la barre latérale, sur le dossier affiché. Avec plusieurs comptes, le numéro d'un autre compte bascule vers celui-ci.";
 "J and K (or ↓ and ↑) move the highlight between folders without opening them: press each. Then, with the highlight on the Inbox, press Return: the Inbox opens and the keyboard goes on to its mail. Only the Inbox counts here, as another folder may have no mail for the next steps." = "J et K (ou ↓ et ↑) déplacent la mise en évidence entre les dossiers sans les ouvrir : appuyez sur les deux. Puis, la mise en évidence sur Boîte de réception, appuyez sur Retour : elle s’ouvre et le clavier passe à ses e-mails. Seule la Boîte de réception compte ici, car un autre dossier peut ne pas avoir d’e-mails pour les étapes suivantes.";
@@ -181,8 +181,28 @@
 "Space scrolls the conversation beside or below the list a page down, ⇧Space up, the keyboard staying in the list. Without the reading pane, skip this step: the conversation is open on its own, and ⌘[ goes back to the list." = "Espace fait défiler d'une page vers le bas la conversation à côté ou en dessous de la liste, ⇧Espace vers le haut, le clavier restant dans la liste. Sans volet de lecture, passez cette étape : la conversation s'ouvre seule, et ⌘[ revient à la liste.";
 "Gmail shows the list a page at a time. ⌥⌘→ shows older mail, ⌥⌘← newer; the toolbar shows where you are. With only one page of mail, skip this step." = "Gmail affiche la liste une page à la fois. ⌥⌘→ affiche les messages plus anciens, ⌥⌘← les plus récents ; la barre d'outils indique où vous êtes. Avec une seule page de messages, passez cette étape.";
 "That's All" = "C'est tout";
-"Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut." = "Aide › Tutoriel des raccourcis clavier les affiche à nouveau. Le README liste tous les raccourcis.";
+"Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut. To use other keys for the menus' shortcuts, change them in Settings › Shortcuts." = "Aide › Tutoriel des raccourcis clavier les affiche à nouveau. Le README liste tous les raccourcis. Pour utiliser d’autres touches pour les raccourcis des menus, changez-les dans Réglages › Raccourcis.";
 "MailDesk Tour" = "Visite de MailDesk";
 "Keyboard Shortcuts Tutorial" = "Tutoriel des raccourcis clavier";
 "Try the Shortcuts" = "Essayer les raccourcis";
 "Moving to another conversation (J K)" = "Passer à une autre conversation (J K)";
+
+/* Settings › Shortcuts */
+"File" = "Fichier";
+"View" = "Présentation";
+"Go to Account 1–9" = "Aller au compte 1–9";
+"This key can't be part of a shortcut." = "Cette touche ne peut pas faire partie d’un raccourci.";
+"Add ⌘ or ⌃: without them the key would be typed into Gmail." = "Ajoutez ⌘ ou ⌃ : sans eux, la touche serait tapée dans Gmail.";
+"%@ is kept by macOS or MailDesk." = "%@ est utilisé par macOS ou MailDesk.";
+"%@ is already used by “%@”." = "%1$@ est déjà utilisé par « %2$@ ».";
+"None" = "Aucun";
+"Space" = "Espace";
+"General" = "Général";
+"Shortcuts" = "Raccourcis";
+"Type a Shortcut" = "Tapez un raccourci";
+"Click, then type the new shortcut." = "Cliquez, puis tapez le nouveau raccourci.";
+"Back to MailDesk's shortcut" = "Revenir au raccourci de MailDesk";
+"Click a shortcut and type the new one: Esc cancels, Delete removes it. The keys inside the mail list (J, K, X, Return and others) aren't changed here." = "Cliquez sur un raccourci et tapez le nouveau : Échap annule, Supprimer le retire. Les touches de la liste des e-mails (J, K, X, Retour et autres) ne se changent pas ici.";
+"Restore Defaults" = "Rétablir les valeurs par défaut";
+"Its shortcut %@ is taken by “%@”." = "Son raccourci %1$@ est pris par « %2$@ ».";
+"Shortcuts taken by another: %lld. Each is marked below." = "Raccourcis pris par un autre : %lld. Chacun est signalé ci-dessous.";

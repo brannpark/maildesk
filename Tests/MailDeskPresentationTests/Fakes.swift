@@ -548,3 +548,10 @@ final class FakeProblemReportStore: ProblemReportStore {
         saves += 1
     }
 }
+
+@MainActor
+final class MemoryShortcutStore: ShortcutStore {
+    var saved: [String: String] = [:]
+    func shortcutOverrides() -> [String: String] { saved }
+    func saveShortcutOverrides(_ overrides: [String: String]) { saved = overrides }
+}

@@ -83,6 +83,8 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 ## Keyboard shortcuts
 
 Help › Keyboard Shortcuts Tutorial walks through most of these (Help › MailDesk Tour shows the controls).
+The menus' shortcuts can be changed in Settings › Shortcuts (each can go back to MailDesk's own,
+or all at once); ⌘1–⌘9 and the keys in the mail list stay as they are.
 
 **Accounts and window**
 

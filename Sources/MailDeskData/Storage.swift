@@ -238,3 +238,36 @@ public final class DefaultsProblemReportStore: ProblemReportStore {
         defaults.set(["version": version, "signatures": Array(kept)], forKey: Self.key)
     }
 }
+
+/// The shortcuts the user changed, under `shortcuts.v1`: `{action: key}`, both strings (the
+/// domain reads them). Damaged values read as none; long or many entries are dropped.
+@MainActor
+public final class DefaultsShortcutStore: ShortcutStore {
+    static let key = "shortcuts.v1"
+    static let maxEntries = 50
+    static let maxLength = 40
+
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    public func shortcutOverrides() -> [String: String] {
+        let saved = defaults.dictionary(forKey: Self.key) ?? [:]
+        let pairs = saved.compactMap { name, value -> (String, String)? in
+            guard let text = value as? String, (1...Self.maxLength).contains(name.count), text.count <= Self.maxLength
+            else { return nil }
+            return (name, text)
+        }
+        return Dictionary(uniqueKeysWithValues: pairs.sorted { $0.0 < $1.0 }.prefix(Self.maxEntries).map { $0 })
+    }
+
+    public func saveShortcutOverrides(_ overrides: [String: String]) {
+        if overrides.isEmpty {
+            defaults.removeObject(forKey: Self.key)
+        } else {
+            defaults.set(overrides, forKey: Self.key)
+        }
+    }
+}

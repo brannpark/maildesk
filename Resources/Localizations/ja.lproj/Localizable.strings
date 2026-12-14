@@ -167,7 +167,7 @@
 "A quick look at what MailDesk adds around Gmail. You can skip this at any time." = "MailDesk が Gmail に加える機能をざっと紹介します。いつでもスキップできます。";
 "MailDesk can also be used without the mouse: try its keyboard shortcuts now, or later from Help › Keyboard Shortcuts Tutorial. Help › MailDesk Tour shows this tour again." = "MailDesk はマウスなしでも使えます。今すぐキーボードショートカットを試すか、あとでヘルプ › キーボードショートカットのチュートリアルから試してください。このツアーはヘルプ › MailDesk ツアーでもう一度見られます。";
 "Keyboard Shortcuts" = "キーボードショートカット";
-"Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped." = "キーボードだけで、矢印キーのないキーボードでもメールを読んで整理できます。各ステップは受信トレイのメールでキーが押されるのを待ちます。どのステップもスキップできます。";
+"Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped. The steps name MailDesk's own keys; Settings › Shortcuts can change the menus' ones." = "キーボードだけで、矢印キーのないキーボードでもメールを読んで整理できます。各ステップは受信トレイのメールでキーが押されるのを待ちます。どのステップもスキップできます。各ステップのキーは MailDesk の標準です。メニューのショートカットは 設定 › ショートカット で変更できます。";
 "Go to the Folders" = "フォルダへ移動";
 "⌘1 (the number of the account shown) moves the keyboard to the sidebar, on the folder shown. With several accounts, another account's number switches to it." = "⌘1(表示中のアカウントの番号)を押すと、キーボードがサイドバーの表示中のフォルダに移ります。アカウントが複数あれば、ほかのアカウントの番号でそのアカウントに切り替わります。";
 "J and K (or ↓ and ↑) move the highlight between folders without opening them: press each. Then, with the highlight on the Inbox, press Return: the Inbox opens and the keyboard goes on to its mail. Only the Inbox counts here, as another folder may have no mail for the next steps." = "J と K（または ↓ と ↑）で、フォルダを開かずにハイライトだけを移動します。両方押してみてください。次に、ハイライトを受信トレイに合わせて Return を押すと、受信トレイが開き、キーボードがそのメールに移ります。ほかのフォルダには次のステップで使うメールがないことがあるため、ここでは受信トレイだけが対象です。";
@@ -181,8 +181,28 @@
 "Space scrolls the conversation beside or below the list a page down, ⇧Space up, the keyboard staying in the list. Without the reading pane, skip this step: the conversation is open on its own, and ⌘[ goes back to the list." = "Space でリストの横か下のスレッドが1画面下に、⇧Space で上にスクロールし、キーボードはリストに残ります。閲覧ウィンドウがオフならスレッドは単独で開くので、このステップはスキップしてください。⌘[ でリストに戻ります。";
 "Gmail shows the list a page at a time. ⌥⌘→ shows older mail, ⌥⌘← newer; the toolbar shows where you are. With only one page of mail, skip this step." = "Gmail はリストを1ページずつ表示します。⌥⌘→ で古いメール、⌥⌘← で新しいメールを表示し、ツールバーに現在の位置が出ます。メールが1ページしかない場合は、このステップをスキップしてください。";
 "That's All" = "以上です";
-"Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut." = "ヘルプ › キーボードショートカットのチュートリアルでもう一度見られます。すべてのショートカットは README にあります。";
+"Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut. To use other keys for the menus' shortcuts, change them in Settings › Shortcuts." = "ヘルプ › キーボードショートカットのチュートリアルでもう一度見られます。すべてのショートカットは README にあります。メニューのショートカットを別のキーにするには、設定 › ショートカット で変更してください。";
 "MailDesk Tour" = "MailDesk ツアー";
 "Keyboard Shortcuts Tutorial" = "キーボードショートカットのチュートリアル";
 "Try the Shortcuts" = "ショートカットを試す";
 "Moving to another conversation (J K)" = "ほかのスレッドへの移動(J K)";
+
+/* Settings › Shortcuts */
+"File" = "ファイル";
+"View" = "表示";
+"Go to Account 1–9" = "アカウント1〜9に移動";
+"This key can't be part of a shortcut." = "このキーはショートカットに使えません。";
+"Add ⌘ or ⌃: without them the key would be typed into Gmail." = "⌘ か ⌃ を加えてください。ないと Gmail に文字として入力されます。";
+"%@ is kept by macOS or MailDesk." = "%@ は macOS または MailDesk が使っています。";
+"%@ is already used by “%@”." = "%1$@ はすでに「%2$@」で使われています。";
+"None" = "なし";
+"Space" = "スペース";
+"General" = "一般";
+"Shortcuts" = "ショートカット";
+"Type a Shortcut" = "ショートカットを入力";
+"Click, then type the new shortcut." = "クリックしてから新しいショートカットを押してください。";
+"Back to MailDesk's shortcut" = "MailDesk のショートカットに戻す";
+"Click a shortcut and type the new one: Esc cancels, Delete removes it. The keys inside the mail list (J, K, X, Return and others) aren't changed here." = "ショートカットをクリックして新しいものを押してください。Esc でキャンセル、Delete で削除します。メールリスト内のキー（J、K、X、Return など）はここでは変更しません。";
+"Restore Defaults" = "デフォルトに戻す";
+"Its shortcut %@ is taken by “%@”." = "ショートカット %1$@ は「%2$@」が使っています。";
+"Shortcuts taken by another: %lld. Each is marked below." = "ほかの項目が使っているショートカット：%lld。下に印があります。";

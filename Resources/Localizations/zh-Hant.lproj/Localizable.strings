@@ -167,7 +167,7 @@
 "A quick look at what MailDesk adds around Gmail. You can skip this at any time." = "快速了解 MailDesk 在 Gmail 之外加入的功能。你可以隨時略過。";
 "MailDesk can also be used without the mouse: try its keyboard shortcuts now, or later from Help › Keyboard Shortcuts Tutorial. Help › MailDesk Tour shows this tour again." = "MailDesk 也可以不用滑鼠使用：現在就試試它的鍵盤快速鍵，或稍後從「輔助說明 › 鍵盤快速鍵教學」開始。「輔助說明 › MailDesk 導覽」可再次顯示本導覽。";
 "Keyboard Shortcuts" = "鍵盤快速鍵";
-"Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped." = "只用鍵盤閱讀和整理郵件，沒有方向鍵的鍵盤也可以。每一步都會等待你在收件匣的郵件上按下對應的鍵；任何一步都可以略過。";
+"Read and sort mail with the keyboard alone, also on keyboards without arrow keys. Each step waits for its keys, on the Inbox's mail; any step can be skipped. The steps name MailDesk's own keys; Settings › Shortcuts can change the menus' ones." = "只用鍵盤閱讀和整理郵件，沒有方向鍵的鍵盤也可以。每一步都會等待你在收件匣的郵件上按下對應的鍵；任何一步都可以略過。各步驟中的按鍵是 MailDesk 的預設；選單快速鍵可在「設定 › 快速鍵」中變更。";
 "Go to the Folders" = "前往資料夾";
 "⌘1 (the number of the account shown) moves the keyboard to the sidebar, on the folder shown. With several accounts, another account's number switches to it." = "⌘1（目前帳號的編號）會把鍵盤移到側邊欄中目前顯示的資料夾。有多個帳號時，按其他帳號的編號會切換到該帳號。";
 "J and K (or ↓ and ↑) move the highlight between folders without opening them: press each. Then, with the highlight on the Inbox, press Return: the Inbox opens and the keyboard goes on to its mail. Only the Inbox counts here, as another folder may have no mail for the next steps." = "按 J 和 K（或 ↓ 和 ↑）可在資料夾之間移動醒目標示，而不開啟資料夾。兩個鍵都按一下。接著把醒目標示移到收件匣並按 Return：收件匣會開啟，鍵盤隨之移到其中的郵件。其他資料夾可能沒有後續步驟要用的郵件，所以這裡只認收件匣。";
@@ -181,8 +181,28 @@
 "Space scrolls the conversation beside or below the list a page down, ⇧Space up, the keyboard staying in the list. Without the reading pane, skip this step: the conversation is open on its own, and ⌘[ goes back to the list." = "空白鍵把列表旁邊或下方的對話向下捲動一頁，⇧空白鍵向上，鍵盤仍停留在列表中。沒有閱讀窗格時，對話會單獨開啟，請略過此步；⌘[ 返回列表。";
 "Gmail shows the list a page at a time. ⌥⌘→ shows older mail, ⌥⌘← newer; the toolbar shows where you are. With only one page of mail, skip this step." = "Gmail 一次顯示一頁列表。⌥⌘→ 顯示較舊的郵件，⌥⌘← 顯示較新的郵件；工具列顯示目前位置。如果郵件只有一頁，請略過此步驟。";
 "That's All" = "就這些";
-"Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut." = "「輔助說明 › 鍵盤快速鍵教學」可再次顯示這些內容。所有快速鍵列在 README 中。";
+"Help › Keyboard Shortcuts Tutorial shows these again. The README lists every shortcut. To use other keys for the menus' shortcuts, change them in Settings › Shortcuts." = "「輔助說明 › 鍵盤快速鍵教學」可再次顯示這些內容。所有快速鍵列在 README 中。若要為選單快速鍵使用其他按鍵，請在「設定 › 快速鍵」中變更。";
 "MailDesk Tour" = "MailDesk 導覽";
 "Keyboard Shortcuts Tutorial" = "鍵盤快速鍵教學";
 "Try the Shortcuts" = "試試快速鍵";
 "Moving to another conversation (J K)" = "移到其他對話 (J K)";
+
+/* Settings › Shortcuts */
+"File" = "檔案";
+"View" = "顯示方式";
+"Go to Account 1–9" = "前往帳號 1–9";
+"This key can't be part of a shortcut." = "此鍵不能用作快速鍵。";
+"Add ⌘ or ⌃: without them the key would be typed into Gmail." = "請加上 ⌘ 或 ⌃，否則該鍵會以文字輸入到 Gmail。";
+"%@ is kept by macOS or MailDesk." = "%@ 已被 macOS 或 MailDesk 使用。";
+"%@ is already used by “%@”." = "%1$@ 已被「%2$@」使用。";
+"None" = "無";
+"Space" = "空白鍵";
+"General" = "一般";
+"Shortcuts" = "快速鍵";
+"Type a Shortcut" = "鍵入快速鍵";
+"Click, then type the new shortcut." = "按一下後鍵入新的快速鍵。";
+"Back to MailDesk's shortcut" = "回復為 MailDesk 的快速鍵";
+"Click a shortcut and type the new one: Esc cancels, Delete removes it. The keys inside the mail list (J, K, X, Return and others) aren't changed here." = "按一下快速鍵並鍵入新的：Esc 取消，Delete 移除。郵件列表中的按鍵（J、K、X、Return 等）不在此變更。";
+"Restore Defaults" = "回復預設值";
+"Its shortcut %@ is taken by “%@”." = "快速鍵 %1$@ 已被「%2$@」使用。";
+"Shortcuts taken by another: %lld. Each is marked below." = "被其他項目使用的快速鍵：%lld 個。已在下方標示。";
