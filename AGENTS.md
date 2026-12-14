@@ -55,7 +55,9 @@ without a visible cursor).
   `/usr/bin/log show --info --last 10m --predicate 'subsystem == "io.github.brannpark.MailDesk" AND category == "performance"'`
   or Instruments' Points of Interest. Compare before and after a change meant to speed things up.
 - No Xcode project. Logic is verified by `swift test` (Tests/, one target per layer); the page
-  scripts by `MailDeskPlatformTests` (a WKWebView on made-up pages, about 25 s; it also holds
+  scripts by `MailDeskPlatformTests` (a WKWebView on made-up pages, about 70 s: the suites that
+  press keys or move focus take turns, `.oneFocusedPageAtATime`, as beside each other they
+  failed now and then; it also holds
   `LocalizationTests`, which checks the `.strings` files); the rest of
   WebKit, AppKit and the views by building and running the app.
 - Bundle id `io.github.brannpark.MailDesk`; UserDefaults and website data live in its sandbox
@@ -165,13 +167,20 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
     page at a time: 8 s after launch (then one alert, unless `skipGmailNotificationReminder`),
     10 s after selecting an account not yet read this run, and after leaving Gmail's settings
     (these two always read). Signed-out stores aren't read.
-  - `TutorialInteractor` (owned by the coordinator): the tutorial's `TutorialStep`s, a tour of
-    MailDesk's controls, then shortcuts to try (each waits for its `TutorialEvent`: ⌘1–9, Return
-    on a folder, Tab, Space, ⇧↓ ⇧↑, ⌘A and Esc as the page script reports them done (`actionDone`), a page,
-    ⌘F); ⇧⌘U is only described, nothing that changes mail is tried. Starts by itself once
+  - `TutorialInteractor` (owned by the coordinator): two `Tutorial`s of `TutorialStep`s. The
+    tour explains MailDesk's controls; its end offers the shortcuts. The shortcuts tutorial has
+    each key pressed (each step waits for its `TutorialEvent`s, one a key, shown as chips ticked
+    off as they are pressed, in any order: the shown account's ⌘1–9; J, K and Return on the
+    Inbox in the sidebar; ⌘1 again (Return took the keyboard to the mail); ⌘L; J, K; X; ⇧J, ⇧K; ⇧⌘U (after the ticks it acts on); ⌘A; Esc; Return; Space, ⇧Space; ⌘F; ⌥⌘→, ⌥⌘←; the page
+    script's as it reports them done, `actionDone`, with `backward` for K, ⇧K, ⇧Space, ↑ and newer mail;
+    Gmail's own ↓ ↑ on a row are only told). It is laid out for what a new user has: one account (its
+    own number goes to the folders; switching needs another, so it is only mentioned), and the
+    Inbox, which it opens first (only Return on the Inbox counts: another folder may be empty).
+    What needs more says to skip the step without it (⌥⌘→ ⌥⌘← a second page, Space the
+    reading pane); ⇧⌘U changes mail, pressed again it turns it back. The tour starts by itself once
     (`tutorialSeen`), 5 s after the first account is added or after a launch with accounts (an
-    update from before the tutorial); Help › MailDesk Tutorial at any time; every step can skip
-    the rest. The launch's notification alerts wait until it is neither due nor shown
+    update from before the tutorial); Help › MailDesk Tour and Help › Keyboard Shortcuts
+    Tutorial at any time; every step can skip the rest. The launch's notification alerts wait until it is neither due nor shown
     (`untilOver`), so they don't cover it.
   - `UpdatesInteractor`: new versions. Off until the user agrees: asked once
     (`askedAboutUpdates`), a minute after there is an account and the tutorial is over; then
@@ -224,15 +233,30 @@ every account whose page has Gmail's menu in the sidebar, unfolded for the selec
 folder items carry their account). The view draws the selected account as a `DisclosureGroup`
 and keeps its own copy of what is unfolded, changed inside `withAnimation`: a sidebar `List`
 animates rows only that way (rows inserted into a flat list, or a custom disclosure style, jump),
-and an account folding away stays a group until it has folded. Rows added to a group already
+and an account folding away stays a group until it has folded, and every other group with it.
+Switching accounts folds one and then unfolds the other: done in one animation, a row of the one
+folding (its selected folder) stayed drawn over the other's rows. What follows a fold (the
+unfolding, groups back to rows) runs on a timer after it, not on the animation's completion,
+which isn't always called (an account was left folded, or without its disclosure triangle). Rows added to a group already
 unfolded jump too, and the folders first appear (the system ones) with the menu's status, its
 labels a moment later: a group unfolds once its folders have held still for 0.5 s (2 s at most). Selection changes count only
 from a click or key press (`byUser`), because the List moves its selection by itself when rows
-change. ⌘1–9 also puts the keyboard in the sidebar (`sidebarFocusRequests` → `@FocusState`), on
-the folder shown (the Inbox by default). There ↑ ↓ only move an outline (the view's `cursor`,
-kept apart from the selection: selecting loads each folder passed) and Return opens the row.
-Tab goes on to the page, on the mail list's first conversation on screen (Gmail's rows take
-focus; `focusMailList`), or just the page where no list is shown.
+change. ⌘1–9 to another account puts the keyboard on its mail list (`mailListFocusRequests`;
+the view calls `focusMailList` once the web view is in the window, a page still loading takes
+it when drawn); ⌘1–9 of the account shown puts it in the sidebar (`sidebarFocusRequests` →
+`@FocusState`), on the folder shown (the Inbox by default), with the keyboard's row on it (`cursorOnSelection`:
+it follows the selection, as the folders arrive after it, until an arrow moves it). There ↑ ↓
+(or J K, ⌃N ⌃P, read from the key's place with an input method that gives no Latin letter)
+only move that row (the view's `cursor`, kept apart from the selection: selecting loads each
+folder passed), Esc hides it and Return opens it (the folder selected, without one). It is filled like the selection, in its colour
+at 0.3, as a row background of the selection's size (inset 10 pt, 8 pt corners, measured on
+macOS 26; an overlay only gets the size of the row's content). A folder opened (a click or Return) takes the keyboard on to the page, on its list's
+first conversation once Gmail has drawn it (`openFolder`; Gmail's rows take focus). The
+highlight follows the location Gmail reports, seconds later on a slow page: the folder opened
+is highlighted until that location moves (`opening`), or the row would show nothing meanwhile. Tab is left
+to the list. ⌘L (Message menu, Go to Mail List) puts the keyboard in the list from anywhere
+(`focusMailList`): on the row it was on last if still listed, else Gmail's selected or the first
+ticked row, else the first on screen.
 
 ### Platform (`Sources/MailDeskPlatform/`)
 
@@ -282,8 +306,8 @@ focus; `focusMailList`), or just the page where no list is shown.
   update might (renamed classes and attributes, other languages, extra buttons, hidden copies).
 - **`GmailNavScript.swift`** and **`WebSession+GmailNav.swift`**: Gmail's left menu in the sidebar
   (pref `gmailMenuInSidebar`, on by default). `Scripts.gmailNav` runs at document start in
-  `WKContentWorld.gmailNav`, invisible to Gmail. The mail list's keys (⌘A, Esc, Space, ⇧↑ ⇧↓,
-  ⌘F, Tab) are `Scripts.gmailNavKeyboard` (`GmailNavKeyboardScript.swift`), put into that script
+  `WKContentWorld.gmailNav`, invisible to Gmail. The mail list's keys (⌘A, Esc, Return, J K,
+  Space, X, ⇧↑ ⇧↓, ⌘F, ⌘L) are `Scripts.gmailNavKeyboard` (`GmailNavKeyboardScript.swift`), put into that script
   where they stand (apart for length only; tests in `GmailNavKeyboardTests.swift`).
   - Nothing changes unless a probe confirms the layout. The menu column is found by structure, not
     class names: climb from the `#inbox`/`#sent`/`#drafts` links until the parent holds
@@ -298,7 +322,20 @@ focus; `focusMailList`), or just the page where no list is shown.
     column goes or loses the required links (skipped while the page is out of sight, run when it
     comes back).
   - `drawn`: rows of the mail list (`role="grid"`) or of a conversation (`role="list"`) on screen,
-    one frame later, for the loading cover.
+    one frame later, for the loading cover. Then, as after a folder opened from the sidebar, the
+    list's first conversation gets the keyboard, unless a field has it (after a reload Gmail
+    focuses an empty holder of its own: that doesn't count); the app makes the page first
+    responder unless the keyboard is elsewhere (the sidebar after ⌘1–9, a field). Gmail rows have no focus ring (`outline: none`): Gmail draws its focus only on
+    the row its own cursor is on, which its ↑ ↓ move from where it is (not from the focused
+    row). So the keyboard is put on a row (here, a folder opened, ⌘L) by sending Gmail ↑ ↓
+    until its cursor is there (`gmailCursorTo`; Gmail takes them synchronously), else by focus.
+    Gmail's cursor stays when the keyboard leaves (the sidebar, a field), so the row that has
+    the keyboard gets a 1 px outline of MailDesk's (2 px looked heavy) in the colour of Gmail's cursor bar
+    (`:focus-within`, which WebKit matches only while the page has the keyboard in an active
+    window): the user asked to tell real focus from Gmail's cursor. No other focus styles.
+    After ⌘L the keyboard ended on the row above Gmail's cursor (seen in the split layout,
+    likely the pane loading the conversation `gmailCursorTo`'s ↑ passed): the row the keyboard
+    was put on is held for 1.5 s (`held`), until any key or click.
   - Gmail's menu button (before the on-screen logo; a second logo link is off-screen) is hidden with
     the menu: `[data-ogmb]` in the early CSS, then the locator (`data-ogmb`, `aria-expanded`, its
     label, place).
@@ -333,8 +370,8 @@ focus; `focusMailList`), or just the page where no list is shown.
   - **⌘A** in the mail list selects every conversation on the page (as in Mail), by pressing
     Gmail's select-all checkbox (the locator's `selectAllBox`: above the list's scroll area,
     inside the Select popup button, labelled Select) until every row is ticked. In a
-    conversation (or the reading pane after a click there; a location change goes back to the
-    list) it selects the text of the message clicked last, else the newest: the largest block
+    conversation (or the reading pane after a click there; a location change, or the keyboard
+    on a row again, goes back to the list: beside it J K don't change the address) it selects the text of the message clicked last, else the newest: the largest block
     in the message without an `[email]` (the header), not the whole page. Typing in a field it
     is left alone. The page gets ⌘A before the Edit menu, so Select All runs whenever the
     script leaves it.
@@ -342,11 +379,27 @@ focus; `focusMailList`), or just the page where no list is shown.
     to Gmail while typing or while a menu or dialog of its is open (one on screen: Gmail keeps
     closed ones in the page). After ⌘A and Esc the keyboard goes back where it was, not to
     Gmail's Select button; why either left the list alone is logged (`selectAllBox: failed`).
-  - **Space** on a conversation in the list (the keyboard on its row: Tab from the sidebar or
-    Gmail's arrow keys) ticks or unticks it by the row's own checkbox, as Gmail's `x` does
+  - **Return** on a conversation in the list (the keyboard on its row) opens it, as a click on
+    its subject would (Gmail's own Enter does only with its keyboard shortcuts on): the row's
+    widest cell holding no control (checkbox, star, link, button) gets a mouse press, which
+    Gmail takes from a script (seen in the split layout, the conversation shown beside). `O`
+    does the same.
+  - Everything in the list also works without arrow keys (keyboards without them; the aim is
+    reading mail by keyboard alone), with Gmail's and Mail's keys, whether or not Gmail's
+    keyboard shortcuts are on (MailDesk takes them first, so Gmail's own don't act twice).
+    Letters are read from the character, or with an input method that gives none (Korean's)
+    from the key's place. **J / K** (and ⌃N / ⌃P) move to the next or previous conversation by
+    sending Gmail ↓ ↑ (its cursor and the conversation shown beside the list follow; with no
+    cursor yet its first key only shows it, so one more; ignored, the keyboard moves by
+    focus). **Space / ⇧Space** scroll the conversation shown beside the list a page, as in
+    Mail, the keyboard staying in the list: the scroll area around a conversation's messages
+    (a list of list items) that holds no mail list (seen on Gmail's split layout); without
+    one, Space is Gmail's. **⇧J / ⇧K** are ⇧↓ / ⇧↑.
+  - **X** on a conversation in the list (the keyboard on its row: a folder opened, ⌘L or
+    the arrow keys) ticks or unticks it by the row's own checkbox, as Gmail's `x` does
     (that one only with Gmail's keyboard shortcuts on); the keyboard stays on the row. A row
-    without exactly one checkbox is left alone. Elsewhere, and on the checkbox itself, Space
-    stays Gmail's. **⇧↑ / ⇧↓** there extend or shrink a run of ticked rows from the row they
+    without exactly one checkbox is left alone. Elsewhere, and on the checkbox itself, X
+    stays Gmail's. (It was Space until Space went to scrolling.) **⇧↑ / ⇧↓** there extend or shrink a run of ticked rows from the row they
     were first pressed on (its anchor, ticked by the first step), as in Mail: away from it they
     tick the next row, back toward it they untick the last one; the keyboard goes along, and
     another row focused starts a new run. Rows ticked outside the run are unticked, as Mail's
@@ -365,8 +418,12 @@ focus; `focusMailList`), or just the page where no list is shown.
   - **⇧⌘U** (Message menu, as in Mail): Gmail's "Mark as read" if it offers it (something
     selected or open is unread), else "Mark as unread" (the locator's `readButton`: Gmail's
     `act` 1/2 or the label, not a row's hover buttons).
-  - Navigation sets `location.hash`.
-  - **Actions that didn't work** (⌘A, Esc, Space or ⇧↑ ⇧↓ on a row, a page, ⇧⌘U, ⌘F, the reading pane) are posted as
+  - Navigation sets `location.hash`, except a sidebar folder (`openFolder`): on a page just
+    loaded Gmail ignores the address for Important (`#imp`) until it has been opened by its
+    menu link once (seen on two accounts). So the hidden menu's own link is clicked, Gmail's
+    "More" unfolded for a moment if the folder is folded there (its links aren't in the page
+    then; the menu isn't reported meanwhile) and folded again; the address is the fallback.
+  - **Actions that didn't work** (⌘A, Esc, Return, Space, X or ⇧↑ ⇧↓ on a row, a page, ⇧⌘U, ⌘F, the reading pane) are posted as
     `actionFailed` (action and reason, the script's own words) for the problem report. Only
     where something should have worked: ⇧⌘U with nothing ticked or open isn't one.
 - **`GmailSettingPage.swift`**: reads Gmail's "Desktop notifications": loads `#settings/general`
@@ -392,7 +449,7 @@ focus; `focusMailList`), or just the page where no list is shown.
   `CrashWatch`, maps a mouse's back/forward buttons over the page to `goBack`/`goForward`
   (WKWebView ignores them), takes ⌘F in the main window for Gmail's search, and Return for the
   tutorial tip's Next.
-  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order).
 - **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar`, `WebViewHost` (moves the
   selected account's long-lived web view in, never recreates it), and the toolbar (back/forward,
   problem report "!", notification setup "!", the list's range and ‹ ›, reading pane, Gmail settings, New Message). Without accounts the detail
@@ -404,7 +461,8 @@ focus; `focusMailList`), or just the page where no list is shown.
   work or MailDesk crashed last time; its popover lists what and offers Report… (the issue in
   the browser) or Dismiss. Help › Report a Problem… opens a report at any time.
 - **`TutorialView.swift`**: the tutorial's tour as popovers beside their controls
-  (`.tutorialTip`; Next or Return goes on, a click elsewhere leaves it open), the rest as a card over the bottom of the page
+  (`.tutorialTip`; Next or Return goes on, a click elsewhere leaves it open; Return is the blue
+  button, marked ⏎, on every step that waits for no keys, cards too), the rest as a card over the bottom of the page
   that takes no keys, so the shortcuts it asks for reach the window.
 - **`LoadingView.swift`**: the loading cover and its spinner in the icon's four colours.
 

@@ -59,6 +59,11 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 
 ### Reading and writing
 
+- **Mail by keyboard alone**, also on keyboards without arrow keys: move through folders and
+  conversations, open and scroll them, tick, select and search (see
+  [Keyboard shortcuts](#keyboard-shortcuts)). The conversation that has the keyboard is outlined.
+  Help › Keyboard Shortcuts Tutorial has you try each key; Help › MailDesk Tour shows the
+  controls.
 - **Reading pane control** in the toolbar: no split, right of the inbox or below it.
 - **Gmail settings** from the toolbar's gear button.
 - **New Message** (⌘N) opens in its own window (or in the main window, if you prefer).
@@ -77,13 +82,13 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 
 ## Keyboard shortcuts
 
-Help › MailDesk Tutorial walks through most of these.
+Help › Keyboard Shortcuts Tutorial walks through most of these (Help › MailDesk Tour shows the controls).
 
 **Accounts and window**
 
 | Keys | Action |
 | --- | --- |
-| ⌘1 – ⌘9 | Go to an account (in sidebar order); the keyboard moves to the sidebar |
+| ⌘1 – ⌘9 | Go to an account (in sidebar order); the keyboard goes to its mail list. The account shown's own number moves the keyboard to the sidebar |
 | ⌃Tab / ⌃⇧Tab | Next / previous account |
 | ⇧⌘N | Add Account |
 | ⌘N | New Message |
@@ -95,16 +100,20 @@ Help › MailDesk Tutorial walks through most of these.
 
 | Keys | Action |
 | --- | --- |
-| ↑ / ↓ | Move between folders without opening them |
-| Return | Open the folder outlined |
-| Tab | On to the mail list, on its first conversation |
+| ↑ / ↓ (or J / K, ⌃N / ⌃P) | Move between folders without opening them |
+| Return | Open the folder highlighted (without a highlight, the one selected); the keyboard goes on to its first conversation |
+| Esc | Hide the highlight |
 
 **Mail list**
 
 | Keys | Action |
 | --- | --- |
-| Space | Tick or untick the conversation the keyboard is on |
-| ⇧↓ / ⇧↑ | Tick the conversations below / above too (going back unticks them); others are unticked |
+| ⌘L | Go to the mail list (from anywhere), on the conversation selected before or the first |
+| J / K (or ↓ / ↑, ⌃N / ⌃P) | Next / previous conversation (the one beside the list follows) |
+| Return or O | Open the conversation the keyboard is on |
+| Space / ⇧Space | Scroll the conversation shown beside the list a page down / up |
+| X | Tick or untick the conversation the keyboard is on |
+| ⇧J / ⇧K (or ⇧↓ / ⇧↑) | Tick the conversations below / above too (going back unticks them); others are unticked |
 | ⇧⌘↓ / ⇧⌘↑ | The same, keeping the conversations ticked before |
 | ⌘A | Select every conversation on the page (in an open message: its text) |
 | Esc | Clear the selection |
@@ -112,7 +121,9 @@ Help › MailDesk Tutorial walks through most of these.
 | ⇧⌘U | Mark as read, or as unread |
 | ⌘F | Search mail, wherever the keyboard is |
 
-Gmail's own keyboard shortcuts (on in Gmail's settings) work too.
+Gmail's own keyboard shortcuts (on in Gmail's settings) work too; where they share a key with
+MailDesk's (J, K, O, X, Return), MailDesk's act, in the same way. The letter keys also work
+with an input method that types other letters (Korean, for example).
 
 ## Requirements
 
