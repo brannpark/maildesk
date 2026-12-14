@@ -799,25 +799,24 @@ struct FocusMailListTests {
     /// back, until the user presses a key or clicks.
     @Test func theRowItWentToIsKeptForAMoment() async throws {
         let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
-        #expect(try await focusList(page) == "ok")
         let active = "return document.activeElement.id"
+        try await page.run(userTurn + "document.getElementById('r3').focus(); document.activeElement.blur();")
+        #expect(try await focusSelected(page) == "ok")
         try await page.run("document.getElementById('r5').focus();")
-        #expect(try await page.run(active) as? String == "r1")
+        #expect(try await page.run(active) as? String == "r3")
         // A key of the user's ends it.
-        try await page.run(
-            """
-            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
-            document.getElementById('r5').focus();
-            """)
+        try await page.run(userTurn + "document.getElementById('r5').focus();")
         #expect(try await page.run(active) as? String == "r5")
         // As does time.
-        #expect(try await focusList(page) == "ok")
-        #expect(try await page.run(active) as? String == "r1")
-        // (The list drawn after the page loaded puts it on the first row once more, so this waits
-        // past that one's moment too.)
-        try await Task.sleep(for: .milliseconds(2200))
+        try await page.run("document.activeElement.blur();")
+        #expect(try await focusSelected(page) == "ok")
+        try await Task.sleep(for: .milliseconds(1700))
         try await page.run("document.getElementById('r2').focus();")
         #expect(try await page.run(active) as? String == "r2")
+        // Only after ⌘L: the list's first row, given the keyboard as the list is drawn, isn't held.
+        #expect(try await focusList(page) == "ok")
+        try await page.run("document.getElementById('r6').focus();")
+        #expect(try await page.run(active) as? String == "r6")
     }
 
     @Test func scrolledItIsTheFirstOneOnScreen() async throws {

@@ -334,8 +334,9 @@ ticked row, else the first on screen.
     (`:focus-within`, which WebKit matches only while the page has the keyboard in an active
     window): the user asked to tell real focus from Gmail's cursor. No other focus styles.
     After ⌘L the keyboard ended on the row above Gmail's cursor (seen in the split layout,
-    likely the pane loading the conversation `gmailCursorTo`'s ↑ passed): the row the keyboard
-    was put on is held for 1.5 s (`held`), until any key or click.
+    likely the pane loading the conversation `gmailCursorTo`'s ↑ passed): the row ⌘L put the
+    keyboard on is held for 1.5 s (`held`), until any key or click. Only after ⌘L: held after
+    the list was drawn too, a slow page (CI) took back a row the keyboard had moved from.
   - Gmail's menu button (before the on-screen logo; a second logo link is off-screen) is hidden with
     the menu: `[data-ogmb]` in the early CSS, then the locator (`data-ogmb`, `aria-expanded`, its
     label, place).

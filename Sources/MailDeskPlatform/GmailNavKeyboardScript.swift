@@ -22,7 +22,8 @@ extension Scripts {
 
         // MARK: The row the keyboard was put on
         //
-        // Kept for a moment after ⌘L or a folder opened (`focusMailList`): Gmail moved the
+        // Kept for a moment after ⌘L (`focusMailList(true)`, only it: kept after the list drawn,
+        // a slow page held a row the user had moved from meanwhile): Gmail moved the
         // keyboard to the row above afterwards, its cursor staying (seen after ⌘L, likely the
         // reading pane loading the conversation the ↑ of `gmailCursorTo` showed on the way).
         // Any key or click ends it; registered first, so before the keys below act.
@@ -523,7 +524,7 @@ extension Scripts {
           if (!gmailCursorTo(row)) row.focus({ preventScroll: !chosen });
           if (chosen) row.scrollIntoView({ block: 'nearest' });
           if (document.activeElement !== row) return 'no effect';
-          held = { row, until: performance.now() + HOLD_MS };
+          if (chosen) held = { row, until: performance.now() + HOLD_MS };
           return 'ok';
         }
         """#
