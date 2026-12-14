@@ -430,6 +430,15 @@ private func pressX(_ page: TestPage, before: String = "", repeated: Bool = fals
 @MainActor
 @Suite(.serialized, .oneFocusedPageAtATime)
 struct ToggleRowTests {
+    /// The page once its list is drawn: drawn, the list's first row takes the keyboard, which
+    /// on a slow machine (CI) came after the test had put it on another row.
+    private func drawnPage(_ html: String) async throws -> TestPage {
+        let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait { page.messages.of(type: "drawn").count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        return page
+    }
+
     private func failures(_ page: TestPage) -> [String] {
         page.messages.of(type: "actionFailed").map {
             "\($0["action"] as? String ?? "?"):\($0["reason"] as? String ?? "?")"
@@ -437,7 +446,7 @@ struct ToggleRowTests {
     }
 
     @Test func xTicksAndUnticksTheFocusedConversation() async throws {
-        let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
+        let page = try await drawnPage(tickableList())
         let ticked = try await pressX(page, before: "document.getElementById('r2').focus();")
         #expect(ticked.taken && ticked.ticked == ["r2"])
         // The keyboard stays on the row, so the next X unticks it.
@@ -452,16 +461,16 @@ struct ToggleRowTests {
     }
 
     @Test func heldDownItTogglesOnce() async throws {
-        let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
+        let page = try await drawnPage(tickableList())
         _ = try await pressX(page, before: "document.getElementById('r1').focus();")
         let held = try await pressX(page, repeated: true)
         #expect(held.taken && held.ticked == ["r1"])
     }
 
     @Test func elsewhereXIsGmails() async throws {
-        let page = try await TestPage(tickableList(), userScript: Scripts.gmailNav(enabled: false))
+        let page = try await drawnPage(tickableList())
         // Nothing focused, typing, or on the checkbox itself.
-        #expect(try await pressX(page).taken == false)
+        #expect(try await pressX(page, before: "document.activeElement.blur();").taken == false)
         #expect(try await pressX(page, before: "document.getElementById('search').focus();").taken == false)
         let onBox = try await pressX(page, before: "document.querySelector('#r1 [role=checkbox]').focus();")
         #expect(!onBox.taken && onBox.ticked.isEmpty)
