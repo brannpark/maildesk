@@ -255,6 +255,8 @@ struct AccountSidebar: View {
     /// How groups fold and unfold; `foldTime` is a little longer than it takes.
     private static let fold = Animation.easeInOut(duration: 0.25)
     private static let foldTime: TimeInterval = 0.3
+    /// Switching accounts: from the fold, done at once, to the unfolding (a frame or so apart).
+    private static let switchPause: TimeInterval = 0.05
 
     var body: some View {
         let groups = model.groups
@@ -393,18 +395,30 @@ struct AccountSidebar: View {
         // One account folding while another unfolds (switching accounts) left a row of the one
         // folding drawn over the other's, its selected folder, for good: rows removed and
         // inserted in one animation. So the fold goes first and the other unfolds after it.
+        // Switching, the fold isn't animated: waiting for it before the unfolding felt slow
+        // (⌘1–9 several times in a row), so the one goes at once and the other unfolds a
+        // moment later, in an update of its own.
         let later = expanded.subtracting(target).isEmpty ? [] : target.subtracting(expanded)
         target.subtract(later)
-        grouped.formUnion(foldable.subtracting(later))
-        withAnimation(Self.fold) {
-            expanded = target
+        if !later.isEmpty {
+            var instant = Transaction()
+            instant.disablesAnimations = true
+            withTransaction(instant) {
+                expanded = target
+                grouped = foldable.subtracting(later).union(expanded)
+            }
+        } else {
+            grouped.formUnion(foldable)
+            withAnimation(Self.fold) {
+                expanded = target
+            }
         }
         // Once nothing moves any more: groups folded away become plain rows again (a change to
         // the list's structure, which mid-animation also left rows drawn over each other), and
         // what waited unfolds. A timer, not the animation's completion: that one isn't called
         // every time, and an account was then left folded, or without its disclosure triangle.
         recheck?.cancel()
-        let pause = max(wait, Self.foldTime)
+        let pause = max(wait, later.isEmpty ? Self.foldTime : Self.switchPause)
         let again = wait > 0 || !later.isEmpty
         recheck = Task { @MainActor in
             try? await Task.sleep(for: .seconds(pause))

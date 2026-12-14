@@ -235,7 +235,8 @@ and keeps its own copy of what is unfolded, changed inside `withAnimation`: a si
 animates rows only that way (rows inserted into a flat list, or a custom disclosure style, jump),
 and an account folding away stays a group until it has folded, and every other group with it.
 Switching accounts folds one and then unfolds the other: done in one animation, a row of the one
-folding (its selected folder) stayed drawn over the other's rows. What follows a fold (the
+folding (its selected folder) stayed drawn over the other's rows. The fold is then done at once,
+not animated (waiting for it made ⌘1–9 feel slow), and the unfolding follows 0.05 s later. What follows a fold (the
 unfolding, groups back to rows) runs on a timer after it, not on the animation's completion,
 which isn't always called (an account was left folded, or without its disclosure triangle). Rows added to a group already
 unfolded jump too, and the folders first appear (the system ones) with the menu's status, its
