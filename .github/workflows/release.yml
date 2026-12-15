@@ -1,100 +1,51 @@
-name: Build and Test
+name: Release
 
-# Every push to main lints (swift-format, SwiftLint), runs the tests (with the coverage check),
-# builds the app and checks the bundle and disk image; the README's badge shows the latest result on main. Pushing a tag such
-# as v0.1 does the same, then publishes a GitHub release with MailDesk.dmg; the tag has to match
-# CFBundleShortVersionString in Resources/Info.plist. Running it by hand (Actions → Build and
-# Test → Run workflow) only builds and checks, and attaches the dmg to the run.
+# Pushing a version tag (vX.Y.Z, matching CFBundleShortVersionString in Resources/Info.plist)
+# runs the checks of Build and Test, then publishes a GitHub release with MailDesk.dmg.
 on:
   push:
-    branches: [main]
-    tags: ['v*']
-  workflow_dispatch:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: write
 
-# A newer push to main makes an older run moot; a release always finishes.
+# A newer tag pushed cancels a release still being checked: only the latest is published.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: release
+  cancel-in-progress: true
 
 jobs:
-  # swift-format (the runner's Xcode) and SwiftLint, pinned to the version the code was checked with.
-  lint:
-    name: Lint
-    runs-on: macos-26
-    env:
-      SWIFTLINT_VERSION: 0.63.3
-      SWIFTLINT_SHA256: fb045e85e7cb3374f42a4840b6b85a0106302afa69035c0c6f29af4a44c810b6
+  # Before the long checks: a tag that doesn't match the app's version can't be released.
+  version:
+    name: Tag matches the app version
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - name: SwiftLint
+      - name: Compare
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
-            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
-          echo "$SWIFTLINT_SHA256  $RUNNER_TEMP/swiftlint.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
-          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
-
-      - name: Lint
-        run: ./Scripts/lint.sh
-
-  test:
-    name: Test
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-
-      # Unit tests of every layer, the page scripts in a WKWebView, and 100 % coverage of DI,
-      # Domain, Data and Presentation.
-      - name: Test
-        run: ./Scripts/coverage.sh
-
-  # The app and its dmg, checked; then attached to a manual run, or published for a tag.
-  package:
-    name: Package
-    needs: [lint, test]
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Tag matches the app version
-        if: github.ref_type == 'tag'
-        run: |
-          plist_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          plist_version=$(python3 -c 'import plistlib; print(plistlib.load(open("Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
           if [ "v$plist_version" != "$GITHUB_REF_NAME" ]; then
             echo "Tag $GITHUB_REF_NAME does not match Info.plist version $plist_version" >&2
             exit 1
           fi
 
-      - name: Build
-        run: ./build-app.sh
+  checks:
+    needs: version
+    uses: ./.github/workflows/checks.yml
 
-      - name: Disk image
-        run: ./Scripts/make-dmg.sh
-
-      - name: Check the bundle and disk image
-        run: |
-          codesign --verify --deep --strict build/MailDesk.app
-          test "$(lipo -archs build/MailDesk.app/Contents/MacOS/MailDesk)" = arm64
-          hdiutil verify -quiet MailDesk.dmg
-          mount=$(mktemp -d)
-          hdiutil attach -nobrowse -readonly -mountpoint "$mount" MailDesk.dmg
-          codesign --verify --deep --strict "$mount/MailDesk.app"
-          test "$(readlink "$mount/Applications")" = /Applications
-          hdiutil detach "$mount"
-
-      - name: Keep the dmg (manual run)
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v7
+  publish:
+    name: Publish
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
         with:
           name: MailDesk
-          path: MailDesk.dmg
 
-      - name: Publish (tag)
-        if: github.ref_type == 'tag'
+      - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" MailDesk.dmg --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes
+        run: |
+          gh release create "$GITHUB_REF_NAME" MailDesk.dmg --repo "$GITHUB_REPOSITORY" \
+            --title "MailDesk ${GITHUB_REF_NAME#v}" --generate-notes

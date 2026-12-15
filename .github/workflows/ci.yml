@@ -1,0 +1,22 @@
+name: Build and Test
+
+# Every push to main lints (swift-format, SwiftLint), runs the tests (with the coverage check),
+# builds the app and checks the bundle and disk image; the README's badge shows the latest
+# result on main. Running it by hand (Actions → Build and Test → Run workflow) does the same
+# for the branch chosen; the dmg is attached to every run. Releases are Release (release.yml).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes an older run moot: it is cancelled.
+concurrency:
+  group: build-and-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml

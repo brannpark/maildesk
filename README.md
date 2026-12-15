@@ -1,6 +1,6 @@
 # MailDesk for Gmail
 
-[![Build and Test](https://github.com/brannpark/maildesk/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/brannpark/maildesk/actions/workflows/release.yml)
+[![Build and Test](https://github.com/brannpark/maildesk/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/brannpark/maildesk/actions/workflows/ci.yml)
 
 A Mac app for people who live in Gmail with more than one account.
 

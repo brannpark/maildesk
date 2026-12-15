@@ -68,16 +68,24 @@ without a visible cursor).
 
 ## Release
 
-`.github/workflows/release.yml` ("Build and Test") runs on every push to main, on tags `v*` and
-by hand. Its `lint` job runs `Scripts/lint.sh` (SwiftLint pinned by version and checksum) and
-its `test` job `Scripts/coverage.sh`; then `package` builds, makes the dmg and
-checks signature, architecture and dmg; the README's badge shows main's latest run (a badge counts the default
-branch only, hence the main trigger). On a tag it fails unless the tag is `v` +
-`CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first, by
-hand: PlistBuddy rewrites the whole file and drops its comment),
-then runs `gh release create` with `MailDesk.dmg` (the only download). Run by hand
-(`workflow_dispatch`) it attaches the dmg to the run. README links
-`releases/latest/download/MailDesk.dmg`, so keep that file name.
+Three workflows in `.github/workflows/`:
+
+- `checks.yml` ("Checks", called only, `workflow_call`): `lint` runs `Scripts/lint.sh` (SwiftLint
+  pinned by version and checksum), `test` `Scripts/coverage.sh`; then `package` builds, makes the
+  dmg, checks signature, architecture and dmg, and keeps `MailDesk.dmg` as the run's artifact.
+- `ci.yml` ("Build and Test"): every push to main, and by hand (`workflow_dispatch`); runs the
+  checks. A newer push cancels the run still going for that branch. The README's badge shows
+  main's latest run (a badge counts the default branch only, hence the main trigger).
+- `release.yml` ("Release"): a pushed tag `vX.Y.Z`. First it fails unless the tag is `v` +
+  `CFBundleShortVersionString` from Resources/Info.plist (bump that and `CFBundleVersion` first,
+  by hand: PlistBuddy rewrites the whole file and drops its comment); then the checks, then
+  `gh release create` with the checks' `MailDesk.dmg` (the only download). A newer tag pushed
+  cancels a release still running. The notes are GitHub's generated ones: replace them with
+  `gh release edit vX.Y.Z --notes-file …`.
+
+README links `releases/latest/download/MailDesk.dmg`, so keep that file name. The macOS runners
+are sometimes slow to come: a job that never got one ends cancelled with no steps; rerun it
+(`gh run rerun <id> --failed`).
 
 The dmg (`Scripts/make-dmg.sh`, layout in `Scripts/dmg-settings.py`) is made by dmgbuild, pinned,
 in a venv under build/: its window layout lives in the image's .DS_Store, and making that

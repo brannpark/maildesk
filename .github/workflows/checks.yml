@@ -1,0 +1,74 @@
+name: Checks
+
+# Lint, tests and the app with its dmg, checked. Called by Build and Test (main) and by Release
+# (a version tag); the dmg is kept as the run's artifact for Release to publish.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  # swift-format (the runner's Xcode) and SwiftLint, pinned to the version the code was checked with.
+  lint:
+    name: Lint
+    runs-on: macos-26
+    env:
+      SWIFTLINT_VERSION: 0.63.3
+      SWIFTLINT_SHA256: fb045e85e7cb3374f42a4840b6b85a0106302afa69035c0c6f29af4a44c810b6
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: SwiftLint
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/swiftlint.zip" \
+            "https://github.com/realm/SwiftLint/releases/download/$SWIFTLINT_VERSION/portable_swiftlint.zip"
+          echo "$SWIFTLINT_SHA256  $RUNNER_TEMP/swiftlint.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/swiftlint.zip" -d "$RUNNER_TEMP/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
+
+      - name: Lint
+        run: ./Scripts/lint.sh
+
+  test:
+    name: Test
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+
+      # Unit tests of every layer, the page scripts in a WKWebView, and 100 % coverage of DI,
+      # Domain, Data and Presentation.
+      - name: Test
+        run: ./Scripts/coverage.sh
+
+  # The app and its dmg, checked, and kept with the run.
+  package:
+    name: Package
+    needs: [lint, test]
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        run: ./build-app.sh
+
+      - name: Disk image
+        run: ./Scripts/make-dmg.sh
+
+      - name: Check the bundle and disk image
+        run: |
+          codesign --verify --deep --strict build/MailDesk.app
+          test "$(lipo -archs build/MailDesk.app/Contents/MacOS/MailDesk)" = arm64
+          hdiutil verify -quiet MailDesk.dmg
+          mount=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" MailDesk.dmg
+          codesign --verify --deep --strict "$mount/MailDesk.app"
+          test "$(readlink "$mount/Applications")" = /Applications
+          hdiutil detach "$mount"
+
+      - name: Keep the dmg
+        uses: actions/upload-artifact@v7
+        with:
+          name: MailDesk
+          path: MailDesk.dmg
+          retention-days: 7
