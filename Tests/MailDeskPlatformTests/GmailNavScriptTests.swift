@@ -439,7 +439,15 @@ struct ListPagerTests {
         try await page.run(#"document.querySelector('[data-maildesk-pager="older"]').click()"#)
         #expect(
             try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann/p3" })
+        // The list redrawn for page 3 and its buttons put back: on a slow machine (CI) the old
+        // ones were still there, and a turn just made takes no other for a moment.
+        #expect(
+            try await page.wait(3) {
+                try await page.run("return document.body.dataset.routed") as? String
+                    == "#search/from%3Aann/p2 #search/from%3Aann/p3 "
+            })
         #expect(try await page.wait(3) { try await moreButtons(page) == ["newer", "older"] })
+        try await Task.sleep(for: .milliseconds(300))
         try await page.run(#"document.querySelector('[data-maildesk-pager="newer"]').click()"#)
         #expect(
             try await page.wait(3) { try await page.run("return location.hash") as? String == "#search/from%3Aann/p2" })
