@@ -481,10 +481,13 @@ extension Scripts {
                 // As after a folder opened from the sidebar, the keyboard starts on the list's
                 // first conversation, unless the user is typing somewhere already. Not only when
                 // nothing is focused: a reload finds Gmail's own empty focus holder (a div with
-                // tabindex 0, outside the list) focused.
+                // tabindex 0, outside the list) focused. Nor when the keyboard is on a row of the
+                // list already: on a slow page the user (or a click) got there first, and was
+                // taken back to the first row (seen on CI, where the tests had moved it).
                 const active = document.activeElement;
                 const typing = active && active.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
-                if (!typing) focusMailList(false);
+                const onRow = active && active.closest('[role="main"] [role="grid"] [role="row"], [role="main"] [role="grid"] tr');
+                if (!typing && !onRow) focusMailList(false);
                 post({ type: 'drawn' });
               };
               requestAnimationFrame(() => setTimeout(done, 0));

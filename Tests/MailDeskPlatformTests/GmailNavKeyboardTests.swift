@@ -806,6 +806,16 @@ struct FocusMailListTests {
 
     /// Gmail moved the keyboard to the row above a moment after ⌘L: for a moment it is put
     /// back, until the user presses a key or clicks.
+    /// The list drawn takes the keyboard to its first row, unless it is on a row already: on
+    /// a slow page the user got there first.
+    @Test func aRowReachedBeforeTheListIsDrawnKeepsTheKeyboard() async throws {
+        let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
+        try await page.run("document.getElementById('r3').focus();")
+        #expect(try await page.wait { page.messages.of(type: "drawn").count == 1 })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(try await page.run("return document.activeElement.id") as? String == "r3")
+    }
+
     @Test func theRowItWentToIsKeptForAMoment() async throws {
         let page = try await TestPage(list, userScript: Scripts.gmailNav(enabled: false))
         let active = "return document.activeElement.id"

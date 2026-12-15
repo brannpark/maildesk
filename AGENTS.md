@@ -336,7 +336,8 @@ ticked row, else the first on screen.
     comes back).
   - `drawn`: rows of the mail list (`role="grid"`) or of a conversation (`role="list"`) on screen,
     one frame later, for the loading cover. Then, as after a folder opened from the sidebar, the
-    list's first conversation gets the keyboard, unless a field has it (after a reload Gmail
+    list's first conversation gets the keyboard, unless a field or a row of the list has it
+    (on a slow page the user got there first; after a reload Gmail
     focuses an empty holder of its own: that doesn't count); the app makes the page first
     responder unless the keyboard is elsewhere (the sidebar after ⌘1–9, a field). Gmail rows have no focus ring (`outline: none`): Gmail draws its focus only on
     the row its own cursor is on, which its ↑ ↓ move from where it is (not from the focused
