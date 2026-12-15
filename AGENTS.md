@@ -226,8 +226,11 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   `actionFailed`, and the fingerprints' plist/JSON form.
 - `CrashDiagnostics.swift`: MetricKit's crash diagnostics JSON → `CrashSummary` (exception and
   signal names, termination reason, the crashed thread's frames as "binary + offset").
-- `GitHubReleases.swift`: the update check's one request (api.github.com's latest release, no
-  cookies); only a 200 from api.github.com, a published release's `tag_name`, is read.
+- `GitHubReleases.swift`: the update check's request (api.github.com's latest release, no
+  cookies); only a 200 from api.github.com, a published release's `tag_name`, is read. Refused
+  (the API allows 60 requests an hour per address without an account, spent by others behind
+  an office's shared address: 403), github.com's `/releases/latest` is asked instead and its
+  redirect's Location read (`/releases/tag/<tag>` of this repository only; redirects refused).
 - `UnreadFeedClient.swift`: the feed request with that store's mail.google.com cookies attached by
   hand (no header injection), through `HTTPFetching`; only a 200 from mail.google.com counts.
   `ClientIdentity.userAgent`: Safari's (Google sign-in refuses WKWebView's).

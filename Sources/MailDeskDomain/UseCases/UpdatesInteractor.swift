@@ -75,6 +75,7 @@ public final class UpdatesInteractor {
             return
         }
         guard current < latest else {
+            log.note("Update check: \(latest) is the latest (this is \(current))")
             if byUser { dialogs.tellUpToDate(version: current.description) }
             return
         }
