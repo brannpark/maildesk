@@ -160,6 +160,28 @@ struct MainWindowViewModelTests {
         watch.cancel()
     }
 
+    @Test func theFirstScreenHasCommandZero() {
+        let (model, world) = make()
+        #expect(model.screenMenu.isEmpty)
+        world.coordinator.screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
+        world.coordinator.screens.add(Screen(id: "more", title: "More", systemImage: "star"))
+        #expect(
+            model.screenMenu == [
+                ScreenMenuItem(id: "plan", title: "Plan", shortcut: "0"),
+                ScreenMenuItem(id: "more", title: "More", shortcut: nil),
+            ])
+        model.showScreen("more")
+        #expect(model.shownScreen?.id == "more")
+    }
+
+    @Test func withoutAccountsNoScreenIsShown() {
+        let world = World()
+        let model = MainWindowViewModel(coordinator: world.coordinator)
+        world.coordinator.screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
+        model.showScreen("plan")
+        #expect(model.shownScreen == nil)
+    }
+
     @Test(arguments: [-1, 3, 9, Int.min, Int.max])
     func selectOutsideTheListChangesNothing(index: Int) {
         let (model, world) = make(last: b)

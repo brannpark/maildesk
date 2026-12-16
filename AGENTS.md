@@ -484,7 +484,7 @@ ticked row, else the first on screen.
   `CrashWatch`, maps a mouse's back/forward buttons over the page to `goBack`/`goForward`
   (WKWebView ignores them), takes ⌘F in the main window for Gmail's search, and Return for the
   tutorial tip's Next.
-  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘1–9 (sidebar order); all but ⌘1–9 as
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘0 (a plugin's screen), ⌘1–9 (sidebar order); all but ⌘0–9 as
   `ShortcutsInteractor` has them (`ShortcutKeys.swift`: `KeyCombo` ↔ SwiftUI and `NSEvent`, the
   Shortcuts tab, which records a key with a local key monitor: Esc cancels, Delete removes).
   The ⌘F monitor follows Search Mail's key. Settings is a `TabView`: General and Shortcuts.
@@ -516,7 +516,8 @@ names a Pro feature. The extension points are generic:
   add views. `MailDeskLaunch.plugins` is set in the executable's `App.init`, before
   `MailDeskScenes` builds `AppServices`.
 - `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
-  Gmail, with a sidebar row above the accounts (`SidebarItem.screen`). Choosing an account, a
+  Gmail, with a sidebar row above the accounts (`SidebarItem.screen`), and in the Account
+  menu above them, the first with ⌘0 (`screenMenu`; reserved for it in `ShortcutRules`). Choosing an account, a
   folder, ⌘1–9, ⌘L or Go to Inbox shows the mail again; the account shown, clicked, comes back
   as it was. The toolbar keeps only what isn't Gmail's.
 - `ScheduledNotices` (Domain port, `UserNotificationCenter`): notifications macOS shows at a

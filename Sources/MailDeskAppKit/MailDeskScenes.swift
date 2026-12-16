@@ -240,6 +240,16 @@ struct MenuCommands: Commands {
             Button("Previous Account") { model.selectPrevious() }
                 .shortcut(shortcuts.combo(for: .previousAccount))
             Divider()
+            // The extensions' screens, above the accounts as in the sidebar: ⌘0 for the first.
+            ForEach(model.screenMenu) { item in
+                let button = Button(item.title) { model.showScreen(item.id) }
+                if let shortcut = item.shortcut {
+                    button.keyboardShortcut(KeyEquivalent(shortcut))
+                } else {
+                    button
+                }
+            }
+            .disabled(!model.hasAccounts)
             // ⌘1…⌘9 for the first nine, in sidebar order; the rest are listed without a key.
             ForEach(model.accountMenu) { item in
                 let button = Button(item.title) { model.select(index: item.index) }

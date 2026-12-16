@@ -58,6 +58,20 @@ public final class MainWindowViewModel: ObservableObject {
         }
     }
 
+    /// The extensions' screens in the Account menu, above the accounts as in the sidebar: ⌘0
+    /// for the first, as ⌘1–9 go on down the accounts.
+    public var screenMenu: [ScreenMenuItem] {
+        coordinator.screens.all.enumerated().map { index, screen in
+            ScreenMenuItem(id: screen.id, title: screen.title, shortcut: index == 0 ? "0" : nil)
+        }
+    }
+
+    /// An extension's screen from the menu (without accounts the welcome screen stays).
+    public func showScreen(_ id: String) {
+        guard hasAccounts else { return }
+        coordinator.screens.show(id)
+    }
+
     /// Goes up each time the keyboard should move to the sidebar (⌘1–9 of the account shown), so
     /// the arrow keys walk its folders from the one on screen (the Inbox by default).
     @Published public private(set) var sidebarFocusRequests = 0
@@ -130,6 +144,13 @@ public final class MainWindowViewModel: ObservableObject {
     public func removeSelected() {
         if let id = accounts.selectedID { coordinator.confirmRemove(id) }
     }
+}
+
+public struct ScreenMenuItem: Identifiable, Equatable {
+    public let id: String
+    public let title: String
+    /// ⌘ plus this digit: the first screen's 0.
+    public let shortcut: Character?
 }
 
 public struct AccountMenuItem: Identifiable, Equatable {
