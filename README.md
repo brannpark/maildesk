@@ -144,6 +144,38 @@ MailDesk is signed locally but not notarized by Apple, so macOS asks this once.
 
 On first launch MailDesk asks to send notifications; allow it to hear about new mail.
 
+## Use MailDesk instead of Mail
+
+MailDesk works fine beside Mail or another email app. If you'd rather have MailDesk be your only
+email app, so that new mail isn't announced twice and email links open in Gmail:
+
+1. **Make MailDesk the default email app**: MailDesk › Settings › General › Make MailDesk the
+   Default Email App. Email links (`mailto:`) then open a new Gmail message in MailDesk.
+2. **Stop Mail from getting your Gmail**: System Settings › Internet Accounts, choose each Google
+   account and turn off **Mail** (leave Contacts and Calendars on if you use them). Accounts added
+   in Mail itself are under Mail › Settings › Accounts: turn off **Enable this account** or remove
+   the account. Your mail stays in Gmail; only Mail's copy on this Mac goes.
+3. **Stop Mail's notifications and badge**: System Settings › Notifications › Mail, turn off
+   **Allow notifications**. Remove Mail from the Dock (right-click › Options › Remove from Dock)
+   and from System Settings › General › Login Items & Extensions if it's there. Mail comes with
+   macOS and can't be deleted, but it does nothing while it isn't open.
+4. **Another email app** (Outlook, Spark and the like): remove the Gmail accounts from it, or turn
+   off its notifications, and take it out of Login Items.
+5. **Let MailDesk tell you about new mail**:
+   - Allow MailDesk's notifications.
+   - Turn on Desktop notifications in each account's Gmail settings. Until both are on, a yellow
+     **!** in MailDesk's toolbar says what's missing.
+   - Add MailDesk to System Settings › General › Login Items & Extensions › Open at Login.
+   - MailDesk notifies only while it's running: hide it (⌘H) rather than quitting it.
+
+Worth knowing before you switch:
+
+- Mail isn't kept on your Mac: without a connection there is nothing to read, and Spotlight
+  doesn't find your mail. Search in Gmail (⌘F) instead.
+- The Share menu's **Mail** item belongs to Mail and still opens it. To send a file, attach it to
+  a new message in MailDesk (⌘N).
+- To go back, turn **Mail** on again in Internet Accounts; Mail downloads your mail again.
+
 ## Privacy and security
 
 - MailDesk talks only to Google: the Gmail and Google sign-in pages you see, and Gmail's unread
