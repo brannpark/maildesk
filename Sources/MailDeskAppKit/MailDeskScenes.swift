@@ -15,15 +15,31 @@ final class AppServices {
     let windowModels: WindowModels
     let settings: SettingsViewModel
     let shortcuts: ShortcutsViewModel
+    let plugins: [MailDeskPlugin]
+    /// The plugins' screens' views, by `Screen.id`.
+    let screenViews: [String: AnyView]
+    let settingsTabs: [PluginSettingsTab]
 
     private init() {
         do {
-            container = try CompositionRoot.makeContainer()
+            plugins = MailDeskLaunch.plugins
+            container = try CompositionRoot.makeContainer(plugins: plugins)
             coordinator = try container.resolve()
+            var views: [String: AnyView] = [:]
+            var tabs: [PluginSettingsTab] = []
+            for plugin in plugins {
+                for screen in try plugin.screens(container) {
+                    coordinator.screens.add(screen.screen)
+                    views[screen.screen.id] = screen.view
+                }
+                tabs += try plugin.settingsTabs(container)
+            }
+            screenViews = views
+            settingsTabs = tabs
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
                 readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
-                problems: try container.resolve(), tutorial: try container.resolve())
+                problems: try container.resolve(), tutorial: try container.resolve(), screenViews: views)
             settings = try container.resolve()
             shortcuts = try container.resolve()
         } catch {
@@ -33,12 +49,14 @@ final class AppServices {
     }
 }
 
-@main
-struct MailDeskApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+/// The app's scenes; the executable's `App` (MailDesk's, or MailDesk Pro's with its plugins)
+/// shows them, with `MailDeskAppDelegate` as its delegate.
+public struct MailDeskScenes: Scene {
     private let services = AppServices.shared
 
-    var body: some Scene {
+    public init() {}
+
+    public var body: some Scene {
         Window("MailDesk", id: "main") {
             ContentView(models: services.windowModels)
                 .modifier(GmailThemedWindow(model: services.windowModels.window))
@@ -58,24 +76,32 @@ struct MailDeskApp: App {
                     .tabItem { Label("General", systemImage: "gearshape") }
                 ShortcutsSettingsView(model: services.shortcuts)
                     .tabItem { Label("Shortcuts", systemImage: "keyboard") }
+                ForEach(services.settingsTabs) { tab in
+                    tab.view.tabItem { Label(tab.title, systemImage: tab.systemImage) }
+                }
             }
         }
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationWillFinishLaunching(_ notification: Notification) {
+public final class MailDeskAppDelegate: NSObject, NSApplicationDelegate {
+    public func applicationWillFinishLaunching(_ notification: Notification) {
         // Other apps hand over mailto: links as a "get URL" Apple Event.
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(openURL(_:reply:)),
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
     }
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    public func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
             AppServices.shared.coordinator.start()
             (try? AppServices.shared.container.resolve(UpdatesInteractor.self))?.start()
             (try? AppServices.shared.container.resolve(CrashWatch.self))?.start()
+            for plugin in AppServices.shared.plugins {
+                do { try plugin.start(AppServices.shared.container) } catch {
+                    fatalError("A plugin could not start: \(error)")
+                }
+            }
         }
         installMouseHistoryButtons()
         installSearchShortcut()
@@ -94,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Back from System Settings: whether notifications are allowed now.
-    func applicationDidBecomeActive(_ notification: Notification) {
+    public func applicationDidBecomeActive(_ notification: Notification) {
         MainActor.assumeIsolated {
             Task { await AppServices.shared.coordinator.appBecameActive() }
         }

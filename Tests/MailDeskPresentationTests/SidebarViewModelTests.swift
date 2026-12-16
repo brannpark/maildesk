@@ -300,6 +300,32 @@ struct SidebarViewModelTests {
         #expect(world.accounts.selectedID == a)
     }
 
+    @Test func aPluginsScreenRowShowsItsScreen() {
+        let (model, world, page) = withFolders(current: "#starred")
+        #expect(model.screens.isEmpty)
+        world.coordinator.screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
+        #expect(model.screens.map(\.id) == ["plan"])
+        model.select(.screen("plan"), byUser: false)
+        #expect(world.coordinator.screens.shownID == nil)
+        model.select(.screen("plan"), byUser: true)
+        #expect(world.coordinator.screens.shownID == "plan" && model.selection == .screen("plan"))
+        // The account shown, clicked: its page back as it was, not its inbox.
+        let calls = page.calls
+        model.select(.account(a), byUser: true)
+        #expect(world.coordinator.screens.shownID == nil && page.calls == calls)
+        // Without a screen shown, the account clicked goes to its inbox as before.
+        model.select(.account(a), byUser: true)
+        #expect(page.calls.last == .openMailbox("#inbox"))
+        // A folder: the page back, at the folder.
+        model.select(.screen("plan"), byUser: true)
+        model.select(.mailbox(a, "#trash"), byUser: true)
+        #expect(world.coordinator.screens.shownID == nil && page.calls.last == .openFolder("#trash"))
+        // Another account.
+        model.select(.screen("plan"), byUser: true)
+        model.select(.account(b), byUser: true)
+        #expect(world.coordinator.screens.shownID == nil && world.accounts.selectedID == b)
+    }
+
     @Test func clickingAFolderOpensItsLink() {
         let (model, _, page) = withFolders([item("#label/My Label", hash: "#label/My+Label")])
         model.select(.mailbox(a, "#label/My Label"), byUser: true)

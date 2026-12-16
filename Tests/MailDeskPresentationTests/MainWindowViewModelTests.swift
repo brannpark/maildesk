@@ -140,6 +140,26 @@ struct MainWindowViewModelTests {
         #expect(model.mailListFocusRequests == 2 && model.sidebarFocusRequests == 1)
     }
 
+    @Test func aPluginsScreenTakesTheDetailUntilMailIsAskedFor() {
+        let (model, world) = make()
+        let screens = world.coordinator.screens
+        screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
+        var changes = 0
+        let watch = model.objectWillChange.sink { changes += 1 }
+        screens.show("plan")
+        #expect(model.shownScreen?.id == "plan" && model.title == "Plan" && changes == 1)
+        // ⌘1 of the account shown: its mail back, the keyboard on it.
+        model.select(index: 0)
+        #expect(model.shownScreen == nil && model.mailListFocusRequests == 1 && model.sidebarFocusRequests == 0)
+        screens.show("plan")
+        model.goToInbox()
+        #expect(model.shownScreen == nil)
+        screens.show("plan")
+        model.focusMailList()
+        #expect(model.shownScreen == nil)
+        watch.cancel()
+    }
+
     @Test(arguments: [-1, 3, 9, Int.min, Int.max])
     func selectOutsideTheListChangesNothing(index: Int) {
         let (model, world) = make(last: b)

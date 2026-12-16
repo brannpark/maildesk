@@ -19,7 +19,14 @@ public final class MainWindowViewModel: ObservableObject {
             .store(in: &subscriptions)
         coordinator.pages.pagesChanged.sink { [weak self] in self?.objectWillChange.send() }
             .store(in: &subscriptions)
+        coordinator.screens.$shownID.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
     }
+
+    /// The extension's screen the detail shows instead of the selected account's Gmail.
+    public var shownScreen: Screen? { coordinator.screens.shown }
+    private var showsScreen: Bool { shownScreen != nil }
 
     private var accounts: AccountsInteractor { coordinator.accounts }
 
@@ -32,6 +39,7 @@ public final class MainWindowViewModel: ObservableObject {
     /// The selected account's name; "MailDesk" without one, or while a new account's address is
     /// still on its way (its name would be "New Account").
     public var title: String {
+        if let screen = shownScreen { return screen.title }
         guard let account = accounts.selectedAccount, !accounts.awaitingAddress.contains(account.id) else {
             return "MailDesk"
         }
@@ -74,7 +82,10 @@ public final class MainWindowViewModel: ObservableObject {
     public func reload() { selectedPage?.reload() }
     public func goBack() { selectedPage?.goBack() }
     public func goForward() { selectedPage?.goForward() }
-    public func goToInbox() { selectedPage?.load(GmailLinks.inbox) }
+    public func goToInbox() {
+        coordinator.screens.hide()
+        selectedPage?.load(GmailLinks.inbox)
+    }
     public func toggleRead() { selectedPage?.toggleRead() }
     public func focusSearch() {
         guard let page = selectedPage else { return }
@@ -83,6 +94,7 @@ public final class MainWindowViewModel: ObservableObject {
     }
     /// ⌘L: the keyboard goes to the mail list, on the conversation selected before or its first.
     public func focusMailList() {
+        coordinator.screens.hide()
         guard let page = selectedPage else { return }
         page.focusMailList()
         coordinator.tutorial.handle(.movedToMailList)
@@ -93,7 +105,9 @@ public final class MainWindowViewModel: ObservableObject {
     /// keyboard to the sidebar, on its folders.
     public func select(index: Int) {
         guard accounts.accounts.indices.contains(index) else { return }
-        guard accounts.accounts[index].id == accounts.selectedID else {
+        // From an extension's screen, the account's mail comes back, the keyboard on it.
+        guard accounts.accounts[index].id == accounts.selectedID, !showsScreen else {
+            coordinator.screens.hide()
             accounts.select(index: index)
             mailListFocusRequests += 1
             return

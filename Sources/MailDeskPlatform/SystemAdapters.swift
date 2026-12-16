@@ -84,10 +84,16 @@ private final class RefuseRedirects: NSObject, URLSessionTaskDelegate {
 
 /// macOS notifications for new mail. Clicking one brings up its account.
 @MainActor
-public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotificationCenterDelegate {
+public final class UserNotificationCenter: NSObject, NoticeCenter, ScheduledNotices, UNUserNotificationCenterDelegate {
     /// A notification was clicked; the account it belongs to, if it names one, the Gmail
     /// notification it showed, if any, and the conversation of one told from the feed.
     public var clicked: ((UUID?, String?, String?) -> Void)?
+    /// A scheduled notice was clicked: its group and id.
+    public var scheduledClicked: ((String, String) -> Void)?
+    /// Scheduled notices' identifiers are `scheduled/<group>/<id>`; mail notifications' are plain UUIDs.
+    static let scheduledPrefix = "scheduled/"
+    /// What was last scheduled in each group, by identifier, so only changes go to macOS.
+    private var scheduled: [String: [String: ScheduledNotice]] = [:]
 
     private var center: UNUserNotificationCenter { .current() }
 
@@ -114,6 +120,37 @@ public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotific
         if let conversation = notice.conversation { info["conversation"] = conversation }
         content.userInfo = info
         center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    }
+
+    public func replace(_ notices: [ScheduledNotice], group: String) {
+        let prefix = "\(Self.scheduledPrefix)\(group)/"
+        let wanted = Dictionary(notices.map { (prefix + $0.id, $0) }) { first, _ in first }
+        let center = center
+        Task { [before = scheduled[group] ?? [:]] in
+            // Also those of an earlier run that aren't wanted any more.
+            let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+            let stale = pending.filter { wanted[$0] == nil }
+            if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: stale) }
+            let pendingSet = Set(pending)
+            for (id, notice) in wanted where before[id] != notice || !pendingSet.contains(id) {
+                try? await center.add(Self.request(id, notice, group: group))
+            }
+        }
+        scheduled[group] = wanted
+    }
+
+    private static func request(_ id: String, _ notice: ScheduledNotice, group: String) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.subtitle = notice.subtitle
+        content.body = notice.body
+        content.sound = .default
+        content.threadIdentifier = group
+        content.userInfo = ["scheduledGroup": group, "scheduledID": notice.id]
+        let parts = Calendar.current.dateComponents(
+            [.year, .month, .day, .hour, .minute, .second], from: notice.date)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
+        return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
     }
 
     /// Off when denied, or allowed but shown neither on screen nor in Notification Center.
@@ -151,6 +188,10 @@ public final class UserNotificationCenter: NSObject, NoticeCenter, UNUserNotific
         didReceive response: UNNotificationResponse
     ) async {
         let info = response.notification.request.content.userInfo
+        if let group = info["scheduledGroup"] as? String, let id = info["scheduledID"] as? String {
+            await MainActor.run { scheduledClicked?(group, id) }
+            return
+        }
         let account = (info["account"] as? String).flatMap(UUID.init(uuidString:))
         let note = info["note"] as? String
         let conversation = info["conversation"] as? String

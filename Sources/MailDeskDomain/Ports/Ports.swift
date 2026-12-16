@@ -233,3 +233,31 @@ public protocol Dialogs: AnyObject {
 public protocol EventLog: AnyObject {
     func note(_ message: String)
 }
+
+// MARK: Scheduled notifications
+
+/// A notification macOS shows at `date`, also while MailDesk isn't running (an extension's
+/// reminders).
+public struct ScheduledNotice: Equatable, Sendable, Identifiable {
+    /// Unique within its group, and the same for as long as it is the same notice.
+    public let id: String
+    public let title: String
+    public let subtitle: String
+    public let body: String
+    public let date: Date
+
+    public init(id: String, title: String, subtitle: String, body: String, date: Date) {
+        self.id = id
+        self.title = title
+        self.subtitle = subtitle
+        self.body = body
+        self.date = date
+    }
+}
+
+/// macOS's scheduled notifications, in groups (one per extension).
+@MainActor
+public protocol ScheduledNotices: AnyObject {
+    /// The group's pending notices become exactly these: others of the group are withdrawn.
+    func replace(_ notices: [ScheduledNotice], group: String)
+}

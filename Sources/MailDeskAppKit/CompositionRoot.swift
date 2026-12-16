@@ -10,7 +10,10 @@ import MailDeskPresentation
 /// what it needs through its initializer.
 @MainActor
 enum CompositionRoot {
-    static func makeContainer(defaults: UserDefaults = .standard) throws -> Container {
+    /// - Parameter plugins: registered after MailDesk's own services, so they can use them.
+    static func makeContainer(defaults: UserDefaults = .standard, plugins: [MailDeskPlugin] = []) throws
+        -> Container
+    {
         let container = Container()
         try container.apply([
             StorageAssembly(defaults: defaults),
@@ -18,6 +21,7 @@ enum CompositionRoot {
             DomainAssembly(),
             PresentationAssembly(),
         ])
+        for plugin in plugins { try plugin.assemble(into: container) }
         return container
     }
 }
@@ -61,6 +65,7 @@ struct PlatformAssembly: Assembly {
         try container.register(AppWindows.self) { try $0.resolve(WebPlatform.self) }
         try container.register(UserNotificationCenter.self) { _ in UserNotificationCenter() }
         try container.register(NoticeCenter.self) { try $0.resolve(UserNotificationCenter.self) }
+        try container.register(ScheduledNotices.self) { try $0.resolve(UserNotificationCenter.self) }
         try container.register(DockBadge.self) { _ in AppDockBadge() }
         try container.register(LinkOpener.self) { _ in WorkspaceLinkOpener() }
         try container.register(Dialogs.self) { _ in AlertDialogs() }
@@ -130,8 +135,12 @@ struct DomainAssembly: Assembly {
                 log: try r.resolve(EventLog.self, name: "pages"))
             // Pages, windows and the memory watch report to the coordinator, which needs them first.
             try r.resolve(WebPlatform.self).coordinator = coordinator
-            try r.resolve(UserNotificationCenter.self).clicked = { [weak coordinator] id, note, conversation in
+            let notifications: UserNotificationCenter = try r.resolve()
+            notifications.clicked = { [weak coordinator] id, note, conversation in
                 coordinator?.noticeClicked(accountID: id, pageNote: note, conversation: conversation)
+            }
+            notifications.scheduledClicked = { [weak coordinator] group, id in
+                coordinator?.scheduledNoticeClicked(group: group, id: id)
             }
             try r.resolve(MemoryPressureWatch.self).onPressure = { [weak coordinator] in coordinator?.memoryIsLow() }
             return coordinator

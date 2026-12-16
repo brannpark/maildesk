@@ -20,7 +20,7 @@ private struct TutorialTip: ViewModifier {
     let arrowEdge: Edge
 
     func body(content: Content) -> some View {
-        // The tip stays until Next or Return (`AppDelegate` takes Return): a click elsewhere
+        // The tip stays until Next or Return (`MailDeskAppDelegate` takes Return): a click elsewhere
         // doesn't close it.
         content.popover(isPresented: Binding(get: { model.shows(step) }, set: { _ in }), arrowEdge: arrowEdge) {
             TutorialPanel(model: model)
@@ -94,7 +94,7 @@ struct TutorialPanel: View {
                         .buttonStyle(.borderedProminent)
                         .tint(.gray)
                 } else {
-                    // Return does it too (`AppDelegate`): the ⏎ says so.
+                    // Return does it too (`MailDeskAppDelegate`): the ⏎ says so.
                     Button {
                         model.next()
                     } label: {

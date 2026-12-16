@@ -106,7 +106,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 | `MailDeskData` | UserDefaults stores, parsers (title, feed, page messages, crash diagnostics), feed and update clients | Domain | 100 % |
 | `MailDeskPresentation` | view models and display formatting, no SwiftUI | Domain | 100 % |
 | `MailDeskPlatform` | WebKit, AppKit, UserNotifications adapters for the ports | Domain, Data, Presentation | page scripts on made-up pages; run the app |
-| `MailDesk` | SwiftUI views and the composition root | all | run the app |
+| `MailDeskAppKit` | SwiftUI views, the composition root, the plugin interface | all | run the app |
+| `MailDesk` | the executable: `MailDeskAppKit` without plugins | AppKit | run the app |
 
 - Tests check wrong and hostile input too (blank names, malformed addresses and URLs, look-alike
   hosts, negative or huge counts, damaged UserDefaults, hostile XML and page messages, unknown
@@ -116,7 +117,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
   names, child containers, `Assembly`, and errors for missing, duplicate and circular
   registrations. Used only in the composition root; everything else gets its dependencies through
   its initializer.
-- **Composition root** (`Sources/MailDesk/CompositionRoot.swift`): one `Assembly` per layer.
+- **Composition root** (`Sources/MailDeskAppKit/CompositionRoot.swift`): one `Assembly` per layer,
+  then each plugin's `assemble(into:)`.
   `AppServices` builds it at launch. The coordinator is set on `WebPlatform` (pages report to it)
   and on the notification center (clicks) after it is made.
 
@@ -462,12 +464,18 @@ ticked row, else the first on screen.
   position; categories `notifications`, `unreadFeed`, `gmailPage`, `pages`), `MemoryPressureWatch`
   (macOS memory warnings → `memoryIsLow`), the feed's ephemeral `URLSession` (no
   cookies or cache of its own, redirects refused), notifications (clicking selects the account;
-  shown while MailDesk is in front), Dock badge, links (Chrome if asked), default email app,
+  shown while MailDesk is in front; plugins' `ScheduledNotices` by date, ids
+  `scheduled/<group>/<id>`, the pending ones compared so only changes are added or removed, a
+  click handed to the group's handler), Dock badge, links (Chrome if asked), default email app,
   alerts.
 
-### App (`Sources/MailDesk/`)
+### App (`Sources/MailDeskAppKit/`, `Sources/MailDesk/`)
 
-- **`MailDeskApp.swift`**: the `@main` app with one `Window` (id `main`) and `Settings`.
+- **`MailDeskMain.swift`** (the `MailDesk` executable): the `@main` app, `MailDeskScenes` with no
+  plugins. Everything else is in `MailDeskAppKit`, a library, so MailDesk Pro's executable can
+  show the same scenes with its plugins.
+- **`Plugin.swift`**: see Plugins below.
+- **`MailDeskScenes.swift`**: one `Window` (id `main`) and `Settings` (plus plugins' tabs).
   `AppDelegate` takes `mailto:` Apple Events, starts the coordinator, the update check and
   `CrashWatch`, maps a mouse's back/forward buttons over the page to `goBack`/`goForward`
   (WKWebView ignores them), takes ⌘F in the main window for Gmail's search, and Return for the
@@ -491,6 +499,30 @@ ticked row, else the first on screen.
   button, marked ⏎, on every step that waits for no keys, cards too), the rest as a card over the bottom of the page
   that takes no keys, so the shortcuts it asks for reach the window.
 - **`LoadingView.swift`**: the loading cover and its spinner in the icon's four colours.
+
+## Plugins (MailDesk Pro)
+
+MailDesk is the free edition. MailDesk Pro is a private package (`../maildesk-pro`, its own
+AGENTS.md) that depends on this one's libraries (one product per layer, so its layers keep the
+same direction) and adds plugins; nothing of Pro's is in this repository, and nothing here
+names a Pro feature. The extension points are generic:
+
+- `MailDeskPlugin` (`Plugin.swift`): `assemble(into:)` registers its services after MailDesk's
+  own, `start(_:)` runs at launch after the coordinator, `screens(_:)` and `settingsTabs(_:)`
+  add views. `MailDeskLaunch.plugins` is set in the executable's `App.init`, before
+  `MailDeskScenes` builds `AppServices`.
+- `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
+  Gmail, with a sidebar row above the accounts (`SidebarItem.screen`). Choosing an account, a
+  folder, ⌘1–9, ⌘L or Go to Inbox shows the mail again; the account shown, clicked, comes back
+  as it was. The toolbar keeps only what isn't Gmail's.
+- `ScheduledNotices` (Domain port, `UserNotificationCenter`): notifications macOS shows at a
+  date, in groups; `AppCoordinator.onScheduledNoticeClick(group:)` says what a click does.
+- `AppCoordinator.openLink`: a plugin's links go to the browser like links from mail.
+- Strings: a plugin's `Localizable.strings` are joined to MailDesk's by Pro's build-app.sh, so
+  keys must not repeat MailDesk's (Pro's LocalizationTests check).
+
+Keep these generic and covered here (`ScreensTests`); a Pro feature that needs more adds an
+extension point, not its own code.
 
 ## Conventions and constraints
 

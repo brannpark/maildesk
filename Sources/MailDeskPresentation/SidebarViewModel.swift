@@ -5,6 +5,8 @@ import MailDeskDomain
 /// A row in the sidebar: an account, or one of an account's Gmail folders (keys repeat across
 /// accounts, and two accounts' folders are listed together while one folds away).
 public enum SidebarItem: Hashable {
+    /// An extension's screen (`Screen.id`).
+    case screen(String)
     case account(UUID)
     case mailbox(UUID, String)
 }
@@ -77,7 +79,7 @@ public final class SidebarViewModel: ObservableObject {
         self.coordinator = coordinator
         for publisher in [
             coordinator.accounts.objectWillChange, coordinator.unread.objectWillChange,
-            coordinator.pages.objectWillChange,
+            coordinator.pages.objectWillChange, coordinator.screens.objectWillChange,
         ] {
             publisher.sink { [weak self] in self?.objectWillChange.send() }.store(in: &subscriptions)
         }
@@ -139,7 +141,11 @@ public final class SidebarViewModel: ObservableObject {
     // MARK: Selection
 
     /// The Gmail folder on screen is highlighted; otherwise (a search, settings) the account is.
+    /// Extensions' screens, as rows above the accounts.
+    public var screens: [Screen] { coordinator.screens.all }
+
     public var selection: SidebarItem? {
+        if let id = coordinator.screens.shownID { return .screen(id) }
         guard let id = accounts.selectedID else { return nil }
         guard let entries = mailboxes(for: id) else { return .account(id) }
         if let opening, opening.account == id { return opening.item }
@@ -157,8 +163,14 @@ public final class SidebarViewModel: ObservableObject {
     /// an account stays on screen.
     public func select(_ item: SidebarItem?, byUser: Bool) {
         guard byUser, let item else { return }
+        let fromScreen = coordinator.screens.shownID != nil
+        if case .screen = item {} else { coordinator.screens.hide() }
         switch item {
+        case .screen(let id):
+            coordinator.screens.show(id)
         case .account(let clicked) where clicked == accounts.selectedID:
+            // Back from an extension's screen: the account's page as it was left.
+            guard !fromScreen else { return }
             // Like Mail, clicking the account goes back to its inbox.
             if mailboxes(for: clicked) != nil {
                 coordinator.pages.page(for: clicked)?.openMailbox(SystemFolder.inbox.rawValue)

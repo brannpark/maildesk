@@ -11,6 +11,8 @@ public final class AppCoordinator {
     public let theme: ThemeInteractor
     public let setup: NotificationSetupInteractor
     public let tutorial: TutorialInteractor
+    /// Extensions' screens shown instead of Gmail.
+    public let screens: Screens
 
     /// The selected page's Gmail notification setting check waits this long after launch, so
     /// the selected page loads first (the check loads Gmail once more).
@@ -29,6 +31,7 @@ public final class AppCoordinator {
     private var idleTimers: [UUID: Task<Void, Never>] = [:]
     private var explainedOneAccountRule = false
     private var subscriptions: Set<AnyCancellable> = []
+    private var noticeHandlers: [String: (String) -> Void] = [:]
     /// Background work started here (store deletion, launch checks), so tests can wait for it.
     public private(set) var tasks: [Task<Void, Never>] = []
 
@@ -42,6 +45,7 @@ public final class AppCoordinator {
         self.unread = unread
         self.theme = theme
         self.setup = setup
+        screens = Screens(accounts: accounts)
         tutorial = TutorialInteractor(preferences: preferences)
         self.stores = stores
         self.windows = windows
@@ -293,6 +297,22 @@ public final class AppCoordinator {
         } else if opens, let conversation {
             if hadPage { page.openMailbox(conversation) } else { page.load(GmailLinks.inbox(at: conversation)) }
         }
+    }
+
+    /// A link from an extension (an event's page), in the browser like links from mail.
+    public func openLink(_ url: URL) {
+        links.openInBrowser(url, preferChrome: preferences.openLinksInChrome)
+    }
+
+    /// What happens when an extension's scheduled notification is clicked; one handler a group.
+    public func onScheduledNoticeClick(group: String, _ handler: @escaping (_ id: String) -> Void) {
+        noticeHandlers[group] = handler
+    }
+
+    /// A scheduled notification was clicked: the window comes up, then its group's handler.
+    public func scheduledNoticeClicked(group: String, id: String) {
+        windows.bringMainWindowToFront()
+        noticeHandlers[group]?(id)
     }
 
     /// The account comes up in the main window at Gmail's "Desktop notifications" setting.

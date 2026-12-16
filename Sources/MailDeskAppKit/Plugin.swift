@@ -1,0 +1,63 @@
+import MailDeskDI
+import MailDeskDomain
+import SwiftUI
+
+/// A feature built into the app from outside this package (MailDesk Pro's). It gets MailDesk's
+/// services from the container and adds its own; its screens and Settings tabs join the
+/// window's.
+@MainActor
+public protocol MailDeskPlugin {
+    /// Registers the plugin's services, after MailDesk's own (so they can be resolved here).
+    func assemble(into container: Container) throws
+    /// Once at launch, after MailDesk's coordinator started.
+    func start(_ resolver: Resolver) throws
+    /// Screens shown in the window's detail instead of Gmail, each with a sidebar row.
+    func screens(_ resolver: Resolver) throws -> [PluginScreen]
+    /// Tabs added to Settings after MailDesk's own.
+    func settingsTabs(_ resolver: Resolver) throws -> [PluginSettingsTab]
+}
+
+extension MailDeskPlugin {
+    public func start(_ resolver: Resolver) throws {}
+    public func screens(_ resolver: Resolver) throws -> [PluginScreen] { [] }
+    public func settingsTabs(_ resolver: Resolver) throws -> [PluginSettingsTab] { [] }
+}
+
+/// A plugin's screen and the view drawn for it.
+public struct PluginScreen {
+    public let screen: Screen
+    public let view: AnyView
+
+    public init(_ screen: Screen, view: some View) {
+        self.screen = screen
+        self.view = AnyView(view)
+    }
+}
+
+/// A plugin's tab in Settings.
+public struct PluginSettingsTab: Identifiable {
+    public let id: String
+    /// Already localized.
+    public let title: String
+    /// An SF Symbol.
+    public let systemImage: String
+    public let view: AnyView
+
+    public init(id: String, title: String, systemImage: String, view: some View) {
+        self.id = id
+        self.title = title
+        self.systemImage = systemImage
+        self.view = AnyView(view)
+    }
+}
+
+/// What the app is launched with; set in the executable's `App.init`, before anything else.
+@MainActor
+public enum MailDeskLaunch {
+    public static var plugins: [MailDeskPlugin] = []
+}
+
+/// An account's colour (`AvatarStyle.colorIndex`), as its avatar has it; for plugins' views.
+public enum AccountColor {
+    public static func color(_ index: Int) -> Color { AccountAvatar.color(index) }
+}

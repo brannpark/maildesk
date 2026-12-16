@@ -10,21 +10,33 @@ import PackageDescription
 //   MailDeskData          ports implemented on storage and Gmail's data (titles, feed, page messages)
 //   MailDeskPresentation  view models (no SwiftUI)
 //   MailDeskPlatform      WebKit, AppKit and UserNotifications adapters
-//   MailDesk              SwiftUI views and the composition root
+//   MailDeskAppKit        SwiftUI views, the composition root and the plugin interface
+//   MailDesk              the executable: MailDeskAppKit without plugins
+// MailDesk Pro (a private package) depends on the libraries below and adds its plugins.
 // DI, Domain, Data and Presentation are held to full test coverage (Scripts/coverage.sh).
 let package = Package(
     name: "MailDesk",
     platforms: [.macOS("26.0")],
+    products: [
+        .executable(name: "MailDesk", targets: ["MailDesk"]),
+        // One library per layer, so MailDesk Pro's layers can depend on the same ones as here.
+        .library(name: "MailDeskDI", targets: ["MailDeskDI"]),
+        .library(name: "MailDeskDomain", targets: ["MailDeskDomain"]),
+        .library(name: "MailDeskData", targets: ["MailDeskData"]),
+        .library(name: "MailDeskPresentation", targets: ["MailDeskPresentation"]),
+        .library(name: "MailDeskPlatform", targets: ["MailDeskPlatform"]),
+        .library(name: "MailDeskAppKit", targets: ["MailDeskAppKit"]),
+    ],
     targets: [
         .target(name: "MailDeskDI"),
         .target(name: "MailDeskDomain"),
         .target(name: "MailDeskData", dependencies: ["MailDeskDomain"]),
         .target(name: "MailDeskPresentation", dependencies: ["MailDeskDomain"]),
         .target(name: "MailDeskPlatform", dependencies: ["MailDeskDomain", "MailDeskData", "MailDeskPresentation"]),
-        .executableTarget(
-            name: "MailDesk",
-            dependencies: ["MailDeskDI", "MailDeskDomain", "MailDeskData", "MailDeskPresentation", "MailDeskPlatform"],
-            path: "Sources/MailDesk"),
+        .target(
+            name: "MailDeskAppKit",
+            dependencies: ["MailDeskDI", "MailDeskDomain", "MailDeskData", "MailDeskPresentation", "MailDeskPlatform"]),
+        .executableTarget(name: "MailDesk", dependencies: ["MailDeskAppKit"], path: "Sources/MailDesk"),
         .testTarget(name: "MailDeskDITests", dependencies: ["MailDeskDI"]),
         .testTarget(name: "MailDeskDomainTests", dependencies: ["MailDeskDomain"]),
         .testTarget(name: "MailDeskDataTests", dependencies: ["MailDeskData", "MailDeskDomain"]),

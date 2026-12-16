@@ -15,6 +15,8 @@ struct WindowModels {
     let setup: NotificationSetupViewModel
     let problems: ProblemReportViewModel
     let tutorial: TutorialViewModel
+    /// Plugins' screens' views, by `Screen.id`.
+    let screenViews: [String: AnyView]
 }
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
@@ -68,6 +70,8 @@ struct ContentView: View {
     private var detail: some View {
         if !model.hasAccounts {
             WelcomeView { model.addAccount() }
+        } else if let screen = model.shownScreen {
+            models.screenViews[screen.id]
         } else {
             WebViewHost(session: session)
                 .overlay {
@@ -86,7 +90,7 @@ struct ContentView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            if let session {
+            if let session, model.shownScreen == nil {
                 HistoryButtons(model: model, history: session.history)
                     .tutorialTip(.history, models.tutorial)
             }
@@ -99,6 +103,9 @@ struct ContentView: View {
             ToolbarItem(placement: .primaryAction) {
                 NotificationSetupButton(setup: models.setup)
             }
+        }
+        // Gmail's own controls, not over a plugin's screen.
+        if model.hasAccounts, model.shownScreen == nil {
             ToolbarItem(placement: .primaryAction) {
                 PagerControl(model: models.pager)
             }
@@ -116,6 +123,8 @@ struct ContentView: View {
                 .tutorialTip(.gmailSettings, models.tutorial)
                 .disabled(!model.hasSelectedPage)
             }
+        }
+        if model.hasAccounts {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     model.compose()
@@ -261,6 +270,16 @@ struct AccountSidebar: View {
     var body: some View {
         let groups = model.groups
         List(selection: selection) {
+            if !model.screens.isEmpty {
+                Section {
+                    ForEach(model.screens) { screen in
+                        Label(screen.title, systemImage: screen.systemImage)
+                            .padding(.leading, Self.accountInset)
+                            .listRowBackground(cursorFill(.screen(screen.id)))
+                            .tag(SidebarItem.screen(screen.id))
+                    }
+                }
+            }
             Section {
                 ForEach(groups) { group in
                     groupView(group)
@@ -468,7 +487,7 @@ struct AccountSidebar: View {
     private func isSelected(_ id: UUID) -> Bool {
         switch model.selection {
         case .account(let selected), .mailbox(let selected, _): selected == id
-        case nil: false
+        case .screen, nil: false
         }
     }
 
@@ -592,9 +611,12 @@ struct AccountAvatar: View {
 
     private static let palette: [Color] = [.red, .orange, .green, .teal, .blue, .indigo, .purple, .pink, .brown, .cyan]
 
+    /// The account's colour, also for plugins' views (`AccountColor`).
+    static func color(_ index: Int) -> Color { palette[index % palette.count] }
+
     var body: some View {
         ZStack {
-            Circle().fill(Self.palette[colorIndex % Self.palette.count])
+            Circle().fill(Self.color(colorIndex))
             Text(initial)
                 .font(.system(size: size * 0.45, weight: .medium))
                 .foregroundStyle(.white)
@@ -631,9 +653,10 @@ struct WebViewHost: NSViewRepresentable {
 extension AccountSidebar {
     /// The rows as drawn, top to bottom: each account, then its folders while unfolded.
     private func rowsInOrder(_ groups: [SidebarViewModel.AccountGroup]) -> [SidebarItem] {
-        groups.flatMap { group in
-            [SidebarItem.account(group.id)] + (expanded.contains(group.id) ? group.folders.map(\.item) : [])
-        }
+        model.screens.map { SidebarItem.screen($0.id) }
+            + groups.flatMap { group in
+                [SidebarItem.account(group.id)] + (expanded.contains(group.id) ? group.folders.map(\.item) : [])
+            }
     }
 
     /// The row the keyboard is on, if it shows.
