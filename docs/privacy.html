@@ -89,8 +89,10 @@
 
   <h2>Google Calendar</h2>
   <p>Connecting a calendar is optional. When you connect an account (Settings › Calendar), Google
-  asks whether MailDesk may <strong>see your calendars</strong> (read-only access,
-  <code>calendar.readonly</code>) and your account's email address.</p>
+  asks whether MailDesk may <strong>see your calendars</strong> (<code>calendar.readonly</code>),
+  <strong>make events</strong> in them (<code>calendar.events</code>) and see your account's email
+  address. Accounts connected before MailDesk could make events are asked again the first time
+  you add one, and you can untick making events on Google's page: MailDesk then only reads.</p>
   <p>MailDesk then reads, for that account:</p>
   <ul>
     <li>the list of your calendars: their names, colours, default reminders and whether they are
@@ -101,7 +103,11 @@
       in Google Calendar.</li>
   </ul>
   <p>It uses them only to show your events in MailDesk and to schedule their reminders as macOS
-  notifications on your Mac. It doesn't read attachments, and it never creates, changes or
+  notifications on your Mac. It doesn't read attachments.</p>
+  <p>It makes an event only when you add one in MailDesk's New Event form: the title, times,
+  place, notes and meeting rooms you chose go to Google Calendar in the calendar you chose. To
+  show whether those rooms are free, it asks Google Calendar for their busy times (not their
+  events). It never changes or
   deletes events or answers invitations.</p>
 
   <h2>What is kept on your Mac</h2>
