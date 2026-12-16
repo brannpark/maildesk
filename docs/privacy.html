@@ -56,7 +56,7 @@
   </header>
 
   <h1>Privacy Policy</h1>
-  <p class="updated">Effective December 15, 2026</p>
+  <p class="updated">Effective December 16, 2026</p>
 
   <p>MailDesk is a Mac app that shows the Gmail and Google Calendar websites and adds a native
   sidebar, notifications and a calendar view. It is made by one developer and has no servers of
@@ -93,13 +93,16 @@
   <code>calendar.readonly</code>) and your account's email address.</p>
   <p>MailDesk then reads, for that account:</p>
   <ul>
-    <li>the list of your calendars: their names, colours and default reminders;</li>
-    <li>events in the days ahead: their titles, start and end times, reminders and a link to the
-      event in Google Calendar.</li>
+    <li>the list of your calendars: their names, colours, default reminders and whether they are
+      shown in Google Calendar;</li>
+    <li>events of the calendars you show, in the weeks ahead (for reminders) and in the days you
+      look at in MailDesk: their titles, start and end times, reminders, places, descriptions,
+      guests (names, email addresses and their answers), video call links and a link to the event
+      in Google Calendar.</li>
   </ul>
   <p>It uses them only to show your events in MailDesk and to schedule their reminders as macOS
-  notifications on your Mac. It doesn't read events' descriptions, places, guests or
-  attachments, and it never creates, changes or deletes events.</p>
+  notifications on your Mac. It doesn't read attachments, and it never creates, changes or
+  deletes events or answers invitations.</p>
 
   <h2>What is kept on your Mac</h2>
   <ul>
@@ -107,8 +110,9 @@
       Sandbox container. Signing out clears it; removing an account deletes it.</li>
     <li>Google Calendar access tokens are kept in MailDesk's App Sandbox container, readable by
       your user account only and left out of backups.</li>
-    <li>Events are kept in memory and as scheduled macOS notifications, for the time ahead
-      only.</li>
+    <li>Events are kept in memory only, never written to disk; their reminders are scheduled
+      macOS notifications (title, time and account name), for the time ahead only.</li>
+    <li>Which calendars you show or hide in MailDesk is kept in its preferences.</li>
     <li>Settings are kept in MailDesk's preferences.</li>
   </ul>
   <p>None of it is copied off your Mac by MailDesk.</p>
