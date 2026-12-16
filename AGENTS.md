@@ -17,6 +17,8 @@ product; "Gmail" appears only as a description ("for Gmail").
 License: MIT with the Commons Clause (anyone may use, change and share it, also at work, but not
 sell it). That makes it source available, not open source: don't call it open source in the
 README, the project page (`docs/`) or anywhere else.
+Outside code contributions aren't accepted (CONTRIBUTING.md; pull requests are limited to
+collaborators in the repository's settings); problems and suggestions come as issues.
 
 Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 26+, Apple silicon only.
 
