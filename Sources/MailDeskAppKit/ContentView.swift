@@ -17,6 +17,8 @@ struct WindowModels {
     let tutorial: TutorialViewModel
     /// Plugins' screens' views, by `Screen.id`.
     let screenViews: [String: AnyView]
+    /// What plugins draw under their screens' sidebar rows, by `Screen.id`.
+    let screenDetails: [String: AnyView]
 }
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
@@ -37,7 +39,8 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView(columnVisibility: $columns) {
             AccountSidebar(
-                model: models.sidebar, tutorial: models.tutorial, focused: $sidebarFocused,
+                model: models.sidebar, tutorial: models.tutorial, screenDetails: models.screenDetails,
+                focused: $sidebarFocused,
                 focusRequests: model.sidebarFocusRequests
             )
             .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
@@ -124,7 +127,8 @@ struct ContentView: View {
                 .disabled(!model.hasSelectedPage)
             }
         }
-        if model.hasAccounts {
+        // Not over a plugin's screen either: it has its own actions (a calendar's New Event).
+        if model.hasAccounts, model.shownScreen == nil {
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     model.compose()
@@ -231,6 +235,7 @@ struct ReadingPaneControl: View {
 struct AccountSidebar: View {
     @ObservedObject var model: SidebarViewModel
     let tutorial: TutorialViewModel
+    let screenDetails: [String: AnyView]
     /// The keyboard is in the list (⌘1–9 puts it there).
     var focused: FocusState<Bool>.Binding
     /// The row the arrow keys are on, filled; Return opens it. The arrows don't select (each
@@ -273,10 +278,17 @@ struct AccountSidebar: View {
             if !model.screens.isEmpty {
                 Section {
                     ForEach(model.screens) { screen in
-                        Label(screen.title, systemImage: screen.systemImage)
-                            .padding(.leading, Self.accountInset)
-                            .listRowBackground(cursorFill(.screen(screen.id)))
-                            .tag(SidebarItem.screen(screen.id))
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(screen.title)
+                                screenDetails[screen.id]
+                            }
+                        } icon: {
+                            Image(systemName: screen.systemImage)
+                        }
+                        .padding(.leading, Self.accountInset)
+                        .listRowBackground(cursorFill(.screen(screen.id)))
+                        .tag(SidebarItem.screen(screen.id))
                     }
                 }
             }

@@ -517,9 +517,10 @@ names a Pro feature. The extension points are generic:
   `MailDeskScenes` builds `AppServices`.
 - `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
   Gmail, with a sidebar row above the accounts (`SidebarItem.screen`), and in the Account
-  menu above them, the first with ⌘0 (`screenMenu`; reserved for it in `ShortcutRules`). Choosing an account, a
+  menu above them, the first with ⌘0 (`screenMenu`; reserved for it in `ShortcutRules`). A row may draw the plugin's
+  `sidebarDetail` under its title (`PluginScreen`). Choosing an account, a
   folder, ⌘1–9, ⌘L or Go to Inbox shows the mail again; the account shown, clicked, comes back
-  as it was. The toolbar keeps only what isn't Gmail's.
+  as it was. The toolbar keeps only what isn't Gmail's (not New Message).
 - `ScheduledNotices` (Domain port, `UserNotificationCenter`): notifications macOS shows at a
   date, in groups; `AppCoordinator.onScheduledNoticeClick(group:)` says what a click does.
 - `AppCoordinator.openLink`: a plugin's links go to the browser like links from mail.

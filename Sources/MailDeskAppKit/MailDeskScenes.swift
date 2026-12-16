@@ -18,6 +18,7 @@ final class AppServices {
     let plugins: [MailDeskPlugin]
     /// The plugins' screens' views, by `Screen.id`.
     let screenViews: [String: AnyView]
+    let screenDetails: [String: AnyView]
     let settingsTabs: [PluginSettingsTab]
 
     private init() {
@@ -26,20 +27,24 @@ final class AppServices {
             container = try CompositionRoot.makeContainer(plugins: plugins)
             coordinator = try container.resolve()
             var views: [String: AnyView] = [:]
+            var details: [String: AnyView] = [:]
             var tabs: [PluginSettingsTab] = []
             for plugin in plugins {
                 for screen in try plugin.screens(container) {
                     coordinator.screens.add(screen.screen)
                     views[screen.screen.id] = screen.view
+                    details[screen.screen.id] = screen.sidebarDetail
                 }
                 tabs += try plugin.settingsTabs(container)
             }
             screenViews = views
+            screenDetails = details
             settingsTabs = tabs
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
                 readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
-                problems: try container.resolve(), tutorial: try container.resolve(), screenViews: views)
+                problems: try container.resolve(), tutorial: try container.resolve(), screenViews: views,
+                screenDetails: details)
             settings = try container.resolve()
             shortcuts = try container.resolve()
         } catch {

@@ -27,10 +27,19 @@ extension MailDeskPlugin {
 public struct PluginScreen {
     public let screen: Screen
     public let view: AnyView
+    /// Drawn under the screen's sidebar row's title (what is coming up, say); empty for nothing.
+    public let sidebarDetail: AnyView?
 
     public init(_ screen: Screen, view: some View) {
         self.screen = screen
         self.view = AnyView(view)
+        sidebarDetail = nil
+    }
+
+    public init(_ screen: Screen, view: some View, sidebarDetail: some View) {
+        self.screen = screen
+        self.view = AnyView(view)
+        self.sidebarDetail = AnyView(sidebarDetail)
     }
 }
 
