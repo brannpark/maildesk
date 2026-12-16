@@ -518,7 +518,14 @@ names a Pro feature. The extension points are generic:
 - `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
   Gmail, with a sidebar row above the accounts (`SidebarItem.screen`), and in the Account
   menu above them, the first with ⌘0 (`screenMenu`; reserved for it in `ShortcutRules`). A row may draw the plugin's
-  `sidebarDetail` under its title (`PluginScreen`). Choosing an account, a
+  `sidebarDetail` under its title, and while its screen is shown a `sidebarPanel` under the
+  row, above the accounts (the screen's own choices, which beside its view narrowed it): a
+  `DisclosureGroup` titled by the plugin, folded or not remembered (`foldedSidebarPanels`; a
+  row growing in place didn't animate), its view at most `sidebarPanelRoom` high, the list's
+  end less the panel's top and the rows under it (none depends on the panel's height, so a
+  measure taken mid-change is put right by the next), set after the layout pass that measured
+  it, as set within it AppKit crashed on the rows changing again (`PluginScreen`). While a screen is shown every account is
+  folded. Choosing an account, a
   folder, ⌘1–9, ⌘L or Go to Inbox shows the mail again; the account shown, clicked, comes back
   as it was. The toolbar keeps only what isn't Gmail's (not New Message).
 - `ScheduledNotices` (Domain port, `UserNotificationCenter`): notifications macOS shows at a

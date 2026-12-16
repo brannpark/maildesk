@@ -158,6 +158,16 @@ struct SidebarViewModelTests {
         #expect(byKey["#label/Work/Old"]?.id == "\(a)-#label/Work/Old")
     }
 
+    @Test func aScreenShownFoldsEveryAccountAndTheMailUnfoldsItAgain() {
+        let (model, world, _) = withFolders([item("#inbox", name: "Inbox")])
+        world.coordinator.screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
+        world.coordinator.screens.show("plan")
+        #expect(model.groups.map(\.isFoldable).allSatisfy { !$0 })
+        #expect(model.groups.map(\.isExpanded).allSatisfy { !$0 })
+        world.coordinator.screens.hide()
+        #expect(model.groups[0].isExpanded)
+    }
+
     @Test(arguments: [GmailMenuSnapshot.Status.pending, .disabled, .unavailable("no menu")])
     func foldersOnlyWhileGmailsMenuIsInTheSidebar(status: GmailMenuSnapshot.Status) {
         let (model, world) = make()

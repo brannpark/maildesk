@@ -19,6 +19,7 @@ final class AppServices {
     /// The plugins' screens' views, by `Screen.id`.
     let screenViews: [String: AnyView]
     let screenDetails: [String: AnyView]
+    let screenPanels: [String: SidebarPanel]
     let settingsTabs: [PluginSettingsTab]
 
     private init() {
@@ -28,23 +29,26 @@ final class AppServices {
             coordinator = try container.resolve()
             var views: [String: AnyView] = [:]
             var details: [String: AnyView] = [:]
+            var panels: [String: SidebarPanel] = [:]
             var tabs: [PluginSettingsTab] = []
             for plugin in plugins {
                 for screen in try plugin.screens(container) {
                     coordinator.screens.add(screen.screen)
                     views[screen.screen.id] = screen.view
                     details[screen.screen.id] = screen.sidebarDetail
+                    panels[screen.screen.id] = screen.sidebarPanel
                 }
                 tabs += try plugin.settingsTabs(container)
             }
             screenViews = views
             screenDetails = details
+            screenPanels = panels
             settingsTabs = tabs
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
                 readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
                 problems: try container.resolve(), tutorial: try container.resolve(), screenViews: views,
-                screenDetails: details)
+                screenDetails: details, screenPanels: panels)
             settings = try container.resolve()
             shortcuts = try container.resolve()
         } catch {

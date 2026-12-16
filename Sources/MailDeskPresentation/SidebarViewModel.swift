@@ -116,7 +116,9 @@ public final class SidebarViewModel: ObservableObject {
                     account: account.id, key: entry.key, name: entry.name, icon: entry.icon,
                     unread: UnreadText.badge(entry.count), depth: entry.depth)
             }
-            let foldable = account.id == accounts.selectedID && !folders.isEmpty
+            // A plugin's screen shown: every account folded, so its panel has the room.
+            let foldable =
+                account.id == accounts.selectedID && !folders.isEmpty && coordinator.screens.shownID == nil
             return AccountGroup(
                 account: accountRow(account, index: index, count: list.count), folders: folders,
                 isFoldable: foldable, isExpanded: foldable && !collapsed.contains(account.id))

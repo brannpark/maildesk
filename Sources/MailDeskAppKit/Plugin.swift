@@ -29,17 +29,42 @@ public struct PluginScreen {
     public let view: AnyView
     /// Drawn under the screen's sidebar row's title (what is coming up, say); empty for nothing.
     public let sidebarDetail: AnyView?
+    /// Drawn under the screen's sidebar row while the screen is shown, above the accounts.
+    public let sidebarPanel: SidebarPanel?
 
     public init(_ screen: Screen, view: some View) {
         self.screen = screen
         self.view = AnyView(view)
         sidebarDetail = nil
+        sidebarPanel = nil
     }
 
     public init(_ screen: Screen, view: some View, sidebarDetail: some View) {
         self.screen = screen
         self.view = AnyView(view)
         self.sidebarDetail = AnyView(sidebarDetail)
+        sidebarPanel = nil
+    }
+
+    public init(_ screen: Screen, view: some View, sidebarDetail: some View, sidebarPanel: SidebarPanel) {
+        self.screen = screen
+        self.view = AnyView(view)
+        self.sidebarDetail = AnyView(sidebarDetail)
+        self.sidebarPanel = sidebarPanel
+    }
+}
+
+/// A screen's own choices in the sidebar, under its row while it is shown (beside its view they
+/// would narrow it; the accounts are folded meanwhile): a folding group titled `title`,
+/// remembered folded or not. `view` sizes itself, at most `sidebarPanelRoom` high so the
+/// accounts below stay in sight (scrolling past it), and isn't selectable.
+public struct SidebarPanel {
+    public let title: String
+    public let view: AnyView
+
+    public init(title: String, _ view: some View) {
+        self.title = title
+        self.view = AnyView(view)
     }
 }
 
@@ -69,4 +94,10 @@ public enum MailDeskLaunch {
 /// An account's colour (`AvatarStyle.colorIndex`), as its avatar has it; for plugins' views.
 public enum AccountColor {
     public static func color(_ index: Int) -> Color { AccountAvatar.color(index) }
+}
+
+extension EnvironmentValues {
+    /// The height a screen's `sidebarPanel` may take without pushing the sidebar's other rows
+    /// out of sight; nil outside one.
+    @Entry public var sidebarPanelRoom: CGFloat?
 }

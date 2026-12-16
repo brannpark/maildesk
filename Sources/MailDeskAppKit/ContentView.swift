@@ -19,6 +19,8 @@ struct WindowModels {
     let screenViews: [String: AnyView]
     /// What plugins draw under their screens' sidebar rows, by `Screen.id`.
     let screenDetails: [String: AnyView]
+    /// What plugins draw under their screens' rows while shown, by `Screen.id`.
+    let screenPanels: [String: SidebarPanel]
 }
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
@@ -40,6 +42,7 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $columns) {
             AccountSidebar(
                 model: models.sidebar, tutorial: models.tutorial, screenDetails: models.screenDetails,
+                screenPanels: models.screenPanels,
                 focused: $sidebarFocused,
                 focusRequests: model.sidebarFocusRequests
             )
@@ -236,6 +239,7 @@ struct AccountSidebar: View {
     @ObservedObject var model: SidebarViewModel
     let tutorial: TutorialViewModel
     let screenDetails: [String: AnyView]
+    let screenPanels: [String: SidebarPanel]
     /// The keyboard is in the list (⌘1–9 puts it there).
     var focused: FocusState<Bool>.Binding
     /// The row the arrow keys are on, filled; Return opens it. The arrows don't select (each
@@ -257,6 +261,14 @@ struct AccountSidebar: View {
     /// So the view keeps its own copy and moves it with an animation.
     @State private var grouped: Set<UUID> = []
     @State private var expanded: Set<UUID> = []
+    /// The list's height not taken by its rows (negative when they overflow), and the shown
+    /// Where the list ends (less its bottom inset), the shown screen's panel is and the last
+    /// row ends, in the window: what the panel may take (`panelRoom`) without pushing the rows
+    /// under it out of sight.
+    @State private var listBottom: CGFloat = 0
+    @State private var panelFrame: CGRect = .zero
+    @State private var lastRowBottom: CGFloat = 0
+    @State private var panelRoom: CGFloat?
     /// Rows added to a group already unfolded don't animate either, and Gmail's menu reports
     /// its system folders first and the labels a moment later. So a group unfolds once its
     /// folders have held still for `settle` (at most `longestWait` after it was due).
@@ -275,26 +287,11 @@ struct AccountSidebar: View {
     var body: some View {
         let groups = model.groups
         List(selection: selection) {
-            if !model.screens.isEmpty {
-                Section {
-                    ForEach(model.screens) { screen in
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(screen.title)
-                                screenDetails[screen.id]
-                            }
-                        } icon: {
-                            Image(systemName: screen.systemImage)
-                        }
-                        .padding(.leading, Self.accountInset)
-                        .listRowBackground(cursorFill(.screen(screen.id)))
-                        .tag(SidebarItem.screen(screen.id))
-                    }
-                }
-            }
+            screensSection
             Section {
                 ForEach(groups) { group in
                     groupView(group)
+                        .background { lastRowWatch(group, groups) }
                 }
                 .onMove { model.moveAccounts(from: $0, to: $1) }
             } header: {
@@ -310,6 +307,12 @@ struct AccountSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .modifier(
+            ListEnd { bottom in
+                listBottom = bottom
+                measurePanelRoom()
+            }
+        )
         .tutorialTip(.accounts, tutorial, arrowEdge: .trailing)
         .focused(focused)
         .onKeyPress(phases: .down) { press in
@@ -723,5 +726,128 @@ extension AccountSidebar {
         default:
             return .ignored
         }
+    }
+}
+
+extension AccountSidebar {
+    /// Plugins' screens above the accounts, the shown one's panel under its row.
+    @ViewBuilder var screensSection: some View {
+        if !model.screens.isEmpty {
+            Section {
+                ForEach(model.screens) { screen in
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(screen.title)
+                            screenDetails[screen.id]
+                        }
+                    } icon: {
+                        Image(systemName: screen.systemImage)
+                    }
+                    .padding(.leading, Self.accountInset)
+                    .listRowBackground(cursorFill(.screen(screen.id)))
+                    .tag(SidebarItem.screen(screen.id))
+                    if model.selection == .screen(screen.id), let panel = screenPanels[screen.id] {
+                        ScreenPanelGroup(id: screen.id, panel: panel, room: panelRoom) { frame in
+                            panelFrame = frame
+                            measurePanelRoom()
+                        }
+                        .padding(.leading, Self.accountInset)
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension AccountSidebar {
+    /// Where the last account's row ends, for the panel's room.
+    @ViewBuilder func lastRowWatch(_ group: SidebarViewModel.AccountGroup, _ groups: [SidebarViewModel.AccountGroup])
+        -> some View
+    {
+        if group.id == groups.last?.id {
+            Color.clear.onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).maxY
+            } action: {
+                lastRowBottom = $0
+                measurePanelRoom()
+            }
+        }
+    }
+
+    /// The panel's room: from its top to the list's end, less the rows under it. None of these
+    /// depends on the panel's height, so a measure taken mid-change (folding) is put right by
+    /// the next (worked out from the panel's height and the list's spare room, one wrong measure
+    /// stuck). Set after the layout pass that measured it: set within it, the rows changed again
+    /// in the same pass until AppKit gave up (a crash). Changes of a point or less are left alone.
+    func measurePanelRoom() {
+        DispatchQueue.main.async {
+            // Folded: the room it had is kept for unfolding.
+            guard panelFrame != .zero else { return }
+            let below = max(lastRowBottom - panelFrame.maxY, 0)
+            let room = max((listBottom - panelFrame.minY - below).rounded(), 0)
+            if panelRoom.map({ abs($0 - room) > 1 }) ?? true { panelRoom = room }
+        }
+    }
+}
+
+/// A screen's sidebar panel as a disclosure group: a sidebar list animates rows only so (a row
+/// growing or shrinking jumped), unfolded rows being inserted. Folded or not is remembered.
+private struct ScreenPanelGroup: View {
+    let id: String
+    let panel: SidebarPanel
+    let room: CGFloat?
+    /// Where the panel's view is in the window, for its room.
+    let moved: (CGRect) -> Void
+    @AppStorage("foldedSidebarPanels") private var folded = ""
+
+    var body: some View {
+        DisclosureGroup(
+            isExpanded: Binding(
+                get: { !folded.split(separator: "\n").contains(Substring(id)) },
+                set: { open in
+                    var ids = Set(folded.split(separator: "\n").map(String.init))
+                    if open { ids.remove(id) } else { ids.insert(id) }
+                    withAnimation(.easeInOut(duration: 0.25)) { folded = ids.sorted().joined(separator: "\n") }
+                })
+        ) {
+            panel.view
+                .environment(\.sidebarPanelRoom, room)
+                .onGeometryChange(for: CGRect.self) {
+                    $0.frame(in: .global)
+                } action: {
+                    moved($0)
+                }
+                // Folded: no frame, so the room isn't worked out from where it was.
+                .onDisappear { moved(.zero) }
+                .selectionDisabled()
+        } label: {
+            Text(verbatim: panel.title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+        .selectionDisabled()
+    }
+}
+
+/// Where a scrolling list's rows can end, in the window: its bottom less its bottom inset.
+private struct ListEnd: ViewModifier {
+    let changed: (CGFloat) -> Void
+    @State private var bottom: CGFloat = 0
+    @State private var inset: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) {
+                $0.contentInsets.bottom
+            } action: { _, value in
+                inset = value
+                changed(bottom - inset)
+            }
+            .onGeometryChange(for: CGFloat.self) {
+                $0.frame(in: .global).maxY
+            } action: { value in
+                bottom = value
+                changed(bottom - inset)
+            }
     }
 }
