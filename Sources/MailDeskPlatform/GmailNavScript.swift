@@ -720,6 +720,27 @@ extension Scripts {
             return focusMailList(false);
           }
 
+          // MARK: Gmail's inbox tabs
+          //
+          // Gmail's inbox categories (Primary, Promotions, Social…) are tabs above the list. A
+          // tab clicked keeps the keyboard on itself, where the list's keys don't reach (seen on
+          // a personal account: J K, X, ⌘A did nothing on any tab but the first, which got the
+          // keyboard as the page was drawn). As after a folder opened, the keyboard goes to the
+          // first conversation once Gmail has drawn the tab's list, unless the user went
+          // elsewhere meanwhile.
+          document.addEventListener('click', async e => {
+            const tab = e.target instanceof Element && e.target.closest('[role="main"] [role="tab"]');
+            if (!tab) return;
+            const before = firstRowOnScreen(), shown = tab.getAttribute('aria-selected') === 'true';
+            // After Gmail's own handling of the click (it focuses the tab).
+            await sleep(0);
+            // The tab shown already: its list stays.
+            if (!shown) await waitFor(() => { const row = firstRowOnScreen(); return row && row !== before; }, 3000);
+            const active = document.activeElement;
+            if (active && active !== document.body && !tab.contains(active)) return;
+            focusMailList(false);
+          }, true);
+
           window.__mailDeskNav = {
             openFolder,
             showQuickSettings,

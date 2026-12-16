@@ -350,7 +350,9 @@ ticked row, else the first on screen.
     one frame later, for the loading cover. Then, as after a folder opened from the sidebar, the
     list's first conversation gets the keyboard, unless a field or a row of the list has it
     (on a slow page the user got there first; after a reload Gmail
-    focuses an empty holder of its own: that doesn't count); the app makes the page first
+    focuses an empty holder of its own: that doesn't count). The same once a tab of Gmail's
+    inbox categories (Primary, Promotions…) clicked has drawn its list: the click leaves the
+    keyboard on the tab, where the list's keys don't reach; the app makes the page first
     responder unless the keyboard is elsewhere (the sidebar after ⌘1–9, a field). Gmail rows have no focus ring (`outline: none`): Gmail draws its focus only on
     the row its own cursor is on, which its ↑ ↓ move from where it is (not from the focused
     row). So the keyboard is put on a row (here, a folder opened, ⌘L) by sending Gmail ↑ ↓

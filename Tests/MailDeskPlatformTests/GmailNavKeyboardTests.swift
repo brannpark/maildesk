@@ -858,6 +858,49 @@ struct FocusMailListTests {
         #expect(try await page.run("return document.activeElement.id") as? String == "r1")
     }
 
+    /// Gmail's inbox tabs: the list of the tab clicked takes the keyboard once drawn.
+    private let tabs = #"""
+        <div role="main" style="position:absolute;left:250px;top:60px;width:800px;height:500px">
+          <div role="tablist" style="height:40px">
+            <div role="tab" id="primary" tabindex="0" aria-selected="true">Primary</div>
+            <div role="tab" id="promotions" tabindex="-1" aria-selected="false">Promotions</div>
+          </div>
+          <div id="area" style="height:300px;overflow-y:auto">
+            <table role="grid" id="list" style="width:100%;border-collapse:collapse">
+              \#((1...3).map { #"<tr role="row" id="r\#($0)" tabindex="-1" style="height:40px"><td>row</td></tr>"# }.joined())
+            </table>
+          </div>
+        </div>
+        <input id="field">
+        <script>
+          // As Gmail: the tab takes the keyboard, and its list comes a moment later.
+          for (const tab of document.querySelectorAll('[role=tab]')) tab.addEventListener('click', () => {
+            tab.focus();
+            if (tab.getAttribute('aria-selected') === 'true') return;
+            document.querySelectorAll('[role=tab]').forEach(t => t.setAttribute('aria-selected', t === tab));
+            setTimeout(() => {
+              document.getElementById('list').innerHTML = [1, 2].map(n =>
+                `<tr role="row" id="${tab.id}${n}" tabindex="-1" style="height:40px"><td>row</td></tr>`).join('');
+            }, 200);
+          });
+        </script>
+        """#
+
+    @Test func aTabsListTakesTheKeyboardOnceDrawn() async throws {
+        let page = try await TestPage(tabs, userScript: Scripts.gmailNav(enabled: false))
+        #expect(try await page.wait { page.messages.of(type: "drawn").count == 1 })
+        try await page.run("document.getElementById('promotions').click();")
+        #expect(try await page.wait { try await focused(page) == "promotions1" })
+        // The tab shown, clicked again: its list at once.
+        try await page.run("document.getElementById('promotions').click();")
+        #expect(try await focused(page) == "promotions1")
+        // The user went elsewhere before the list came: left there.
+        try await page.run(
+            "document.getElementById('primary').click(); document.getElementById('field').focus();")
+        try await Task.sleep(for: .milliseconds(600))
+        #expect(try await focused(page) == "field")
+    }
+
     private func focusSelected(_ page: TestPage) async throws -> String? {
         try await page.webView.callAsyncJavaScript(
             "return window.__mailDeskNav.focusMailList(true)", arguments: [:],
