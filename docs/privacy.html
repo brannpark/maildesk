@@ -105,8 +105,8 @@
   <ul>
     <li>Each account's sign-in and website data live in a separate store inside MailDesk's App
       Sandbox container. Signing out clears it; removing an account deletes it.</li>
-    <li>Google Calendar access tokens are kept in your Mac's Keychain, available to MailDesk
-      only.</li>
+    <li>Google Calendar access tokens are kept in MailDesk's App Sandbox container, readable by
+      your user account only and left out of backups.</li>
     <li>Events are kept in memory and as scheduled macOS notifications, for the time ahead
       only.</li>
     <li>Settings are kept in MailDesk's preferences.</li>
@@ -128,7 +128,7 @@
   <h2>Removing access and data</h2>
   <ul>
     <li>Settings › Calendar › Disconnect ends an account's calendar access, at Google too, and
-      deletes its token from the Keychain.</li>
+      deletes its token from your Mac.</li>
     <li>You can also remove MailDesk's access at any time in your Google Account, under
       <a href="https://myaccount.google.com/connections">Third-party apps &amp; services</a>.</li>
     <li>Removing an account from MailDesk deletes its website data and calendar token.</li>
