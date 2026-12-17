@@ -9,7 +9,9 @@ import WebKit
 // MARK: ⌘A in the mail list
 
 /// A mail list with Gmail's toolbar checkbox (inside its Select popup button) and a reading pane
-/// beside it. The checkbox behaves like Gmail's: with none ticked it ticks all, else it clears.
+/// beside it. The checkbox behaves like Gmail's: with none ticked it ticks all, else it clears;
+/// it says whether all, some or none are ticked. A sponsored row (`.sponsored`) has a checkbox
+/// Gmail's doesn't tick or count.
 private let selectableList = #"""
     <input id="search" style="position:absolute;left:0;top:0;width:200px">
     <div role="main" id="main" style="position:absolute;left:250px;top:60px;width:1000px;height:500px">
@@ -31,13 +33,20 @@ private let selectableList = #"""
       </div>
     </div>
     <script>
-      const rows = () => [...document.querySelectorAll('#list [role=checkbox]')];
+      const rows = () => [...document.querySelectorAll('#list tr:not(.sponsored) [role=checkbox]')];
+      // As Gmail's: "mixed" with some ticked, at once (tests that tick rows themselves wait a
+      // moment for the observer).
+      const sync = () => {
+        const ticked = rows().filter(b => b.getAttribute('aria-checked') === 'true').length;
+        document.getElementById('all').setAttribute('aria-checked', ticked === 0 ? 'false' : ticked === rows().length ? 'true' : 'mixed');
+      };
+      new MutationObserver(sync).observe(document.getElementById('list'), { subtree: true, attributeFilter: ['aria-checked'] });
       // Gmail moves the keyboard to its Select button when its checkbox is pressed.
       document.getElementById('all').addEventListener('mousedown', () => document.getElementById('select').focus());
       document.getElementById('all').addEventListener('click', () => {
         const none = rows().every(b => b.getAttribute('aria-checked') === 'false');
         rows().forEach(b => b.setAttribute('aria-checked', String(none)));
-        document.getElementById('all').setAttribute('aria-checked', String(none));
+        sync();
       });
     </script>
     """#
@@ -49,6 +58,7 @@ private func commandA(_ page: TestPage, before: String = "") async throws -> (ta
         try await page.run(
             """
             \(before)
+            await new Promise(r => setTimeout(r, 0));
             const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
             (document.activeElement || document.body).dispatchEvent(event);
             const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
@@ -223,6 +233,7 @@ private func escape(_ page: TestPage, before: String = "") async throws -> (take
         try await page.run(
             """
             \(before)
+            await new Promise(r => setTimeout(r, 0));
             const event = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
             (document.activeElement || document.body).dispatchEvent(event);
             const ticked = [...document.querySelectorAll('#list [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;
@@ -244,6 +255,26 @@ struct ClearSelectionTests {
         _ = try await commandA(page)
         let all = try await escape(page)
         #expect(all.taken && all.ticked == 0)
+    }
+
+    @Test func aSponsoredRowsCheckboxIsntWaitedFor() async throws {
+        for ticked in [false, true] {
+            let sponsored =
+                #"<tr class="sponsored"><td><span role="checkbox" aria-checked="\#(ticked)" style="display:block;width:20px;height:20px"></span></td><td>ad</td></tr>"#
+            let html = selectableList.replacingOccurrences(
+                of: #"<table role="grid" id="list" style="width:100%;border-collapse:collapse">"#,
+                with: #"<table role="grid" id="list" style="width:100%;border-collapse:collapse">"# + sponsored)
+            let page = try await TestPage(html, userScript: Scripts.gmailNav(enabled: false))
+            let extra = ticked ? 1 : 0
+            // Nothing ticked: Esc is Gmail's, whatever the sponsored row's box says (it ticked all).
+            #expect(try await escape(page) == (false, extra))
+            // ⌘A ticks the conversations, and again keeps them (a second press cleared them).
+            #expect(try await commandA(page) == (true, 3 + extra))
+            #expect(try await commandA(page) == (true, 3 + extra))
+            #expect(try await escape(page) == (true, extra))
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(page.messages.of(type: "actionFailed").isEmpty)
+        }
     }
 
     @Test func withNothingTickedEscapeIsGmails() async throws {
@@ -682,13 +713,20 @@ private let sectionedList = #"""
     </div>
     <script>
       const boxes = () => [...document.querySelectorAll('[role=grid] [role=checkbox]')];
+      const sync = () => {
+        const ticked = boxes().filter(b => b.getAttribute('aria-checked') === 'true').length;
+        document.getElementById('all').setAttribute('aria-checked', ticked === 0 ? 'false' : ticked === boxes().length ? 'true' : 'mixed');
+      };
+      for (const grid of document.querySelectorAll('[role=grid]'))
+        new MutationObserver(sync).observe(grid, { subtree: true, attributeFilter: ['aria-checked'] });
       for (const b of boxes()) {
         b.addEventListener('mousedown', () => b.focus());
-        b.addEventListener('click', () => b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')));
+        b.addEventListener('click', () => { b.setAttribute('aria-checked', String(b.getAttribute('aria-checked') !== 'true')); sync(); });
       }
       document.getElementById('all').addEventListener('click', () => {
         const none = boxes().every(b => b.getAttribute('aria-checked') === 'false');
         boxes().forEach(b => b.setAttribute('aria-checked', String(none)));
+        sync();
       });
     </script>
     """#
@@ -705,6 +743,7 @@ struct ListSectionTests {
             try await page.run(
                 """
                 \(before)
+                await new Promise(r => setTimeout(r, 0));
                 const event = new KeyboardEvent('keydown', { key: '\(key)', shiftKey: \(shift), bubbles: true, cancelable: true });
                 (document.activeElement || document.body).dispatchEvent(event);
                 const ticked = [...document.querySelectorAll('[role=grid] tr')]
@@ -742,6 +781,7 @@ struct ListSectionTests {
             try await page.run(
                 """
                 document.querySelectorAll('#u1 [role=checkbox], #u2 [role=checkbox]').forEach(b => b.setAttribute('aria-checked', 'true'));
+                await new Promise(r => setTimeout(r, 0));
                 const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', metaKey: true, bubbles: true, cancelable: true });
                 document.body.dispatchEvent(event);
                 return [...document.querySelectorAll('[role=grid] [role=checkbox]')].filter(b => b.getAttribute('aria-checked') === 'true').length;

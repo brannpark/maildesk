@@ -92,18 +92,35 @@ extension Scripts {
           return { all: counts.reduce((n, c) => n + c.all, 0), ticked: counts.reduce((n, c) => n + c.ticked, 0) };
         }
 
+        // What Gmail's select-all checkbox says: "true", "false" or "mixed"; null if it says
+        // nothing (then the rows are counted).
+        function selectAllState(box) {
+          const value = box.getAttribute('aria-checked');
+          return value === 'true' || value === 'false' || value === 'mixed' ? value : null;
+        }
+
         // Ticks every row through Gmail's checkbox. "ok", or why not (left to the Edit menu).
+        // Not every row's checkbox is one Gmail's ticks: a sponsored row in the list has one
+        // that stays as it was, so "every box ticked" never came and a second press cleared
+        // what the first had ticked. Done when Gmail's checkbox says all, or a press ticked more.
         function selectAllMail() {
           const list = L.mailList();
           if (!list) return 'no list';
           const result = L.selectAllBox();
           report('selectAllBox', result);
           if (!result.found) { actionFailed('selectAll', 'notFound'); return 'not found'; }
-          const rows = allRowChecks;
-          if (rows().all > 0 && rows().ticked === rows().all) return 'ok';
+          const box = result.found;
+          const all = () => {
+            const rows = allRowChecks();
+            return selectAllState(box) === 'true' || (rows.all > 0 && rows.ticked === rows.all);
+          };
+          if (all()) return 'ok';
           // Some rows ticked: Gmail's checkbox clears them first, so a second press ticks all.
-          for (let i = 0; i < 2 && rows().ticked < rows().all; i++) pressSelectAll(result.found);
-          if (rows().ticked === rows().all) return 'ok';
+          for (let i = 0; i < 2; i++) {
+            const before = allRowChecks().ticked;
+            pressSelectAll(box);
+            if (all() || allRowChecks().ticked > before) return 'ok';
+          }
           actionFailed('selectAll', 'noEffect');
           return 'no effect';
         }
@@ -157,13 +174,16 @@ extension Scripts {
           if (message) { selectText(message); e.preventDefault(); e.stopPropagation(); }
         }, { capture: true });
 
-        // Esc clears the rows ticked in the list, by Gmail's select-all checkbox (with some or
-        // all ticked it clears them). Left to Gmail while typing, or while one of its menus or
-        // dialogs is open (Esc closes those), and when nothing is ticked.
+        // Esc clears the rows ticked in the list, by Gmail's select-all checkbox (with all
+        // ticked it clears them; with some, it may tick the rest first: then pressed again).
+        // Left to Gmail while typing, or while one of its menus or dialogs is open (Esc closes
+        // those), and when nothing is ticked: as Gmail's checkbox says, if it says (a sponsored
+        // row's checkbox counted as ticked made Esc tick everything, and the next clear it).
         function clearSelection() {
           const list = L.mailList();
           if (!list) return 'no list';
-          if (allRowChecks().ticked === 0) return 'nothing ticked';
+          const box = L.selectAllBox().found, state = box && selectAllState(box);
+          if (state ? state === 'false' : allRowChecks().ticked === 0) return 'nothing ticked';
           // Only a menu or dialog the user can see: Gmail keeps closed ones in the page, some
           // laid out off screen or transparent.
           const shown = e => {
@@ -182,8 +202,14 @@ extension Scripts {
           const result = L.selectAllBox();
           report('selectAllBox', result);
           if (!result.found) { actionFailed('clearSelection', 'notFound'); return 'not found'; }
-          pressSelectAll(result.found);
-          if (allRowChecks().ticked === 0) return 'ok';
+          const cleared = () => selectAllState(result.found) === 'false' || allRowChecks().ticked === 0;
+          for (let i = 0; i < 2; i++) {
+            const before = allRowChecks().ticked;
+            pressSelectAll(result.found);
+            if (cleared()) return 'ok';
+            // Fewer ticked, though not none: the boxes left aren't ones Gmail's checkbox ticks.
+            if (allRowChecks().ticked < before) return 'ok';
+          }
           actionFailed('clearSelection', 'noEffect');
           return 'no effect';
         }

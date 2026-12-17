@@ -398,13 +398,18 @@ ticked row, else the first on screen.
     end was tried and dropped: an invisible rule, and macOS's momentum tail made it unreliable.)
   - **⌘A** in the mail list selects every conversation on the page (as in Mail), by pressing
     Gmail's select-all checkbox (the locator's `selectAllBox`: above the list's scroll area,
-    inside the Select popup button, labelled Select) until every row is ticked. In a
+    inside the Select popup button, labelled Select) until it says all (`aria-checked`, as
+    Gmail sets it at once: `true`, `mixed` with some, `false`) or a press ticked more. Not until
+    every row's box is ticked: a sponsored row in the list has a checkbox Gmail's doesn't tick
+    (⌘A's second press cleared what the first had ticked). In a
     conversation (or the reading pane after a click there; a location change, or the keyboard
     on a row again, goes back to the list: beside it J K don't change the address) it selects the text of the message clicked last, else the newest: the largest block
     in the message without an `[email]` (the header), not the whole page. Typing in a field it
     is left alone. The page gets ⌘A before the Edit menu, so Select All runs whenever the
     script leaves it.
-  - **Esc** with rows ticked in the list clears them (Gmail's select-all checkbox again); left
+  - **Esc** with rows ticked in the list clears them (Gmail's select-all checkbox again, until
+    it says `false`); "nothing ticked" is what that checkbox says, not the rows' boxes (a
+    sponsored row's ticked box made Esc tick all, the next Esc clear them); left
     to Gmail while typing or while a menu or dialog of its is open (one on screen: Gmail keeps
     closed ones in the page). After ⌘A and Esc the keyboard goes back where it was, not to
     Gmail's Select button; why either left the list alone is logged (`selectAllBox: failed`).
