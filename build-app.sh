@@ -12,6 +12,10 @@ app="build/MailDesk.app"
 rm -rf "$app"
 install -d "$app/Contents/MacOS" "$app/Contents/Resources"
 install -m 755 "$bin_dir/MailDesk" "$app/Contents/MacOS/MailDesk"
+# SwiftPM records the deployment target (14.0) as the SDK the binary was built with too, and
+# macOS runs an app built with an older SDK in its old look (no Liquid Glass on macOS 26). The
+# SDK it is designed and tested with goes back in.
+vtool -set-build-version macos 14.0 26.0 -replace -output "$app/Contents/MacOS/MailDesk" "$app/Contents/MacOS/MailDesk"
 install -m 644 Resources/Info.plist "$app/Contents/Info.plist"
 install -m 644 Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 # The app's languages (Bundle.main: SwiftUI's text and String(localized:) look there); macOS

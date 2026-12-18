@@ -33,7 +33,7 @@ struct WelcomeView: View {
                             .padding(.horizontal, 10)
                             .padding(.vertical, 3)
                     }
-                    .buttonStyle(.glassProminent)
+                    .glassButtonStyle(prominent: true)
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
                     Text(

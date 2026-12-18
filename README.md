@@ -129,7 +129,12 @@ with an input method that types other letters (Korean, for example).
 
 ## Requirements
 
-macOS 26 or later on a Mac with Apple silicon.
+macOS 14 Sonoma or later on a Mac with Apple silicon.
+
+MailDesk is developed and tested on macOS 26 Tahoe. macOS 14 and 15 are supported but haven't
+been tried on a real Mac yet: if something doesn't work there, please
+[open an issue](https://github.com/brannpark/maildesk/issues/new/choose) and say which macOS
+version you use.
 
 ## Install
 

@@ -1,6 +1,6 @@
 // swift-tools-version:5.10
-// Tools 5.10 keeps the Swift 5 language mode; the string form of the platform lets the
-// manifest name macOS 26, which this tools version has no constant for.
+// Tools 5.10 keeps the Swift 5 language mode. macOS 14 is the oldest MailDesk runs on: each
+// account's own website data store (`WKWebsiteDataStore(forIdentifier:)`) needs it.
 import PackageDescription
 
 // Layers, inner to outer. Each target may only use the ones listed as its dependencies, so the
@@ -16,7 +16,7 @@ import PackageDescription
 // DI, Domain, Data and Presentation are held to full test coverage (Scripts/coverage.sh).
 let package = Package(
     name: "MailDesk",
-    platforms: [.macOS("26.0")],
+    platforms: [.macOS(.v14)],
     products: [
         .executable(name: "MailDesk", targets: ["MailDesk"]),
         // One library per layer, so MailDesk Pro's layers can depend on the same ones as here.

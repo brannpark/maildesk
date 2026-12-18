@@ -343,7 +343,7 @@ struct AccountSidebar: View {
                 } label: {
                     Label("Add Account", systemImage: "plus")
                 }
-                .buttonStyle(.glass)
+                .glassButtonStyle()
                 .help("Add Account (⇧⌘N)")
                 .tutorialTip(.addAccount, tutorial, arrowEdge: .top)
                 Spacer()
@@ -699,7 +699,8 @@ extension AccountSidebar {
     /// J K and ⌃N ⌃P are ↓ ↑, for keyboards without arrow keys (as in the mail list).
     fileprivate func keyPressed(_ press: KeyPress, rows: [SidebarCursor]) -> KeyPress.Result {
         let key: KeyEquivalent? =
-            switch (Self.letter(of: press), press.modifiers.subtracting(.numericPad).subtracting(.function)) {
+            // Only the modifiers a person holds (arrow keys also carry the numeric pad's and fn's).
+            switch (Self.letter(of: press), press.modifiers.intersection([.shift, .control, .option, .command])) {
             case ("j", []), ("n", .control): .downArrow
             case ("k", []), ("p", .control): .upArrow
             case _ where [.upArrow, .downArrow].contains(press.key): press.key

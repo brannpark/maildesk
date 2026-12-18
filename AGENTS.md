@@ -20,7 +20,8 @@ README, the project page (`docs/`) or anywhere else.
 Outside code contributions aren't accepted (CONTRIBUTING.md; pull requests are limited to
 collaborators in the repository's settings); problems and suggestions come as issues.
 
-Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 26+, Apple silicon only.
+Stack: Swift 5.10 language mode, SwiftUI + AppKit, WebKit (`WKWebView`), macOS 14+ (developed and
+tested on macOS 26), Apple silicon only.
 
 ## Build and run
 
@@ -50,8 +51,16 @@ without a visible cursor).
 - `swift build` alone does **not** give a working app: notifications, `mailto:` and the sandbox
   need the signed bundle `build-app.sh` assembles (Resources/Info.plist, AppIcon.icns, ad-hoc
   signature with Resources/MailDesk.entitlements).
-- macOS 26 and arm64 only. `Package.swift` (string form `.macOS("26.0")`, so tools 5.10 and the
-  Swift 5 language mode stay), `LSMinimumSystemVersion`, README and `build-app.sh` must agree.
+- macOS 14 and arm64 only. macOS 14 is the floor: each account's own website data store
+  (`WKWebsiteDataStore(forIdentifier:)`) and `onKeyPress` need it. `Package.swift`,
+  `LSMinimumSystemVersion`, README and the project page (`docs/index.html`) must agree. Building
+  needs Xcode 26 (its SDK has macOS 26's APIs). The compiler checks every API against macOS 14;
+  what is newer goes behind `#available` with the closest older look (`Compatibility.swift`:
+  Liquid Glass buttons are bordered ones before 26). Only macOS 26 is run by hand and on CI:
+  how macOS 14 and 15 behave (SwiftUI's sidebar animations, the cursor row's inset and corners
+  measured on 26) is untried, and the README asks users there to report problems as issues.
+  `build-app.sh` sets the binary's SDK back to 26.0 (`vtool`): SwiftPM records the deployment
+  target there too, and macOS shows an app built with an older SDK in its old look.
 - Speed: `WebSession` measures each main page load (signposts and log lines, category
   `performance`: "menu with n items", "mail list drawn", "uncovered" after n s); read with
   `/usr/bin/log show --info --last 10m --predicate 'subsystem == "io.github.brannpark.MailDesk" AND category == "performance"'`
