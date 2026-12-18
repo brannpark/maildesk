@@ -523,16 +523,24 @@ names a Pro feature. The extension points are generic:
 - `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
   Gmail, with a sidebar row above the accounts (`SidebarItem.screen`), and in the Account
   menu above them, the first with ⌘0 (`screenMenu`; reserved for it in `ShortcutRules`). A row may draw the plugin's
-  `sidebarDetail` under its title, and while its screen is shown a `sidebarPanel` under the
-  row, above the accounts (the screen's own choices, which beside its view narrowed it): a
-  `DisclosureGroup` titled by the plugin, folded or not remembered (`foldedSidebarPanels`; a
-  row growing in place didn't animate), its view at most `sidebarPanelRoom` high, the list's
-  end less the panel's top and the rows under it (none depends on the panel's height, so a
-  measure taken mid-change is put right by the next), set after the layout pass that measured
-  it, as set within it AppKit crashed on the rows changing again (`PluginScreen`). While a screen is shown every account is
-  folded. Choosing an account, a
-  folder, ⌘1–9, ⌘L or Go to Inbox shows the mail again; the account shown, clicked, comes back
-  as it was. The toolbar keeps only what isn't Gmail's (not New Message).
+  `sidebarDetail` under its title, and a `sidebarPanel`: the screen's own choices (beside its
+  view they narrowed it), rows the sidebar draws (`SidebarPanelRow`: headings and boxes, set by
+  the plugin as they change), so the arrow keys walk them with the others and Return or Space
+  flips a box (`SidebarCursor`). While its screen is shown its row is a `DisclosureGroup`
+  unfolded like the selected account's folders (a moment after the group appears; folded at
+  once on leaving), folded or not remembered (`foldedSidebarPanels`); otherwise a plain row
+  (`SidebarScreens.swift`). (It was a group of its own titled by the plugin, an opaque view
+  sized to the room left: a header repeating the row, and out of the keys' reach.) While a
+  screen is shown every account is folded, and the menus' actions on the mail (⌘L, ⌘F, ⇧⌘U,
+  reload, back, forward, Go to Inbox, the pages: `showsMail`) are off: they acted on a page out
+  of sight. ⌘L is the screen's own then (`Screens.goHome`, the view's `screenHomeRequests`:
+  its place to start from), and Tab in the sidebar goes on to it (`tabToScreen`). On either request
+  the detail column is made first responder first (`DetailResponder`): the sidebar's outline
+  view kept it, and a plugin's `@FocusState` set from the other hosting view did nothing. ⌘0 shows the first screen and puts the keyboard on its sidebar row, as ⌘1–9 of the
+  account shown do; its row clicked, or Return on it, gives the screen the keyboard
+  (`Screens.focus`, the view's `screenFocusRequests`). Choosing an account, a folder or ⌘1–9
+  shows the mail again; the account shown, clicked, comes back as it was. The toolbar keeps
+  only what isn't Gmail's (not New Message).
 - `ScheduledNotices` (Domain port, `UserNotificationCenter`): notifications macOS shows at a
   date, in groups; `AppCoordinator.onScheduledNoticeClick(group:)` says what a click does.
 - `AppCoordinator.openLink`: a plugin's links go to the browser like links from mail.

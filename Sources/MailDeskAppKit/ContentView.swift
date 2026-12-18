@@ -78,6 +78,9 @@ struct ContentView: View {
             WelcomeView { model.addAccount() }
         } else if let screen = model.shownScreen {
             models.screenViews[screen.id]
+                .environment(\.screenFocusRequests, model.screenFocusRequests)
+                .environment(\.screenHomeRequests, model.screenHomeRequests)
+                .background { DetailResponder(requests: model.screenFocusRequests + model.screenHomeRequests) }
         } else {
             WebViewHost(session: session)
                 .overlay {
@@ -245,7 +248,7 @@ struct AccountSidebar: View {
     /// The row the arrow keys are on, filled; Return opens it. The arrows don't select (each
     /// folder would load as they pass), so this is kept apart from the selection; nil starts
     /// from the selected row.
-    @State private var cursor: SidebarItem?
+    @State private var cursor: SidebarCursor?
     /// ⌘1–9 of the account shown put the keyboard here on the row selected: the cursor follows the selection (an
     /// account's folders arrive after it) until an arrow moves it, so Return opens that folder
     /// and takes the keyboard on to its mail.
@@ -261,14 +264,12 @@ struct AccountSidebar: View {
     /// So the view keeps its own copy and moves it with an animation.
     @State private var grouped: Set<UUID> = []
     @State private var expanded: Set<UUID> = []
-    /// The list's height not taken by its rows (negative when they overflow), and the shown
-    /// Where the list ends (less its bottom inset), the shown screen's panel is and the last
-    /// row ends, in the window: what the panel may take (`panelRoom`) without pushing the rows
-    /// under it out of sight.
-    @State private var listBottom: CGFloat = 0
-    @State private var panelFrame: CGRect = .zero
-    @State private var lastRowBottom: CGFloat = 0
-    @State private var panelRoom: CGFloat?
+    /// The same for the screens with a panel: drawn as a group while shown, and unfolded.
+    @State var screensGrouped: Set<String> = []
+    @State var screensExpanded: Set<String> = []
+    @State var screensFollow: Task<Void, Never>?
+    /// The screens' panels folded by the user, one id a line.
+    @AppStorage("foldedSidebarPanels") var foldedPanels = ""
     /// Rows added to a group already unfolded don't animate either, and Gmail's menu reports
     /// its system folders first and the labels a moment later. So a group unfolds once its
     /// folders have held still for `settle` (at most `longestWait` after it was due).
@@ -279,10 +280,10 @@ struct AccountSidebar: View {
     private static let settle: TimeInterval = 0.5
     private static let longestWait: TimeInterval = 2
     /// How groups fold and unfold; `foldTime` is a little longer than it takes.
-    private static let fold = Animation.easeInOut(duration: 0.25)
+    static let fold = Animation.easeInOut(duration: 0.25)
     private static let foldTime: TimeInterval = 0.3
     /// Switching accounts: from the fold, done at once, to the unfolding (a frame or so apart).
-    private static let switchPause: TimeInterval = 0.05
+    static let switchPause: TimeInterval = 0.05
 
     var body: some View {
         let groups = model.groups
@@ -291,7 +292,6 @@ struct AccountSidebar: View {
             Section {
                 ForEach(groups) { group in
                     groupView(group)
-                        .background { lastRowWatch(group, groups) }
                 }
                 .onMove { model.moveAccounts(from: $0, to: $1) }
             } header: {
@@ -307,16 +307,12 @@ struct AccountSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .modifier(
-            ListEnd { bottom in
-                listBottom = bottom
-                measurePanelRoom()
-            }
-        )
         .tutorialTip(.accounts, tutorial, arrowEdge: .trailing)
         .focused(focused)
         .onKeyPress(phases: .down) { press in
-            keyPressed(press, rows: rowsInOrder(groups))
+            // Tab over an extension's screen goes on to it (over the mail it is left to the list).
+            if press.key == .tab && press.modifiers.isEmpty && model.tabToScreen() { return .handled }
+            return keyPressed(press, rows: rowsInOrder(groups))
         }
         // Esc: the cursor goes away, the keyboard stays in the list (as before the arrows).
         .onKeyPress(.escape) {
@@ -329,7 +325,11 @@ struct AccountSidebar: View {
             cursor = nil
             cursorOnSelection = true
         }
-        .onAppear { follow(groups, animated: false) }
+        .onAppear {
+            follow(groups, animated: false)
+            followScreens(animated: false)
+        }
+        .onChange(of: model.selection) { followScreens(animated: !reduceMotion) }
         .onChange(of: groups.map { "\($0.id)\($0.isFoldable)\($0.isExpanded)" }) {
             follow(model.groups, animated: !reduceMotion)
         }
@@ -386,9 +386,11 @@ struct AccountSidebar: View {
     /// colour, lighter), the same size: the sidebar's selection is inset 10 pt on either side,
     /// the row's full height, with 8 pt corners (measured on macOS 26). A row background,
     /// not an overlay: an overlay takes the size of the row's content.
+    func cursorFill(_ item: SidebarItem) -> some View { cursorFill(.item(item)) }
+
     @ViewBuilder
-    private func cursorFill(_ item: SidebarItem) -> some View {
-        if focused.wrappedValue && keyboardRow == item {
+    func cursorFill(_ row: SidebarCursor) -> some View {
+        if focused.wrappedValue && keyboardRow == row {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color(nsColor: .selectedContentBackgroundColor).opacity(0.3))
                 .padding(.horizontal, 10)
@@ -508,7 +510,7 @@ struct AccountSidebar: View {
 
     /// Room between the selected account's disclosure triangle and its avatar (the list leaves
     /// about 2 pt); every account row and folder steps in by it, so they stay lined up.
-    private static let accountInset: CGFloat = 4
+    static let accountInset: CGFloat = 4
 
     private func mailboxRow(_ row: SidebarViewModel.MailboxRow) -> some View {
         HStack(spacing: 6) {
@@ -666,16 +668,28 @@ struct WebViewHost: NSViewRepresentable {
 
 // The sidebar's keyboard: apart from the view's body for length only.
 extension AccountSidebar {
-    /// The rows as drawn, top to bottom: each account, then its folders while unfolded.
-    private func rowsInOrder(_ groups: [SidebarViewModel.AccountGroup]) -> [SidebarItem] {
-        model.screens.map { SidebarItem.screen($0.id) }
+    /// The rows as drawn, top to bottom: each screen, then its panel's boxes while unfolded;
+    /// each account, then its folders while unfolded.
+    private func rowsInOrder(_ groups: [SidebarViewModel.AccountGroup]) -> [SidebarCursor] {
+        let screens = model.screens.flatMap { screen in
+            [SidebarCursor.item(.screen(screen.id))]
+                + (screensExpanded.contains(screen.id) ? panelBoxes(of: screen.id) : [])
+        }
+        return screens
             + groups.flatMap { group in
-                [SidebarItem.account(group.id)] + (expanded.contains(group.id) ? group.folders.map(\.item) : [])
+                [SidebarCursor.item(.account(group.id))]
+                    + (expanded.contains(group.id) ? group.folders.map { .item($0.item) } : [])
             }
     }
 
+    private func panelBoxes(of screen: String) -> [SidebarCursor] {
+        (screenPanels[screen]?.rows ?? []).compactMap { row in
+            if case .box = row.kind { .panelRow(screen: screen, id: row.id) } else { nil }
+        }
+    }
+
     /// The row the keyboard is on, if it shows.
-    private var keyboardRow: SidebarItem? { cursorOnSelection ? model.selection : cursor }
+    var keyboardRow: SidebarCursor? { cursorOnSelection ? model.selection.map(SidebarCursor.item) : cursor }
 
     private func clearCursor() {
         cursor = nil
@@ -683,13 +697,14 @@ extension AccountSidebar {
     }
 
     /// J K and ⌃N ⌃P are ↓ ↑, for keyboards without arrow keys (as in the mail list).
-    fileprivate func keyPressed(_ press: KeyPress, rows: [SidebarItem]) -> KeyPress.Result {
+    fileprivate func keyPressed(_ press: KeyPress, rows: [SidebarCursor]) -> KeyPress.Result {
         let key: KeyEquivalent? =
             switch (Self.letter(of: press), press.modifiers.subtracting(.numericPad).subtracting(.function)) {
             case ("j", []), ("n", .control): .downArrow
             case ("k", []), ("p", .control): .upArrow
             case _ where [.upArrow, .downArrow].contains(press.key): press.key
             case _ where press.key == .return && press.modifiers.isEmpty: .return
+            case _ where press.key == .space && press.modifiers.isEmpty: .space
             default: nil
             }
         return key.map { keyPressed($0, rows: rows) } ?? .ignored
@@ -706,8 +721,10 @@ extension AccountSidebar {
     }
 
     /// ↑ ↓ move the cursor; Return opens its row, as a click would.
-    private func keyPressed(_ key: KeyEquivalent, rows: [SidebarItem]) -> KeyPress.Result {
-        let current = keyboardRow.flatMap(rows.firstIndex(of:)) ?? model.selection.flatMap(rows.firstIndex(of:))
+    private func keyPressed(_ key: KeyEquivalent, rows: [SidebarCursor]) -> KeyPress.Result {
+        let current =
+            keyboardRow.flatMap(rows.firstIndex(of:))
+            ?? model.selection.flatMap { rows.firstIndex(of: .item($0)) }
         switch key {
         case .upArrow, .downArrow:
             guard !rows.isEmpty else { return .ignored }
@@ -717,137 +734,47 @@ extension AccountSidebar {
             cursorOnSelection = false
             model.movedFromKeyboard(down: key == .downArrow)
             return .handled
-        case .return:
+        case .return, .space:
             // Without the highlight (the list was clicked into), the folder selected.
-            guard let row = keyboardRow ?? model.selection else { return .ignored }
-            clearCursor()
-            model.openFromKeyboard(row)
-            return .handled
+            switch keyboardRow ?? model.selection.map(SidebarCursor.item) {
+            case .panelRow(let screen, let id):
+                // A box flips; the keyboard stays on it.
+                screenPanels[screen]?.toggle(id)
+                return .handled
+            case .item(let item) where key == .return:
+                clearCursor()
+                model.openFromKeyboard(item)
+                return .handled
+            default:
+                return .ignored
+            }
         default:
             return .ignored
         }
     }
 }
 
-extension AccountSidebar {
-    /// Plugins' screens above the accounts, the shown one's panel under its row.
-    @ViewBuilder var screensSection: some View {
-        if !model.screens.isEmpty {
-            Section {
-                ForEach(model.screens) { screen in
-                    Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(screen.title)
-                            screenDetails[screen.id]
-                        }
-                    } icon: {
-                        Image(systemName: screen.systemImage)
-                    }
-                    .padding(.leading, Self.accountInset)
-                    .listRowBackground(cursorFill(.screen(screen.id)))
-                    .tag(SidebarItem.screen(screen.id))
-                    if model.selection == .screen(screen.id), let panel = screenPanels[screen.id] {
-                        ScreenPanelGroup(id: screen.id, panel: panel, room: panelRoom) { frame in
-                            panelFrame = frame
-                            measurePanelRoom()
-                        }
-                        .padding(.leading, Self.accountInset)
-                    }
-                }
-            }
-        }
-    }
-}
+/// Gives the detail column the keyboard when the screen shown asks for it. The sidebar's list
+/// (AppKit's outline view) keeps the first responder otherwise, and a plugin's view setting its
+/// own `@FocusState` from another hosting view changed nothing. The count taken outlives the
+/// view: shown by ⌘0 (no request), the keyboard stays in the sidebar.
+private struct DetailResponder: NSViewRepresentable {
+    let requests: Int
+    @MainActor private static var taken = 0
 
-extension AccountSidebar {
-    /// Where the last account's row ends, for the panel's room.
-    @ViewBuilder func lastRowWatch(_ group: SidebarViewModel.AccountGroup, _ groups: [SidebarViewModel.AccountGroup])
-        -> some View
-    {
-        if group.id == groups.last?.id {
-            Color.clear.onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).maxY
-            } action: {
-                lastRowBottom = $0
-                measurePanelRoom()
-            }
-        }
-    }
+    func makeNSView(context: Context) -> NSView { NSView() }
 
-    /// The panel's room: from its top to the list's end, less the rows under it. None of these
-    /// depends on the panel's height, so a measure taken mid-change (folding) is put right by
-    /// the next (worked out from the panel's height and the list's spare room, one wrong measure
-    /// stuck). Set after the layout pass that measured it: set within it, the rows changed again
-    /// in the same pass until AppKit gave up (a crash). Changes of a point or less are left alone.
-    func measurePanelRoom() {
+    func updateNSView(_ view: NSView, context: Context) {
+        guard requests != Self.taken else { return }
+        Self.taken = requests
+        // After this update: the view may only now be going into the window.
         DispatchQueue.main.async {
-            // Folded: the room it had is kept for unfolding.
-            guard panelFrame != .zero else { return }
-            let below = max(lastRowBottom - panelFrame.maxY, 0)
-            let room = max((listBottom - panelFrame.minY - below).rounded(), 0)
-            if panelRoom.map({ abs($0 - room) > 1 }) ?? true { panelRoom = room }
-        }
-    }
-}
-
-/// A screen's sidebar panel as a disclosure group: a sidebar list animates rows only so (a row
-/// growing or shrinking jumped), unfolded rows being inserted. Folded or not is remembered.
-private struct ScreenPanelGroup: View {
-    let id: String
-    let panel: SidebarPanel
-    let room: CGFloat?
-    /// Where the panel's view is in the window, for its room.
-    let moved: (CGRect) -> Void
-    @AppStorage("foldedSidebarPanels") private var folded = ""
-
-    var body: some View {
-        DisclosureGroup(
-            isExpanded: Binding(
-                get: { !folded.split(separator: "\n").contains(Substring(id)) },
-                set: { open in
-                    var ids = Set(folded.split(separator: "\n").map(String.init))
-                    if open { ids.remove(id) } else { ids.insert(id) }
-                    withAnimation(.easeInOut(duration: 0.25)) { folded = ids.sorted().joined(separator: "\n") }
-                })
-        ) {
-            panel.view
-                .environment(\.sidebarPanelRoom, room)
-                .onGeometryChange(for: CGRect.self) {
-                    $0.frame(in: .global)
-                } action: {
-                    moved($0)
-                }
-                // Folded: no frame, so the room isn't worked out from where it was.
-                .onDisappear { moved(.zero) }
-                .selectionDisabled()
-        } label: {
-            Text(verbatim: panel.title)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-        }
-        .selectionDisabled()
-    }
-}
-
-/// Where a scrolling list's rows can end, in the window: its bottom less its bottom inset.
-private struct ListEnd: ViewModifier {
-    let changed: (CGFloat) -> Void
-    @State private var bottom: CGFloat = 0
-    @State private var inset: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollGeometryChange(for: CGFloat.self) {
-                $0.contentInsets.bottom
-            } action: { _, value in
-                inset = value
-                changed(bottom - inset)
+            // The nearest hosting view: the detail column's (its type is generic over SwiftUI's).
+            var host = view.superview
+            while let candidate = host, !String(describing: type(of: candidate)).contains("HostingView") {
+                host = candidate.superview
             }
-            .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).maxY
-            } action: { value in
-                bottom = value
-                changed(bottom - inset)
-            }
+            if let host { view.window?.makeFirstResponder(host) }
+        }
     }
 }

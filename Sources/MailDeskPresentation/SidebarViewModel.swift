@@ -169,7 +169,9 @@ public final class SidebarViewModel: ObservableObject {
         if case .screen = item {} else { coordinator.screens.hide() }
         switch item {
         case .screen(let id):
+            // The keyboard goes on to the screen, as a folder opened takes it to the mail.
             coordinator.screens.show(id)
+            coordinator.screens.focus()
         case .account(let clicked) where clicked == accounts.selectedID:
             // Back from an extension's screen: the account's page as it was left.
             guard !fromScreen else { return }
@@ -191,6 +193,14 @@ public final class SidebarViewModel: ObservableObject {
     }
 
     /// The keyboard's row moved (↑ ↓, J K): the shortcuts tutorial ticks the key off.
+    /// Tab in the sidebar while an extension's screen is shown: the keyboard goes on to it.
+    /// Whether one was shown (else Tab is left to the list).
+    public func tabToScreen() -> Bool {
+        guard coordinator.screens.shownID != nil else { return false }
+        coordinator.screens.focus()
+        return true
+    }
+
     public func movedFromKeyboard(down: Bool) {
         coordinator.tutorial.handle(down ? .movedDownFolders : .movedUpFolders)
     }

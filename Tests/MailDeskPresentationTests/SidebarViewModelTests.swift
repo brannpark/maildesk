@@ -317,8 +317,14 @@ struct SidebarViewModelTests {
         #expect(model.screens.map(\.id) == ["plan"])
         model.select(.screen("plan"), byUser: false)
         #expect(world.coordinator.screens.shownID == nil)
+        // Tab is the list's over the mail.
+        #expect(!model.tabToScreen())
         model.select(.screen("plan"), byUser: true)
         #expect(world.coordinator.screens.shownID == "plan" && model.selection == .screen("plan"))
+        // Its view takes the keyboard, as a folder opened takes it to the mail.
+        #expect(world.coordinator.screens.focusRequests == 1)
+        // Tab goes on to the screen.
+        #expect(model.tabToScreen() && world.coordinator.screens.focusRequests == 2)
         // The account shown, clicked: its page back as it was, not its inbox.
         let calls = page.calls
         model.select(.account(a), byUser: true)

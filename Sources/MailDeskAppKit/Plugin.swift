@@ -54,17 +54,41 @@ public struct PluginScreen {
     }
 }
 
-/// A screen's own choices in the sidebar, under its row while it is shown (beside its view they
-/// would narrow it; the accounts are folded meanwhile): a folding group titled `title`,
-/// remembered folded or not. `view` sizes itself, at most `sidebarPanelRoom` high so the
-/// accounts below stay in sight (scrolling past it), and isn't selectable.
-public struct SidebarPanel {
-    public let title: String
-    public let view: AnyView
+/// A screen's own choices in the sidebar (beside its view they would narrow it): rows under its
+/// row while it is shown, which unfolds like the selected account's folders (folded or not is
+/// remembered; the accounts are folded meanwhile). The sidebar draws them, so the arrow keys
+/// walk them with the other rows; Return or Space, or a click, flips a box.
+@MainActor
+public final class SidebarPanel: ObservableObject {
+    /// Set by the plugin as its choices change.
+    @Published public var rows: [SidebarPanelRow]
+    let toggle: (String) -> Void
 
-    public init(title: String, _ view: some View) {
+    /// - Parameter toggle: a box's row clicked or chosen by key, by its id.
+    public init(rows: [SidebarPanelRow] = [], toggle: @escaping (String) -> Void) {
+        self.rows = rows
+        self.toggle = toggle
+    }
+}
+
+/// A row of a `SidebarPanel`: a heading (a group's name, a line saying why there is nothing),
+/// or a box, ticked or not, in its colour.
+public struct SidebarPanelRow: Identifiable, Equatable {
+    public enum Kind: Equatable {
+        case heading
+        case box(isOn: Bool, tint: Color)
+    }
+
+    /// Unique within the panel.
+    public let id: String
+    /// Already localized, or the user's own name for something.
+    public let title: String
+    public let kind: Kind
+
+    public init(id: String, title: String, kind: Kind) {
+        self.id = id
         self.title = title
-        self.view = AnyView(view)
+        self.kind = kind
     }
 }
 
@@ -97,7 +121,12 @@ public enum AccountColor {
 }
 
 extension EnvironmentValues {
-    /// The height a screen's `sidebarPanel` may take without pushing the sidebar's other rows
-    /// out of sight; nil outside one.
-    @Entry public var sidebarPanelRoom: CGFloat?
+    /// Goes up each time the screen shown should take the keyboard (its sidebar row clicked, or
+    /// Return on it): a plugin's screen moves the keyboard into its view when this changes, or
+    /// when it appears with a count it hasn't acted on yet (keep the count acted on somewhere
+    /// that outlives the view: shown by ⌘0, the keyboard stays in the sidebar).
+    @Entry public var screenFocusRequests = 0
+    /// Goes up each time ⌘L (Go to Mail List) is pressed over the screen: its own place to start
+    /// from (a calendar's today), the keyboard on it.
+    @Entry public var screenHomeRequests = 0
 }

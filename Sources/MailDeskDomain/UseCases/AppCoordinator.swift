@@ -283,7 +283,13 @@ public final class AppCoordinator {
     /// loads at it.
     public func noticeClicked(accountID: UUID?, pageNote: String? = nil, conversation: String? = nil) {
         let hadPage = accountID.map { pages.hasPage($0) } ?? false
-        if let accountID { accounts.select(accountID) }
+        if let accountID {
+            accounts.select(accountID)
+            // The mail, not an extension's screen: choosing the account shown changes no
+            // selection, so the screen wouldn't go by itself (and Gmail's popout wants the page
+            // on screen).
+            screens.hide()
+        }
         windows.bringMainWindowToFront()
         let page = accountID.flatMap { pages.page(for: $0) }
         let opens = conversation.map(GmailLinks.isConversation) ?? false

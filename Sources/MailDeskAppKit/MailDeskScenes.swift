@@ -152,7 +152,8 @@ public final class MailDeskAppDelegate: NSObject, NSApplicationDelegate {
                 guard let combo = AppServices.shared.shortcuts.combo(for: .search), KeyCombo(event: event) == combo
                 else { return false }
                 let model = AppServices.shared.windowModels.window
-                guard let webView = (model.selectedPage as? WebSession)?.webView,
+                // Over an extension's screen the key is the screen's (or the menus').
+                guard model.showsMail, let webView = (model.selectedPage as? WebSession)?.webView,
                     webView.window?.windowNumber == windowNumber
                 else { return false }
                 model.focusSearch()
@@ -215,32 +216,36 @@ struct MenuCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button("Reload Page") { model.reload() }
                 .shortcut(shortcuts.combo(for: .reload))
+                .disabled(!model.showsMail)
             Button("Back") { model.goBack() }
                 .shortcut(shortcuts.combo(for: .back))
+                .disabled(!model.showsMail)
             Button("Forward") { model.goForward() }
                 .shortcut(shortcuts.combo(for: .forward))
+                .disabled(!model.showsMail)
             Button("Go to Inbox") { model.goToInbox() }
                 .shortcut(shortcuts.combo(for: .inbox))
+                .disabled(!model.showsMail)
             Button("Newer Mail") { pager.showNewer() }
                 .shortcut(shortcuts.combo(for: .newerMail))
-                .disabled(!pager.canShowNewer)
+                .disabled(!pager.canShowNewer || !model.showsMail)
             Button("Older Mail") { pager.showOlder() }
                 .shortcut(shortcuts.combo(for: .olderMail))
-                .disabled(!pager.canShowOlder)
+                .disabled(!pager.canShowOlder || !model.showsMail)
             Divider()
         }
 
         CommandMenu("Message") {
             Button("Search Mail") { model.focusSearch() }
                 .shortcut(shortcuts.combo(for: .search))
-                .disabled(!model.hasSelectedPage)
+                .disabled(!model.showsMail)
             Button("Go to Mail List") { model.focusMailList() }
                 .shortcut(shortcuts.combo(for: .mailList))
-                .disabled(!model.hasSelectedPage)
+                .disabled(!model.canGoToList)
             Divider()
             Button("Mark as Read or Unread") { model.toggleRead() }
                 .shortcut(shortcuts.combo(for: .toggleRead))
-                .disabled(!model.hasSelectedPage)
+                .disabled(!model.showsMail)
         }
 
         CommandMenu("Account") {

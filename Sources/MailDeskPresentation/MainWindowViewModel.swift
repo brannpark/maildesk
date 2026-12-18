@@ -22,11 +22,21 @@ public final class MainWindowViewModel: ObservableObject {
         coordinator.screens.$shownID.removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &subscriptions)
+        coordinator.screens.$focusRequests.dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
+        coordinator.screens.$homeRequests.dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
     }
 
     /// The extension's screen the detail shows instead of the selected account's Gmail.
     public var shownScreen: Screen? { coordinator.screens.shown }
     private var showsScreen: Bool { shownScreen != nil }
+    /// For the screen's view: it takes the keyboard when this goes up (`Screens.focus`).
+    public var screenFocusRequests: Int { coordinator.screens.focusRequests }
+    /// For the screen's view: ⌘L over it (`Screens.goHome`).
+    public var screenHomeRequests: Int { coordinator.screens.homeRequests }
 
     private var accounts: AccountsInteractor { coordinator.accounts }
 
@@ -66,14 +76,16 @@ public final class MainWindowViewModel: ObservableObject {
         }
     }
 
-    /// An extension's screen from the menu (without accounts the welcome screen stays).
+    /// An extension's screen from the menu (⌘0; without accounts the welcome screen stays): the
+    /// keyboard goes to its sidebar row, as ⌘1–9 of the account shown put it on its folders.
     public func showScreen(_ id: String) {
         guard hasAccounts else { return }
         coordinator.screens.show(id)
+        sidebarFocusRequests += 1
     }
 
-    /// Goes up each time the keyboard should move to the sidebar (⌘1–9 of the account shown), so
-    /// the arrow keys walk its folders from the one on screen (the Inbox by default).
+    /// Goes up each time the keyboard should move to the sidebar (⌘1–9 of the account shown, ⌘0),
+    /// so the arrow keys walk its rows from the one shown (the Inbox by default).
     @Published public private(set) var sidebarFocusRequests = 0
     /// Goes up each time ⌘1–9 switched accounts: the keyboard goes to the mail list of the
     /// account switched to, once its page is in the window (the view does it).
@@ -85,6 +97,13 @@ public final class MainWindowViewModel: ObservableObject {
     /// Whether page actions (quick settings, New Message, reload) have a page to act on.
     public var hasSelectedPage: Bool { selectedPage != nil }
 
+    /// The mail is on screen: the menus' actions on it (⌘L, ⌘F, ⇧⌘U, reload, back, pages…) work
+    /// only then, not over an extension's screen, where they acted on a page out of sight.
+    public var showsMail: Bool { hasSelectedPage && !showsScreen }
+
+    /// ⌘L works on the mail and over an extension's screen, which takes it as its own start.
+    public var canGoToList: Bool { showsMail || showsScreen }
+
     // MARK: Actions
 
     public func addAccount() { coordinator.addAccount() }
@@ -93,26 +112,27 @@ public final class MainWindowViewModel: ObservableObject {
     /// panel (the reading pane control opens that one).
     public func showAllSettings() { selectedPage?.openMailbox(Self.allSettings) }
     static let allSettings = "#settings/general"
-    public func reload() { selectedPage?.reload() }
-    public func goBack() { selectedPage?.goBack() }
-    public func goForward() { selectedPage?.goForward() }
-    public func goToInbox() {
-        coordinator.screens.hide()
-        selectedPage?.load(GmailLinks.inbox)
-    }
-    public func toggleRead() { selectedPage?.toggleRead() }
+    public func reload() { mailPage?.reload() }
+    public func goBack() { mailPage?.goBack() }
+    public func goForward() { mailPage?.goForward() }
+    public func goToInbox() { mailPage?.load(GmailLinks.inbox) }
+    public func toggleRead() { mailPage?.toggleRead() }
     public func focusSearch() {
-        guard let page = selectedPage else { return }
+        guard let page = mailPage else { return }
         page.focusSearch()
         coordinator.tutorial.handle(.searched)
     }
     /// ⌘L: the keyboard goes to the mail list, on the conversation selected before or its first.
     public func focusMailList() {
-        coordinator.screens.hide()
+        if showsScreen { return coordinator.screens.goHome() }
         guard let page = selectedPage else { return }
         page.focusMailList()
         coordinator.tutorial.handle(.movedToMailList)
     }
+    /// The selected account's page while it is on screen (the menus' items are disabled
+    /// otherwise; a key monitor may still call).
+    private var mailPage: GmailPage? { showsScreen ? nil : selectedPage }
+
     public func selectNext() { accounts.selectAdjacent(1) }
     public func selectPrevious() { accounts.selectAdjacent(-1) }
     /// ⌘1–9. Another account: switched to, the keyboard on its mail. The account shown: the

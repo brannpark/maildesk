@@ -140,23 +140,36 @@ struct MainWindowViewModelTests {
         #expect(model.mailListFocusRequests == 2 && model.sidebarFocusRequests == 1)
     }
 
-    @Test func aPluginsScreenTakesTheDetailUntilMailIsAskedFor() {
+    @Test func aPluginsScreenTakesTheDetailUntilAnAccountIsChosen() throws {
         let (model, world) = make()
+        let page = try #require(world.showSelected())
         let screens = world.coordinator.screens
         screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
         var changes = 0
         let watch = model.objectWillChange.sink { changes += 1 }
+        #expect(model.showsMail && model.canGoToList)
         screens.show("plan")
         #expect(model.shownScreen?.id == "plan" && model.title == "Plan" && changes == 1)
+        // The mail's actions are off over the screen: they'd act on a page out of sight.
+        #expect(!model.showsMail && model.canGoToList)
+        let calls = page.calls
+        model.reload()
+        model.goBack()
+        model.goForward()
+        model.goToInbox()
+        model.toggleRead()
+        model.focusSearch()
+        model.focusMailList()
+        #expect(model.shownScreen?.id == "plan" && page.calls == calls)
+        // ⌘L is the screen's own: its start, the keyboard on it.
+        #expect(model.screenHomeRequests == 1)
+        // Its view is told to take the keyboard.
+        screens.focus()
+        #expect(model.screenFocusRequests == 1 && changes == 3)
         // ⌘1 of the account shown: its mail back, the keyboard on it.
         model.select(index: 0)
         #expect(model.shownScreen == nil && model.mailListFocusRequests == 1 && model.sidebarFocusRequests == 0)
-        screens.show("plan")
-        model.goToInbox()
-        #expect(model.shownScreen == nil)
-        screens.show("plan")
-        model.focusMailList()
-        #expect(model.shownScreen == nil)
+        #expect(model.showsMail)
         watch.cancel()
     }
 
@@ -170,8 +183,9 @@ struct MainWindowViewModelTests {
                 ScreenMenuItem(id: "plan", title: "Plan", shortcut: "0"),
                 ScreenMenuItem(id: "more", title: "More", shortcut: nil),
             ])
+        // ⌘0: the screen, the keyboard on its sidebar row.
         model.showScreen("more")
-        #expect(model.shownScreen?.id == "more")
+        #expect(model.shownScreen?.id == "more" && model.sidebarFocusRequests == 1)
     }
 
     @Test func withoutAccountsNoScreenIsShown() {

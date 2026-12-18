@@ -402,6 +402,13 @@ struct AppCoordinatorTests {
         world.coordinator.noticeClicked(accountID: c)
         #expect(world.accounts.selectedID == b)
         #expect(world.windows.broughtToFront == 3)
+        // Over an extension's screen, the notice of the account shown brings its mail back.
+        world.coordinator.screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
+        world.coordinator.screens.show("plan")
+        world.coordinator.noticeClicked(accountID: nil)
+        #expect(world.coordinator.screens.shownID == "plan")
+        world.coordinator.noticeClicked(accountID: b)
+        #expect(world.coordinator.screens.shownID == nil && world.accounts.selectedID == b)
     }
 
     @Test func clickingGmailsNotificationOpensItsMail() {
