@@ -45,6 +45,11 @@ show made-up accounts only: take them with the demo copy, then edit names, addre
 in. Stills only: plain screen recordings were tried and dropped (blurry text, hover changes
 without a visible cursor).
 
+README's "Why MailDesk" (a Mermaid diagram, which GitHub draws) and the project page's "Your mail
+stays in Gmail" (the same diagram as inline SVG in the page's colours, so it follows dark mode)
+say why the app is a window around Gmail and not a POP/IMAP client, with what that gives and
+gives up (no offline mail). Keep the two in step.
+
 - `build-app.sh` signs ad-hoc with a designated requirement of the bundle id, not the default
   code hash: otherwise every build is another app to macOS, and Notification Center drops clicks
   on an earlier build's notifications ("Failed to find app … for response" in `usernoted`'s log).

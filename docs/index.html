@@ -94,6 +94,23 @@
   .note { max-width: 640px; margin: 10px auto 0; color: var(--muted); font-size: 15px; text-align: center; }
   kbd { font: 600 13px/1 -apple-system, sans-serif; padding: 3px 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--card); }
 
+  /* The structure diagram: drawn in the page's colours, so it follows dark mode. */
+  .diagram { max-width: 960px; margin: 0 auto 44px; }
+  .diagram svg { width: 100%; height: auto; display: block; }
+  .diagram .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  .diagram .group { fill: none; stroke: var(--line); stroke-width: 1.5; }
+  .diagram .app { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .diagram .title { fill: var(--text); font-weight: 600; font-size: 17px; }
+  .diagram .name { fill: var(--text); font-weight: 600; font-size: 14.5px; }
+  .diagram .small { fill: var(--muted); font-size: 12.5px; }
+  .diagram .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .diagram .arrowhead { fill: var(--muted); }
+  .tradeoffs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; max-width: 960px; margin: 0 auto; }
+  .tradeoffs h3 { margin: 0 0 12px; font-size: 18px; }
+  .tradeoffs ul { margin: 0; padding-left: 20px; color: var(--muted); font-size: 15.5px; }
+  .tradeoffs li { margin-bottom: 8px; }
+  .tradeoffs b { color: var(--text); font-weight: 600; }
+
   footer { padding: 40px 0 56px; color: var(--muted); font-size: 14px; text-align: center; border-top: 1px solid var(--line); }
   footer p { margin: 6px 0; }
 
@@ -109,6 +126,7 @@
   <header class="top">
     <a class="brand" href="./"><img src="favicon.png" alt="">MailDesk</a>
     <nav>
+      <a href="#why">Why</a>
       <a href="#features">Features</a>
       <a href="#privacy">Privacy</a>
       <a href="#install">Install</a>
@@ -136,6 +154,89 @@
     </figure>
   </div>
 </div>
+
+<section id="why">
+  <div class="wrap">
+    <h2>Your mail stays in Gmail</h2>
+    <p class="sub">Mail apps that use POP or IMAP keep a copy of every message on the Mac. With large mailboxes that copy fills the disk, new mail takes longer to fetch, and what you read or archive reaches your other devices late. MailDesk keeps Gmail as the only copy: each account is the real Gmail website with its own sign-in, and MailDesk adds a native sidebar, Mac-style keyboard shortcuts for using it without a mouse, and notifications through macOS.</p>
+    <figure class="diagram">
+      <svg viewBox="0 0 960 400" role="img" aria-labelledby="diagram-title">
+        <title id="diagram-title">How MailDesk works: each Gmail account at Google is shown live in its own web page inside MailDesk, which adds a native sidebar, takes keyboard shortcuts and sends new mail to Notification Center and the Dock. No copy of the mail is kept on the Mac.</title>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="arrowhead" d="M0 0 10 5 0 10z"/>
+          </marker>
+        </defs>
+        <rect class="group" x="10" y="30" width="230" height="350" rx="16"/>
+        <text class="title" x="125" y="62" text-anchor="middle">Google</text>
+        <text class="small" x="125" y="82" text-anchor="middle">the only copy of your mail</text>
+        <rect class="box" x="35" y="145" width="180" height="62" rx="10"/>
+        <text class="name" x="125" y="172" text-anchor="middle">Gmail</text>
+        <text class="small" x="125" y="191" text-anchor="middle">account A</text>
+        <rect class="box" x="35" y="235" width="180" height="62" rx="10"/>
+        <text class="name" x="125" y="262" text-anchor="middle">Gmail</text>
+        <text class="small" x="125" y="281" text-anchor="middle">account B</text>
+        <text class="small" x="125" y="330" text-anchor="middle">… one per account</text>
+
+        <rect class="app" x="300" y="10" width="400" height="380" rx="18"/>
+        <text class="title" x="500" y="42" text-anchor="middle">MailDesk on your Mac</text>
+        <rect class="box" x="325" y="60" width="350" height="62" rx="10"/>
+        <text class="name" x="500" y="87" text-anchor="middle">Native sidebar</text>
+        <text class="small" x="500" y="106" text-anchor="middle">accounts, folders and labels, unread counts</text>
+        <rect class="box" x="325" y="145" width="350" height="62" rx="10"/>
+        <text class="name" x="500" y="172" text-anchor="middle">Gmail web page, account A</text>
+        <text class="small" x="500" y="191" text-anchor="middle">its own sign-in and data</text>
+        <rect class="box" x="325" y="235" width="350" height="62" rx="10"/>
+        <text class="name" x="500" y="262" text-anchor="middle">Gmail web page, account B</text>
+        <text class="small" x="500" y="281" text-anchor="middle">its own sign-in and data</text>
+        <rect class="box" x="325" y="315" width="350" height="55" rx="10"/>
+        <text class="name" x="500" y="339" text-anchor="middle">Mac-style keyboard shortcuts</text>
+        <text class="small" x="500" y="357" text-anchor="middle">sidebar, mail list and messages without a mouse</text>
+
+        <rect class="group" x="760" y="30" width="190" height="350" rx="16"/>
+        <text class="title" x="855" y="62" text-anchor="middle">macOS</text>
+        <rect class="box" x="780" y="145" width="150" height="62" rx="10"/>
+        <text class="name" x="855" y="172" text-anchor="middle">Notification</text>
+        <text class="name" x="855" y="190" text-anchor="middle">Center</text>
+        <rect class="box" x="780" y="235" width="150" height="62" rx="10"/>
+        <text class="name" x="855" y="262" text-anchor="middle">Dock</text>
+        <text class="small" x="855" y="281" text-anchor="middle">unread count</text>
+        <rect class="box" x="780" y="315" width="150" height="55" rx="10"/>
+        <text class="name" x="855" y="347" text-anchor="middle">Keyboard</text>
+
+        <path class="edge" d="M217 176H323" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text class="small" x="270" y="166" text-anchor="middle">live</text>
+        <path class="edge" d="M217 266H323" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+        <text class="small" x="270" y="256" text-anchor="middle">live</text>
+        <path class="edge" d="M500 145V124" marker-end="url(#arrow)"/>
+        <path class="edge" d="M677 176H778" marker-end="url(#arrow)"/>
+        <text class="small" x="728" y="166" text-anchor="middle">new mail</text>
+        <path class="edge" d="M677 266H778" marker-end="url(#arrow)"/>
+        <text class="small" x="728" y="256" text-anchor="middle">counts</text>
+        <path class="edge" d="M778 342H677" marker-end="url(#arrow)"/>
+      </svg>
+    </figure>
+    <div class="tradeoffs">
+      <div class="card">
+        <h3>What this gives you</h3>
+        <ul>
+          <li><b>No mailbox on the Mac.</b> However large your mailboxes grow, they never fill the disk.</li>
+          <li><b>Nothing to fetch or sync.</b> An account shows what Gmail has right now; what you read or archive is done in Gmail, so your phone sees it at once.</li>
+          <li><b>All of Gmail.</b> Search, filters, labels and categories work as on the web, because it is the web.</li>
+          <li><b>Keyboard only, if you like.</b> Accounts, sidebar, mail list and search without a mouse, even without arrow keys.</li>
+          <li><b>Notifications from macOS.</b> New mail of every account in Notification Center, the unread count on the Dock.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>What it gives up</h3>
+        <ul>
+          <li><b>No offline mail.</b> No copy of your messages is kept, so without an internet connection you can't read, search or write mail.</li>
+          <li><b>Gmail only.</b> And MailDesk's features follow Gmail's web page: when Google changes it, a feature may need an update, while Gmail itself keeps working.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
 
 <section id="features" class="alt">
   <div class="wrap">

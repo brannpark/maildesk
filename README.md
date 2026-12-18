@@ -21,6 +21,63 @@ Project page: [brannpark.github.io/maildesk](https://brannpark.github.io/maildes
 > MailDesk is an independent project. It is not affiliated with, endorsed by or sponsored by
 > Google. Gmail is a trademark of Google LLC.
 
+## Why MailDesk
+
+Mail apps that use POP or IMAP download a copy of every message and keep it on the Mac. With a
+large mailbox, or several of them, that copy becomes the problem: it fills the disk, fetching new
+mail takes longer and longer, and what you do on one device (read, archive, label) reaches the
+others late.
+
+MailDesk keeps Gmail as the only place your mail lives. Each account is the real Gmail website in
+its own web view, with its own sign-in, so there is nothing to download, copy or keep in sync.
+Around it MailDesk adds what a browser tab lacks: a native sidebar, Mac-style
+[keyboard shortcuts](#keyboard-shortcuts) that make MailDesk usable without a mouse, and new
+mail in macOS's Notification Center and on the Dock.
+
+```mermaid
+flowchart LR
+    subgraph Google["Google: the only copy of your mail"]
+        GA[("Gmail<br>account A")]
+        GB[("Gmail<br>account B")]
+    end
+    subgraph App["MailDesk on your Mac"]
+        SB["Native sidebar<br>accounts, folders, unread counts"]
+        WA["Gmail web page, account A<br>its own sign-in and data"]
+        WB["Gmail web page, account B<br>its own sign-in and data"]
+    end
+    subgraph Mac["macOS"]
+        KB["Keyboard"]
+        NC["Notification Center<br>and Dock badge"]
+    end
+    GA <-->|live, nothing copied| WA
+    GB <-->|live, nothing copied| WB
+    WA -->|menu and counts| SB
+    WB -->|menu and counts| SB
+    KB -->|Mac-style shortcuts| App
+    WA -->|new mail| NC
+    WB -->|new mail| NC
+```
+
+**What this gives you**
+
+- **No mailbox on the Mac.** However large your mailboxes grow, MailDesk doesn't store them, so
+  they never fill the disk.
+- **Nothing to fetch or sync.** An account shows what Gmail has right now. Reading, archiving and
+  labelling happen in Gmail itself, so your phone and the web see them at once.
+- **All of Gmail.** Search, filters, labels, categories and everything else work as on the web,
+  because it is the web.
+- **Keyboard only, if you like.** Switch accounts, move through the sidebar and the mail list,
+  open, select, mark and search mail without a mouse, even on keyboards without arrow keys.
+- **Notifications from macOS.** New mail of every account arrives in Notification Center, and
+  the Dock shows the unread count.
+
+**What it gives up**
+
+- **No offline mail.** MailDesk keeps no copy of your messages, so without an internet
+  connection you can't read, search or write mail.
+- **Gmail only**, and its features follow Gmail's web page: when Google changes the page, a
+  MailDesk feature may need an update (Gmail itself keeps working).
+
 ## Features
 
 ### Accounts
