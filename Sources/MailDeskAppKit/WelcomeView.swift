@@ -30,11 +30,8 @@ struct WelcomeView: View {
                 VStack(spacing: 10) {
                     Button(action: addAccount) {
                         Label("Add Account", systemImage: "plus")
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 3)
                     }
-                    .glassButtonStyle(prominent: true)
-                    .controlSize(.large)
+                    .buttonStyle(.ds(.primary, size: .large))
                     .keyboardShortcut(.defaultAction)
                     Text(
                         "MailDesk talks only to Google (and GitHub, if you turn on update checks). Nothing is collected."

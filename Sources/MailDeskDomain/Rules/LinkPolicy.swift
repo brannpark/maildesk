@@ -85,7 +85,14 @@ public enum GmailLinks {
         return conversationPrefix + String(number, radix: 16)
     }
 
-    private static let conversationPrefix = "#inbox/"
+    static let conversationPrefix = "#inbox/"
+
+    /// A conversation by Gmail's thread id (hexadecimal, as the Gmail API names it); nil for
+    /// anything else.
+    public static func conversation(threadID: String) -> String? {
+        let hash = conversationPrefix + threadID.lowercased()
+        return isConversation(hash) ? hash : nil
+    }
 
     /// The conversation of Gmail's popout window, which its notification's click opens while
     /// the page is out of sight: `/mail/u/0/popout?…&th=#thread-f:<decimal>&cvid=1`, the `#`

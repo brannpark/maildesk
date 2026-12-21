@@ -13,8 +13,9 @@ extension Scripts {
     // swiftlint:disable function_body_length
     /// Probes Gmail's layout, hides its menu only when the probe passes, and reports the menu.
     /// Elements Gmail draws without a structure to go by (header buttons, settings radios) are
-    /// found by `pageLocator`; `memory` is its remembered fingerprints (`pageMemoryLiteral`).
-    static func gmailNav(enabled: Bool, memory: String = "{}") -> String {
+    /// found by `pageLocator`; `memory` is its remembered fingerprints (`pageMemoryLiteral`),
+    /// `buttons` the extensions' action bar buttons (`actionBarLiteral`).
+    static func gmailNav(enabled: Bool, memory: String = "{}", buttons: String = "[]") -> String {
         #"""
         (() => {
           if (window.__mailDeskNav) return;
@@ -23,6 +24,8 @@ extension Scripts {
           \#(pageLocator)
           const L = MailDeskLocator;
           const memory = \#(memory);
+          // Extensions' buttons for Gmail's action bar (`gmailActionBar`).
+          const actionBarButtons = \#(buttons);
 
           const FOLDERS = ['#inbox', '#starred', '#snoozed', '#imp', '#sent', '#scheduled', '#drafts',
                            '#all', '#spam', '#trash', '#chats', '#category/', '#label/'];
@@ -629,6 +632,8 @@ extension Scripts {
           }
 
           \#(gmailNavKeyboard)
+
+          \#(gmailActionBar)
 
           // MARK: Read and unread
 

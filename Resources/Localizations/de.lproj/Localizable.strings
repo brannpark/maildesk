@@ -206,3 +206,6 @@
 "Restore Defaults" = "Standard wiederherstellen";
 "Its shortcut %@ is taken by “%@”." = "Sein Kurzbefehl %1$@ wird von „%2$@“ verwendet.";
 "Shortcuts taken by another: %lld. Each is marked below." = "Kurzbefehle, die ein anderer verwendet: %lld. Jeder ist unten markiert.";
+"Can't Reach Gmail" = "Gmail nicht erreichbar";
+"Check your internet connection. MailDesk tries again when it's back." = "Prüfe deine Internetverbindung. MailDesk versucht es erneut, sobald sie zurück ist.";
+"Try Again" = "Erneut versuchen";

@@ -48,10 +48,12 @@ struct ProblemReportGuide: View {
                     model.dismiss()
                     close()
                 }
+                .buttonStyle(.dsSecondary)
                 Button("Report…") {
                     model.report()
                     close()
                 }
+                .buttonStyle(.dsPrimary)
                 .keyboardShortcut(.defaultAction)
             }
         }

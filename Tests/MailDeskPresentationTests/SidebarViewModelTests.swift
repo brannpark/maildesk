@@ -168,6 +168,33 @@ struct SidebarViewModelTests {
         #expect(model.groups[0].isExpanded)
     }
 
+    @Test func accountScreensFollowTheFoldersOfTheAccountsThatListThem() throws {
+        let (model, world, page) = withFolders([item("#inbox", name: "Inbox")])
+        let screens = world.coordinator.screens
+        screens.addAccountScreen(Screen(id: "kept", title: "Kept", systemImage: "tray"))
+        screens.list("kept", for: [a, b])
+        let rows = model.groups[0].folders
+        let row = try #require(rows.last)
+        #expect(rows.count == systemKeys.count + 1)
+        #expect(row.item == .accountScreen(a, "kept") && row.id == "\(a)-screen-kept")
+        #expect(row.name == "Kept" && row.icon == "tray" && row.unread == nil && row.depth == 0)
+        // Without Gmail's menu (no page for b) the account still unfolds into it.
+        model.select(.accountScreen(b, "kept"), byUser: true)
+        #expect(world.accounts.selectedID == b)
+        #expect(model.selection == .accountScreen(b, "kept"))
+        #expect(model.groups[1].folders.map(\.item) == [.accountScreen(b, "kept")])
+        #expect(model.groups[1].isExpanded && !model.groups[0].isFoldable)
+        #expect(screens.focusRequests == 1)
+        // Its account clicked: its mail again; a folder clicked: that folder.
+        model.select(.account(b), byUser: true)
+        #expect(screens.shownID == nil && world.accounts.selectedID == b)
+        model.select(.account(a), byUser: true)
+        model.select(.accountScreen(a, "kept"), byUser: true)
+        model.select(.mailbox(a, "#inbox"), byUser: true)
+        #expect(screens.shownID == nil)
+        #expect(page.calls.contains(.openFolder("#inbox")))
+    }
+
     @Test(arguments: [GmailMenuSnapshot.Status.pending, .disabled, .unavailable("no menu")])
     func foldersOnlyWhileGmailsMenuIsInTheSidebar(status: GmailMenuSnapshot.Status) {
         let (model, world) = make()

@@ -206,3 +206,6 @@
 "Restore Defaults" = "기본값으로 복원";
 "Its shortcut %@ is taken by “%@”." = "단축키 %1$@은(는) “%2$@”이(가) 쓰고 있습니다.";
 "Shortcuts taken by another: %lld. Each is marked below." = "다른 항목이 쓰고 있는 단축키: %lld개. 아래에 표시되어 있습니다.";
+"Can't Reach Gmail" = "Gmail에 연결할 수 없음";
+"Check your internet connection. MailDesk tries again when it's back." = "인터넷 연결을 확인하세요. 연결이 돌아오면 MailDesk가 다시 시도합니다.";
+"Try Again" = "다시 시도";

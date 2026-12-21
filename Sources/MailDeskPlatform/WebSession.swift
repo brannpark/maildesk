@@ -42,6 +42,8 @@ public final class WebSession: NSObject, GmailPage {
     private static let timings = Logger(subsystem: OSEventLog.subsystem, category: "performance")
     private var loadStarted: (date: Date, signpost: OSSignpostIntervalState)?
     private var uncovered: AnyCancellable?
+    /// What `load` was last asked for.
+    private var requested: URL?
 
     init(accountID: UUID, role: PageRole, platform: WebPlatform, configuration: WKWebViewConfiguration? = nil) {
         self.accountID = accountID
@@ -55,7 +57,8 @@ public final class WebSession: NSObject, GmailPage {
             ?? Self.configuration(
                 store: platform.stores.store(for: accountID), role: role,
                 gmailMenu: platform.preferences.gmailMenuInSidebar,
-                memory: Scripts.pageMemoryLiteral(platform.elementMemory))
+                memory: Scripts.pageMemoryLiteral(platform.elementMemory),
+                buttons: Scripts.actionBarLiteral(platform.coordinator?.actionBarButtons.all ?? []))
         webView = WKWebView(frame: .zero, configuration: configuration)
         super.init()
 
@@ -79,7 +82,7 @@ public final class WebSession: NSObject, GmailPage {
 
     private static func configuration(
         store: WKWebsiteDataStore, role: PageRole,
-        gmailMenu: Bool, memory: String
+        gmailMenu: Bool, memory: String, buttons: String
     ) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = store
@@ -97,7 +100,8 @@ public final class WebSession: NSObject, GmailPage {
         if role == .main {
             scripts.addUserScript(
                 WKUserScript(
-                    source: Scripts.gmailNav(enabled: gmailMenu, memory: memory), injectionTime: .atDocumentStart,
+                    source: Scripts.gmailNav(enabled: gmailMenu, memory: memory, buttons: buttons),
+                    injectionTime: .atDocumentStart,
                     forMainFrameOnly: true, in: .gmailNav))
         }
         return configuration
@@ -106,13 +110,15 @@ public final class WebSession: NSObject, GmailPage {
     // MARK: GmailPage
 
     public func load(_ url: URL) {
+        requested = url
         if role == .main { startLoading() }
         webView.load(URLRequest(url: url))
     }
 
     public func reload() {
         if role == .main { startLoading() }
-        webView.reload()
+        // A first load that failed left nothing to reload: load what was asked for again.
+        if webView.url == nil, let requested { webView.load(URLRequest(url: requested)) } else { webView.reload() }
     }
 
     private func startLoading() {

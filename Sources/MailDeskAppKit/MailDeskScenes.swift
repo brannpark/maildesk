@@ -19,8 +19,10 @@ final class AppServices {
     /// The plugins' screens' views, by `Screen.id`.
     let screenViews: [String: AnyView]
     let screenDetails: [String: AnyView]
+    let screenIcons: [String: AnyView]
     let screenPanels: [String: SidebarPanel]
     let settingsTabs: [PluginSettingsTab]
+    let unreachablePage: PluginUnreachablePage?
 
     private init() {
         do {
@@ -29,26 +31,42 @@ final class AppServices {
             coordinator = try container.resolve()
             var views: [String: AnyView] = [:]
             var details: [String: AnyView] = [:]
+            var icons: [String: AnyView] = [:]
             var panels: [String: SidebarPanel] = [:]
             var tabs: [PluginSettingsTab] = []
+            var unreachable: PluginUnreachablePage?
+            var accountViews: [String: PluginAccountScreen] = [:]
             for plugin in plugins {
+                // Before the coordinator starts: its first page is made with them.
+                for button in try plugin.actionBarButtons(container) {
+                    coordinator.actionBarButtons.add(button.button, pressed: button.pressed)
+                }
+                if unreachable == nil { unreachable = try plugin.unreachablePage(container) }
                 for screen in try plugin.screens(container) {
                     coordinator.screens.add(screen.screen)
                     views[screen.screen.id] = screen.view
                     details[screen.screen.id] = screen.sidebarDetail
+                    icons[screen.screen.id] = screen.sidebarIcon
                     panels[screen.screen.id] = screen.sidebarPanel
+                }
+                for screen in try plugin.accountScreens(container) {
+                    coordinator.screens.addAccountScreen(screen.screen)
+                    accountViews[screen.screen.id] = screen
                 }
                 tabs += try plugin.settingsTabs(container)
             }
             screenViews = views
             screenDetails = details
+            screenIcons = icons
             screenPanels = panels
             settingsTabs = tabs
+            unreachablePage = unreachable
             windowModels = WindowModels(
                 window: try container.resolve(), sidebar: try container.resolve(),
                 readingPane: try container.resolve(), pager: try container.resolve(), setup: try container.resolve(),
                 problems: try container.resolve(), tutorial: try container.resolve(), screenViews: views,
-                screenDetails: details, screenPanels: panels)
+                screenDetails: details, screenIcons: icons, screenPanels: panels, unreachablePage: unreachable,
+                accountScreenViews: accountViews)
             settings = try container.resolve()
             shortcuts = try container.resolve()
         } catch {
@@ -254,7 +272,7 @@ struct MenuCommands: Commands {
             Button("Previous Account") { model.selectPrevious() }
                 .shortcut(shortcuts.combo(for: .previousAccount))
             Divider()
-            // The extensions' screens, above the accounts as in the sidebar: ⌘0 for the first.
+            // The extensions' screens, above the accounts as in the sidebar: ⌘0, ⌘-, ⌘= in order.
             ForEach(model.screenMenu) { item in
                 let button = Button(item.title) { model.showScreen(item.id) }
                 if let shortcut = item.shortcut {

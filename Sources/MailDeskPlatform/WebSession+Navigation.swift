@@ -64,10 +64,12 @@ extension WebSession: WKNavigationDelegate {
         revealPopupWindow()
         // Somewhere other than Gmail (Google's sign-in when signed out): nothing to wait for.
         if role == .main, !LinkPolicy.isGmail(webView.url) { loading.finish() }
+        if role == .main { platform.coordinator?.pageArrived(for: accountID) }
     }
 
     public func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         loading.finish()
+        reportFailure(error)
     }
 
     public func webView(
@@ -75,6 +77,15 @@ extension WebSession: WKNavigationDelegate {
         withError error: Error
     ) {
         loading.finish()
+        reportFailure(error)
+    }
+
+    /// Without a connection the window shows why instead of a blank page.
+    private func reportFailure(_ error: Error) {
+        guard role == .main else { return }
+        let error = error as NSError
+        platform.coordinator?.pageFailed(
+            for: accountID, offline: NetworkFailure.isOffline(domain: error.domain, code: error.code))
     }
 
     public func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {

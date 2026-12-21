@@ -140,6 +140,14 @@ struct MainWindowViewModelTests {
         #expect(model.mailListFocusRequests == 2 && model.sidebarFocusRequests == 1)
     }
 
+    @Test func anAccountScreenSaysWhoseItIs() {
+        let (model, world) = make()
+        world.coordinator.screens.addAccountScreen(Screen(id: "kept", title: "Kept", systemImage: "tray"))
+        #expect(model.shownScreenAccount == nil)
+        world.coordinator.showAccountScreen("kept", of: b)
+        #expect(model.shownScreen?.id == "kept" && model.shownScreenAccount == b && model.title == "Kept")
+    }
+
     @Test func aPluginsScreenTakesTheDetailUntilAnAccountIsChosen() throws {
         let (model, world) = make()
         let page = try #require(world.showSelected())
@@ -173,16 +181,14 @@ struct MainWindowViewModelTests {
         watch.cancel()
     }
 
-    @Test func theFirstScreenHasCommandZero() {
+    @Test func theScreensHaveTheNumberRowsKeysAfterTheAccounts() {
         let (model, world) = make()
         #expect(model.screenMenu.isEmpty)
-        world.coordinator.screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
-        world.coordinator.screens.add(Screen(id: "more", title: "More", systemImage: "star"))
-        #expect(
-            model.screenMenu == [
-                ScreenMenuItem(id: "plan", title: "Plan", shortcut: "0"),
-                ScreenMenuItem(id: "more", title: "More", shortcut: nil),
-            ])
+        for id in ["plan", "more", "third", "fourth"] {
+            world.coordinator.screens.add(Screen(id: id, title: id, systemImage: "star"))
+        }
+        #expect(model.screenMenu.map(\.shortcut) == ["0", "-", "=", nil])
+        #expect(model.screenMenu.first == ScreenMenuItem(id: "plan", title: "plan", shortcut: "0"))
         // ⌘0: the screen, the keyboard on its sidebar row.
         model.showScreen("more")
         #expect(model.shownScreen?.id == "more" && model.sidebarFocusRequests == 1)
@@ -358,6 +364,26 @@ struct MainWindowViewModelTests {
         await world.feedUnread([b: 5, c: 7])
         #expect(world.unread.tally.total == 12)
         #expect(changes.count == 0)
+    }
+
+    @Test func anUnreachablePageIsToldAndTriedAgain() {
+        let (model, world) = make(last: a)
+        world.coordinator.start()
+        world.unread.stopPolling()
+        var changes = 0
+        let watch = model.objectWillChange.sink { changes += 1 }
+        #expect(model.unreachableAccount == nil)
+        world.coordinator.pageFailed(for: a, offline: true)
+        #expect(model.unreachableAccount == a)
+        #expect(changes == 1)
+        model.retryPage()
+        #expect(world.fakePage(a)?.calls.last == .reload)
+        // Another account selected: its page is fine.
+        world.accounts.select(b)
+        #expect(model.unreachableAccount == nil)
+        watch.cancel()
+        // Without accounts Try Again has nothing to load.
+        make([]).0.retryPage()
     }
 
     @Test func titleUpdatesDontReRenderTheWindow() {

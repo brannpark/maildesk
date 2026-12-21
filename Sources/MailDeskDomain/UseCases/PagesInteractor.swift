@@ -24,6 +24,10 @@ public final class PagesInteractor: ObservableObject {
         pool = PagePool(limit: limit)
     }
 
+    /// Accounts whose page couldn't reach Gmail (no connection) when it last tried; the window
+    /// shows why, or an extension's view, until it does.
+    @Published public private(set) var unreachable: Set<UUID> = []
+
     public func page(for id: UUID) -> GmailPage? { pages[id] }
     public func hasPage(_ id: UUID) -> Bool { pages[id] != nil }
     public var pageIDs: Set<UUID> { Set(pages.keys) }
@@ -86,7 +90,18 @@ public final class PagesInteractor: ObservableObject {
         for page in pages.values { page.setGmailMenuInSidebar(enabled) }
     }
 
+    /// The page failed to load for want of a connection; accounts without a page are ignored.
+    public func markUnreachable(_ id: UUID) {
+        if pages[id] != nil, !unreachable.contains(id) { unreachable.insert(id) }
+    }
+
+    /// The page reached Gmail.
+    public func markReached(_ id: UUID) {
+        if unreachable.contains(id) { unreachable.remove(id) }
+    }
+
     private func close(_ id: UUID) {
+        markReached(id)
         if let page = pages.removeValue(forKey: id) {
             page.tearDown()
             pagesChanged.send()

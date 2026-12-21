@@ -206,3 +206,6 @@
 "Restore Defaults" = "デフォルトに戻す";
 "Its shortcut %@ is taken by “%@”." = "ショートカット %1$@ は「%2$@」が使っています。";
 "Shortcuts taken by another: %lld. Each is marked below." = "ほかの項目が使っているショートカット：%lld。下に印があります。";
+"Can't Reach Gmail" = "Gmailに接続できません";
+"Check your internet connection. MailDesk tries again when it's back." = "インターネット接続を確認してください。接続が戻るとMailDeskが再試行します。";
+"Try Again" = "再試行";

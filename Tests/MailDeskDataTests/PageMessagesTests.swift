@@ -496,3 +496,25 @@ struct GmailNotificationMessageTests {
         #expect(note?.body?.count == GmailNotificationMessage.maxText)
     }
 }
+
+struct ActionBarPressTests {
+    @Test func aPressNamesItsButtonAndConversations() {
+        let press = ActionBarPress.parse(["type": "actionBar", "id": "keep", "conversations": ["a1", 7, "b2"]])
+        #expect(press == ActionBarPress(id: "keep", conversations: ["a1", "b2"]))
+    }
+
+    @Test func anythingElseIsDropped() {
+        let bad: [Any?] = [
+            nil, "actionBar", ["type": "pager"], ["type": "actionBar", "conversations": ["a1"]],
+            ["type": "actionBar", "id": "", "conversations": ["a1"]],
+            ["type": "actionBar", "id": String(repeating: "k", count: 41), "conversations": ["a1"]],
+            ["type": "actionBar", "id": "keep", "conversations": "a1"],
+        ]
+        for body in bad { #expect(ActionBarPress.parse(body) == nil) }
+        // A flood is cut before the ids are even looked at.
+        let flood = ActionBarPress.parse([
+            "type": "actionBar", "id": "k", "conversations": Array(repeating: "a", count: 999),
+        ])
+        #expect(flood?.conversations.count == ActionBarButton.maxConversations * 2)
+    }
+}

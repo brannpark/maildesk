@@ -72,6 +72,7 @@ struct ShortcutRulesTests {
 
     @Test(arguments: [
         "cmd+q", "cmd+w", "cmd+c", "cmd+v", "cmd+a", "cmd+z", "shift+cmd+z", "cmd+,", "cmd+0", "cmd+1", "cmd+9",
+        "cmd+-", "cmd+=",
     ])
     func macOSAndMailDesksOwnAreReserved(text: String) {
         #expect(ShortcutRules.refusal(combo(text), for: .search, among: [:]) == .reserved)

@@ -206,3 +206,6 @@
 "Restore Defaults" = "Восстановить по умолчанию";
 "Its shortcut %@ is taken by “%@”." = "Его сочетание %1$@ занято «%2$@».";
 "Shortcuts taken by another: %lld. Each is marked below." = "Сочетания, занятые другими: %lld. Каждое отмечено ниже.";
+"Can't Reach Gmail" = "Нет связи с Gmail";
+"Check your internet connection. MailDesk tries again when it's back." = "Проверьте подключение к интернету. MailDesk попробует снова, когда оно появится.";
+"Try Again" = "Повторить";

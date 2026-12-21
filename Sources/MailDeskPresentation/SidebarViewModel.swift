@@ -9,6 +9,8 @@ public enum SidebarItem: Hashable {
     case screen(String)
     case account(UUID)
     case mailbox(UUID, String)
+    /// An extension's account screen (`Screens.accountScreens`), under an account's folders.
+    case accountScreen(UUID, String)
 }
 
 /// Mail-style sidebar: every account with its unread count, plus rename, sign out, move and
@@ -40,8 +42,12 @@ public final class SidebarViewModel: ObservableObject {
         public let icon: String
         public let unread: String?
         public let depth: Int
-        public var id: String { "\(account)-\(key)" }
-        public var item: SidebarItem { .mailbox(account, key) }
+        /// A Gmail folder, or an extension's account screen (after the folders).
+        public let item: SidebarItem
+        public var id: String {
+            if case .accountScreen = item { return "\(account)-screen-\(key)" }
+            return "\(account)-\(key)"
+        }
     }
 
     /// An account and its Gmail folders. Only the selected account unfolds, but every account
@@ -111,14 +117,24 @@ public final class SidebarViewModel: ObservableObject {
     public var groups: [AccountGroup] {
         let list = accounts.accounts
         return list.enumerated().map { index, account in
-            let folders = (entries(for: account.id) ?? []).map { entry in
+            let gmail = (entries(for: account.id) ?? []).map { entry in
                 MailboxRow(
                     account: account.id, key: entry.key, name: entry.name, icon: entry.icon,
-                    unread: UnreadText.badge(entry.count), depth: entry.depth)
+                    unread: UnreadText.badge(entry.count), depth: entry.depth, item: .mailbox(account.id, entry.key))
             }
-            // A plugin's screen shown: every account folded, so its panel has the room.
+            // Listed whether or not Gmail's menu is (offline, the account's kept mail is the point).
+            let extra = coordinator.screens.screens(for: account.id).map { screen in
+                MailboxRow(
+                    account: account.id, key: screen.id, name: screen.title, icon: screen.systemImage, unread: nil,
+                    depth: 0, item: .accountScreen(account.id, screen.id))
+            }
+            let folders = gmail + extra
+            // A plugin's screen shown: every account folded, so its panel has the room; but not
+            // the account whose own screen it is.
+            let screens = coordinator.screens
             let foldable =
-                account.id == accounts.selectedID && !folders.isEmpty && coordinator.screens.shownID == nil
+                account.id == accounts.selectedID && !folders.isEmpty
+                && (screens.shownID == nil || screens.shownAccount == account.id)
             return AccountGroup(
                 account: accountRow(account, index: index, count: list.count), folders: folders,
                 isFoldable: foldable, isExpanded: foldable && !collapsed.contains(account.id))
@@ -147,7 +163,10 @@ public final class SidebarViewModel: ObservableObject {
     public var screens: [Screen] { coordinator.screens.all }
 
     public var selection: SidebarItem? {
-        if let id = coordinator.screens.shownID { return .screen(id) }
+        if let id = coordinator.screens.shownID {
+            if let account = coordinator.screens.shownAccount { return .accountScreen(account, id) }
+            return .screen(id)
+        }
         guard let id = accounts.selectedID else { return nil }
         guard let entries = mailboxes(for: id) else { return .account(id) }
         if let opening, opening.account == id { return opening.item }
@@ -166,11 +185,17 @@ public final class SidebarViewModel: ObservableObject {
     public func select(_ item: SidebarItem?, byUser: Bool) {
         guard byUser, let item else { return }
         let fromScreen = coordinator.screens.shownID != nil
-        if case .screen = item {} else { coordinator.screens.hide() }
+        switch item {
+        case .screen, .accountScreen: break
+        default: coordinator.screens.hide()
+        }
         switch item {
         case .screen(let id):
             // The keyboard goes on to the screen, as a folder opened takes it to the mail.
             coordinator.screens.show(id)
+            coordinator.screens.focus()
+        case .accountScreen(let account, let id):
+            coordinator.showAccountScreen(id, of: account)
             coordinator.screens.focus()
         case .account(let clicked) where clicked == accounts.selectedID:
             // Back from an extension's screen: the account's page as it was left.

@@ -2,6 +2,7 @@ import AppKit
 import MailDeskData
 import MailDeskDomain
 import MailDeskPresentation
+import Network
 import OSLog
 import UserNotifications
 
@@ -31,6 +32,29 @@ public final class MemoryPressureWatch {
     }
 
     deinit { source.cancel() }
+}
+
+/// The Mac's network connection: `onReturn` when it is back after being gone, for pages that
+/// couldn't reach Gmail meanwhile.
+@MainActor
+public final class NetworkWatch {
+    public var onReturn: (() -> Void)?
+    private let monitor = NWPathMonitor()
+    private var wasOnline = true
+
+    public init() {
+        monitor.pathUpdateHandler = { [weak self] path in
+            let online = path.status == .satisfied
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                defer { self.wasOnline = online }
+                if online, !self.wasOnline { self.onReturn?() }
+            }
+        }
+        monitor.start(queue: .main)
+    }
+
+    deinit { monitor.cancel() }
 }
 
 /// The unified log. Accounts appear only as their sidebar position; read with

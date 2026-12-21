@@ -206,3 +206,6 @@
 "Restore Defaults" = "恢复默认";
 "Its shortcut %@ is taken by “%@”." = "快捷键 %1$@ 已被“%2$@”使用。";
 "Shortcuts taken by another: %lld. Each is marked below." = "被其他项使用的快捷键：%lld 个。已在下方标出。";
+"Can't Reach Gmail" = "无法连接 Gmail";
+"Check your internet connection. MailDesk tries again when it's back." = "请检查互联网连接。连接恢复后，MailDesk 会再次尝试。";
+"Try Again" = "重试";

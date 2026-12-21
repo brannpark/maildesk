@@ -109,17 +109,18 @@ public enum ShortcutRules {
     public enum Refusal: Equatable, Sendable {
         /// Without ⌘ or ⌃ it would take a key typed into Gmail, or one of the mail list's.
         case needsCommandOrControl
-        /// macOS's or MailDesk's own (Quit, Close, Copy, ⌘1–9 for the accounts, ⌘0…).
+        /// macOS's or MailDesk's own (Quit, Close, Copy, ⌘1–9 for the accounts, ⌘0 ⌘- ⌘= for the screens…).
         case reserved
         /// Another action has it.
         case takenBy(ShortcutAction)
     }
 
     /// Kept by macOS and the menus MailDesk doesn't let change: quit, hide, close, minimize,
-    /// settings, the Edit menu, the sidebar and full screen, the accounts' ⌘1–9, and ⌘0 for the
-    /// screen above them in the sidebar (`MainWindowViewModel.screenMenu`).
+    /// settings, the Edit menu, the sidebar and full screen, the accounts' ⌘1–9, and ⌘0, ⌘- and ⌘= for
+    /// the screens above them in the sidebar (`MainWindowViewModel.screenKeys`).
     public static let reserved: Set<KeyCombo> = {
-        let command: [Character] = ["q", "h", "w", "m", ",", "a", "c", "v", "x", "z", "`"] + Array("0123456789")
+        let command: [Character] =
+            ["q", "h", "w", "m", ",", "a", "c", "v", "x", "z", "`", "-", "="] + Array("0123456789")
         var keys = Set(command.compactMap { KeyCombo(.character($0), .command) })
         let others: [(Character, KeyCombo.Modifiers)] = [
             ("z", [.command, .shift]), ("h", [.command, .option]), ("m", [.command, .option]),

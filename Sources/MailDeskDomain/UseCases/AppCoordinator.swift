@@ -13,6 +13,8 @@ public final class AppCoordinator {
     public let tutorial: TutorialInteractor
     /// Extensions' screens shown instead of Gmail.
     public let screens: Screens
+    /// Extensions' buttons in Gmail's action bar.
+    public let actionBarButtons = ActionBarButtons()
 
     /// The selected page's Gmail notification setting check waits this long after launch, so
     /// the selected page loads first (the check loads Gmail once more).
@@ -24,7 +26,7 @@ public final class AppCoordinator {
     private let links: LinkOpener
     private let preferences: Preferences
     private let clock: Clock
-    private let log: EventLog
+    let log: EventLog
     private var launched = false
     /// The account whose page is on screen, and the countdowns of the others' pages.
     private var shownID: UUID?
@@ -96,6 +98,8 @@ public final class AppCoordinator {
         unread.pageOpened(id)
         for closed in pages.show(id) { pageClosed(closed) }
         setup.accountSelected(id)
+        // Chosen again, a page that couldn't reach Gmail tries again.
+        if pages.unreachable.contains(id) { retryPage(id) }
     }
 
     // MARK: Memory
@@ -303,6 +307,25 @@ public final class AppCoordinator {
         } else if opens, let conversation {
             if hadPage { page.openMailbox(conversation) } else { page.load(GmailLinks.inbox(at: conversation)) }
         }
+    }
+
+    /// An account screen (`Screens.addAccountScreen`) of an account, which comes up selected.
+    public func showAccountScreen(_ id: String, of accountID: UUID) {
+        guard accounts.account(accountID) != nil else { return }
+        accounts.select(accountID)
+        screens.show(id, for: accountID)
+    }
+
+    /// An extension's link to a conversation (one kept for reading offline): its account comes
+    /// up in the window with it, in its page if it had one, else in the page made for it.
+    public func showConversation(threadID: String, of accountID: UUID) {
+        guard let hash = GmailLinks.conversation(threadID: threadID), accounts.account(accountID) != nil else { return }
+        let hadPage = pages.hasPage(accountID)
+        accounts.select(accountID)
+        screens.hide()
+        windows.bringMainWindowToFront()
+        let page = pages.page(for: accountID)
+        if hadPage { page?.openMailbox(hash) } else { page?.load(GmailLinks.inbox(at: hash)) }
     }
 
     /// A link from an extension (an event's page), in the browser like links from mail.

@@ -70,3 +70,65 @@ struct ScreensTests {
         #expect(notice.date == date)
     }
 }
+
+@MainActor
+struct AccountScreensTests {
+    let kept = Screen(id: "kept", title: "Kept", systemImage: "tray")
+    let plan = Screen(id: "plan", title: "Plan", systemImage: "star")
+
+    @Test func accountScreensAreListedPerAccount() {
+        let ann = Account(email: "ann@example.com")
+        let bob = Account(email: "bob@example.com")
+        let world = World(accounts: [ann, bob])
+        let screens = world.coordinator.screens
+        screens.add(plan)
+        screens.addAccountScreen(kept)
+        // Ids are one namespace: neither kind takes another's.
+        screens.addAccountScreen(Screen(id: "plan", title: "Again", systemImage: "x"))
+        screens.add(Screen(id: "kept", title: "Again", systemImage: "x"))
+        screens.addAccountScreen(Screen(id: "kept", title: "Again", systemImage: "x"))
+        #expect(screens.all == [plan] && screens.accountScreens == [kept])
+        #expect(screens.screens(for: ann.id).isEmpty)
+        screens.list("kept", for: [ann.id])
+        screens.list("plan", for: [ann.id])
+        screens.list("nothing", for: [ann.id])
+        #expect(screens.screens(for: ann.id) == [kept] && screens.screens(for: bob.id).isEmpty)
+        var changes = 0
+        let watch = screens.$listed.dropFirst().sink { _ in changes += 1 }
+        screens.list("kept", for: [ann.id])
+        #expect(changes == 0)
+        watch.cancel()
+        // Account screens aren't shown as app-wide ones, nor app-wide ones for an account.
+        screens.show("kept")
+        screens.show("plan", for: ann.id)
+        #expect(screens.shownID == nil)
+    }
+
+    @Test func anAccountScreenComesUpWithItsAccount() {
+        let ann = Account(email: "ann@example.com")
+        let bob = Account(email: "bob@example.com")
+        let world = World(accounts: [ann, bob], lastSelection: ann.id)
+        let screens = world.coordinator.screens
+        screens.add(plan)
+        screens.addAccountScreen(kept)
+        world.coordinator.showAccountScreen("kept", of: bob.id)
+        #expect(world.accounts.selectedID == bob.id)
+        #expect(screens.shown == kept && screens.shownAccount == bob.id)
+        // Shown again: nothing changes; for the other account it moves along.
+        var changes = 0
+        let watch = screens.$shownID.dropFirst().sink { _ in changes += 1 }
+        world.coordinator.showAccountScreen("kept", of: bob.id)
+        #expect(changes == 0)
+        world.coordinator.showAccountScreen("kept", of: ann.id)
+        #expect(screens.shownAccount == ann.id && screens.shownID == "kept")
+        watch.cancel()
+        // An app-wide screen after it, and an unknown account.
+        screens.show("plan")
+        #expect(screens.shown == plan && screens.shownAccount == nil)
+        world.coordinator.showAccountScreen("kept", of: UUID())
+        #expect(screens.shown == plan)
+        world.coordinator.showAccountScreen("kept", of: ann.id)
+        screens.hide()
+        #expect(screens.shownID == nil && screens.shownAccount == nil)
+    }
+}

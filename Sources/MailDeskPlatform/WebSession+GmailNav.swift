@@ -170,6 +170,10 @@ extension WebSession {
             platform.pageLog.note(found.logLine)
             return
         }
+        if let press = ActionBarPress.parse(body) {
+            platform.coordinator?.actionBarButtons.pressed(press.id, conversations: press.conversations, for: accountID)
+            return
+        }
         guard let message = GmailMenuMessage.parse(body) else { return }
         if case .drawn = message {
             measure("mail list drawn")

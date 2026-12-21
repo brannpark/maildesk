@@ -23,8 +23,15 @@ public struct Screen: Equatable, Sendable, Identifiable {
 public final class Screens: ObservableObject {
     /// In the order they were added.
     @Published public private(set) var all: [Screen] = []
+    /// Screens of one account at a time (kept mail, say): a row under each account the
+    /// extension lists (`list`), after its Gmail folders, in the order they were added.
+    @Published public private(set) var accountScreens: [Screen] = []
+    /// Which accounts list each account screen, by its id.
+    @Published public private(set) var listed: [String: Set<UUID>] = [:]
     /// The id of the screen shown; nil: the selected account's Gmail.
     @Published public private(set) var shownID: String?
+    /// The account whose screen is shown (the selected one); nil with an app-wide screen.
+    @Published public private(set) var shownAccount: UUID?
     /// Goes up each time the screen shown should take the keyboard (its sidebar row clicked, or
     /// Return on it): its view moves the keyboard in when this changes.
     @Published public private(set) var focusRequests = 0
@@ -38,17 +45,48 @@ public final class Screens: ObservableObject {
             .store(in: &subscriptions)
     }
 
-    public var shown: Screen? { all.first { $0.id == shownID } }
+    public var shown: Screen? { (shownAccount == nil ? all : accountScreens).first { $0.id == shownID } }
 
-    /// A second screen with an id already added is ignored.
+    private func isKnown(_ id: String) -> Bool {
+        all.contains { $0.id == id } || accountScreens.contains { $0.id == id }
+    }
+
+    /// A second screen with an id already added (of either kind) is ignored.
     public func add(_ screen: Screen) {
-        guard !all.contains(where: { $0.id == screen.id }) else { return }
+        guard !isKnown(screen.id) else { return }
         all.append(screen)
+    }
+
+    /// A second screen with an id already added (of either kind) is ignored.
+    public func addAccountScreen(_ screen: Screen) {
+        guard !isKnown(screen.id) else { return }
+        accountScreens.append(screen)
+    }
+
+    /// The accounts whose sidebar lists the account screen; unknown ids are ignored. The screen
+    /// shown stays shown when its account is no longer listed (until another row is chosen).
+    public func list(_ id: String, for accounts: Set<UUID>) {
+        guard accountScreens.contains(where: { $0.id == id }), listed[id] != accounts else { return }
+        listed[id] = accounts
+    }
+
+    /// The account screens listed under an account.
+    public func screens(for account: UUID) -> [Screen] {
+        accountScreens.filter { listed[$0.id]?.contains(account) == true }
     }
 
     /// Unknown ids are ignored.
     public func show(_ id: String) {
-        guard shownID != id, all.contains(where: { $0.id == id }) else { return }
+        guard shownID != id || shownAccount != nil, all.contains(where: { $0.id == id }) else { return }
+        shownAccount = nil
+        shownID = id
+    }
+
+    /// An account screen, for the selected account (`AppCoordinator.showAccountScreen` selects
+    /// it first: choosing an account hides any screen). Unknown ids are ignored.
+    public func show(_ id: String, for account: UUID) {
+        guard shownID != id || shownAccount != account, accountScreens.contains(where: { $0.id == id }) else { return }
+        shownAccount = account
         shownID = id
     }
 
@@ -63,6 +101,7 @@ public final class Screens: ObservableObject {
     }
 
     public func hide() {
+        if shownAccount != nil { shownAccount = nil }
         if shownID != nil { shownID = nil }
     }
 }

@@ -28,10 +28,27 @@ public final class MainWindowViewModel: ObservableObject {
         coordinator.screens.$homeRequests.dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &subscriptions)
+        coordinator.pages.$unreachable.removeDuplicates().dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
+    }
+
+    /// The selected account, if its page couldn't reach Gmail: the detail says why (or shows an
+    /// extension's view for it) instead of a blank page.
+    public var unreachableAccount: UUID? {
+        guard let id = accounts.selectedID, coordinator.pages.unreachable.contains(id) else { return nil }
+        return id
+    }
+
+    /// Try Again: the selected account's page loads again.
+    public func retryPage() {
+        if let id = accounts.selectedID { coordinator.retryPage(id) }
     }
 
     /// The extension's screen the detail shows instead of the selected account's Gmail.
     public var shownScreen: Screen? { coordinator.screens.shown }
+    /// The account whose screen it is, for an account screen.
+    public var shownScreenAccount: UUID? { coordinator.screens.shownAccount }
     private var showsScreen: Bool { shownScreen != nil }
     /// For the screen's view: it takes the keyboard when this goes up (`Screens.focus`).
     public var screenFocusRequests: Int { coordinator.screens.focusRequests }
@@ -68,11 +85,17 @@ public final class MainWindowViewModel: ObservableObject {
         }
     }
 
+    /// The screens' keys with ⌘, in sidebar order: on along the number row after the accounts'
+    /// ⌘1–9 (⌘0, then the two keys right of it), so every sidebar row is ⌘ and one key.
+    public static let screenKeys: [Character] = ["0", "-", "="]
+
     /// The extensions' screens in the Account menu, above the accounts as in the sidebar: ⌘0
     /// for the first, as ⌘1–9 go on down the accounts.
     public var screenMenu: [ScreenMenuItem] {
         coordinator.screens.all.enumerated().map { index, screen in
-            ScreenMenuItem(id: screen.id, title: screen.title, shortcut: index == 0 ? "0" : nil)
+            ScreenMenuItem(
+                id: screen.id, title: screen.title,
+                shortcut: index < Self.screenKeys.count ? Self.screenKeys[index] : nil)
         }
     }
 

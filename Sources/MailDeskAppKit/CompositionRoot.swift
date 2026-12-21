@@ -52,6 +52,7 @@ struct PlatformAssembly: Assembly {
         try container.register(EventLog.self, name: "gmailPage") { _ in OSEventLog(category: "gmailPage") }
         try container.register(EventLog.self, name: "pages") { _ in OSEventLog(category: "pages") }
         try container.register(MemoryPressureWatch.self) { _ in MemoryPressureWatch() }
+        try container.register(NetworkWatch.self) { _ in NetworkWatch() }
         try container.register(WebKitDataStores.self) { _ in WebKitDataStores() }
         try container.register(WebsiteDataStores.self) { try $0.resolve(WebKitDataStores.self) }
         try container.register(WebPlatform.self) { r in
@@ -143,6 +144,7 @@ struct DomainAssembly: Assembly {
                 coordinator?.scheduledNoticeClicked(group: group, id: id)
             }
             try r.resolve(MemoryPressureWatch.self).onPressure = { [weak coordinator] in coordinator?.memoryIsLow() }
+            try r.resolve(NetworkWatch.self).onReturn = { [weak coordinator] in coordinator?.networkReturned() }
             return coordinator
         }
     }

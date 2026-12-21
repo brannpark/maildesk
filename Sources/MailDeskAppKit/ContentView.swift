@@ -19,8 +19,14 @@ struct WindowModels {
     let screenViews: [String: AnyView]
     /// What plugins draw under their screens' sidebar rows, by `Screen.id`.
     let screenDetails: [String: AnyView]
+    /// What plugins draw as their screens' sidebar icons, by `Screen.id`.
+    let screenIcons: [String: AnyView]
     /// What plugins draw under their screens' rows while shown, by `Screen.id`.
     let screenPanels: [String: SidebarPanel]
+    /// A plugin's view for an account whose page can't reach Gmail.
+    let unreachablePage: PluginUnreachablePage?
+    /// Plugins' account screens' views, by `Screen.id`.
+    let accountScreenViews: [String: PluginAccountScreen]
 }
 
 /// Mail-style window: accounts (and the selected account's Gmail folders) on the left, the
@@ -42,7 +48,7 @@ struct ContentView: View {
         NavigationSplitView(columnVisibility: $columns) {
             AccountSidebar(
                 model: models.sidebar, tutorial: models.tutorial, screenDetails: models.screenDetails,
-                screenPanels: models.screenPanels,
+                screenIcons: models.screenIcons, screenPanels: models.screenPanels,
                 focused: $sidebarFocused,
                 focusRequests: model.sidebarFocusRequests
             )
@@ -77,10 +83,22 @@ struct ContentView: View {
         if !model.hasAccounts {
             WelcomeView { model.addAccount() }
         } else if let screen = model.shownScreen {
-            models.screenViews[screen.id]
-                .environment(\.screenFocusRequests, model.screenFocusRequests)
-                .environment(\.screenHomeRequests, model.screenHomeRequests)
-                .background { DetailResponder(requests: model.screenFocusRequests + model.screenHomeRequests) }
+            Group {
+                if let account = model.shownScreenAccount, let make = models.accountScreenViews[screen.id] {
+                    make.make(account).id(account)
+                } else {
+                    models.screenViews[screen.id]
+                }
+            }
+            .environment(\.screenFocusRequests, model.screenFocusRequests)
+            .environment(\.screenHomeRequests, model.screenHomeRequests)
+            .background { DetailResponder(requests: model.screenFocusRequests + model.screenHomeRequests) }
+        } else if let account = model.unreachableAccount {
+            if let page = models.unreachablePage {
+                page.make(account) { model.retryPage() }.id(account)
+            } else {
+                UnreachableView { model.retryPage() }
+            }
         } else {
             WebViewHost(session: session)
                 .overlay {
@@ -242,6 +260,8 @@ struct AccountSidebar: View {
     @ObservedObject var model: SidebarViewModel
     let tutorial: TutorialViewModel
     let screenDetails: [String: AnyView]
+    /// What plugins draw as their screens' sidebar icons, by `Screen.id`.
+    let screenIcons: [String: AnyView]
     let screenPanels: [String: SidebarPanel]
     /// The keyboard is in the list (⌘1–9 puts it there).
     var focused: FocusState<Bool>.Binding
@@ -343,7 +363,7 @@ struct AccountSidebar: View {
                 } label: {
                     Label("Add Account", systemImage: "plus")
                 }
-                .glassButtonStyle()
+                .buttonStyle(.ds(.secondary, size: .small))
                 .help("Add Account (⇧⌘N)")
                 .tutorialTip(.addAccount, tutorial, arrowEdge: .top)
                 Spacer()
@@ -503,7 +523,7 @@ struct AccountSidebar: View {
 
     private func isSelected(_ id: UUID) -> Bool {
         switch model.selection {
-        case .account(let selected), .mailbox(let selected, _): selected == id
+        case .account(let selected), .mailbox(let selected, _), .accountScreen(let selected, _): selected == id
         case .screen, nil: false
         }
     }

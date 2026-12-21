@@ -60,8 +60,8 @@ gives up (no offline mail). Keep the two in step.
   (`WKWebsiteDataStore(forIdentifier:)`) and `onKeyPress` need it. `Package.swift`,
   `LSMinimumSystemVersion`, README and the project page (`docs/index.html`) must agree. Building
   needs Xcode 26 (its SDK has macOS 26's APIs). The compiler checks every API against macOS 14;
-  what is newer goes behind `#available` with the closest older look (`Compatibility.swift`:
-  Liquid Glass buttons are bordered ones before 26). Only macOS 26 is run by hand and on CI:
+  what is newer goes behind `#available` with the closest older look (MailDesk's own buttons
+  are the design system's, drawn the same on every version). Only macOS 26 is run by hand and on CI:
   how macOS 14 and 15 behave (SwiftUI's sidebar animations, the cursor row's inset and corners
   measured on 26) is untried, and the README asks users there to report problems as issues.
   `build-app.sh` sets the binary's SDK back to 26.0 (`vtool`): SwiftPM records the deployment
@@ -485,7 +485,7 @@ ticked row, else the first on screen.
   to `ProblemsInteractor`. `AboutTheApp`: version, build and macOS for the report.
 - **`SystemAdapters.swift`**: clock, `os.Logger` (`EventLog`; accounts appear as their sidebar
   position; categories `notifications`, `unreadFeed`, `gmailPage`, `pages`), `MemoryPressureWatch`
-  (macOS memory warnings → `memoryIsLow`), the feed's ephemeral `URLSession` (no
+  (macOS memory warnings → `memoryIsLow`), `NetworkWatch` (offline → online), the feed's ephemeral `URLSession` (no
   cookies or cache of its own, redirects refused), notifications (clicking selects the account;
   shown while MailDesk is in front; plugins' `ScheduledNotices` by date, ids
   `scheduled/<group>/<id>`, the pending ones compared so only changes are added or removed, a
@@ -503,7 +503,7 @@ ticked row, else the first on screen.
   `CrashWatch`, maps a mouse's back/forward buttons over the page to `goBack`/`goForward`
   (WKWebView ignores them), takes ⌘F in the main window for Gmail's search, and Return for the
   tutorial tip's Next.
-  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘0 (a plugin's screen), ⌘1–9 (sidebar order); all but ⌘0–9 as
+  `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘0 ⌘- ⌘= (plugins' screens), ⌘1–9 (sidebar order); all but those as
   `ShortcutsInteractor` has them (`ShortcutKeys.swift`: `KeyCombo` ↔ SwiftUI and `NSEvent`, the
   Shortcuts tab, which records a key with a local key monitor: Esc cancels, Delete removes).
   The ⌘F monitor follows Search Mail's key. Settings is a `TabView`: General and Shortcuts.
@@ -522,6 +522,22 @@ ticked row, else the first on screen.
   button, marked ⏎, on every step that waits for no keys, cards too), the rest as a card over the bottom of the page
   that takes no keys, so the shortcuts it asks for reach the window.
 - **`LoadingView.swift`**: the loading cover and its spinner in the icon's four colours.
+- **`DesignSystem/`**: MailDesk's own surfaces in a light and a dark form (Gmail's page has its
+  own theme). `Palette`: surfaces from the back (`backdrop`, `surface`, `raised`, `bar`,
+  `control`), `edge`, text in three strengths, `primary`/`onPrimary` and `danger`, `success`,
+  `warning`. In dark mode each layer is a step lighter than the one under it, edges light and
+  text brighter than the system's (the system's colours alone left black on black with grey
+  hairlines and faint grey text). The main colour is black and white, not the accent: it sits
+  beside mail and the accounts' colours. `DSButtonStyle` (`.dsPrimary` the one action a view
+  leads to, `.dsSecondary`, `.dsQuiet`, `.dsDestructive`; small, regular, large),
+  `DSIconButtonStyle` (`.dsIcon`, round; both draw a ring in `Palette.focus` around the
+  button with the keyboard, or the one Return presses where a key monitor takes Return:
+  `dsShowsFocus`), `DSKeyLabel` (a title with its key, "Next J →"),
+  `dsCard` (a surface with an edge and a shadow of its shape, not its content: a content
+  shadow over tall web views was worked out on every frame), `dsBar`, `dsFloating`. Public:
+  plugins' views use them too. New views use these, not the system's bordered or prominent
+  buttons or raw colours; system controls stay where they are the system's (Settings forms,
+  the sidebar list, the toolbar).
 
 ## Plugins (MailDesk Pro)
 
@@ -536,8 +552,9 @@ names a Pro feature. The extension points are generic:
   `MailDeskScenes` builds `AppServices`.
 - `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
   Gmail, with a sidebar row above the accounts (`SidebarItem.screen`), and in the Account
-  menu above them, the first with ⌘0 (`screenMenu`; reserved for it in `ShortcutRules`). A row may draw the plugin's
-  `sidebarDetail` under its title, and a `sidebarPanel`: the screen's own choices (beside its
+  menu above them, with ⌘0, ⌘- and ⌘= in order (`screenKeys`: on along the number row after
+  the accounts' ⌘1–9, so every sidebar row is ⌘ and one key; reserved in `ShortcutRules`). A row may draw the plugin's
+  `sidebarDetail` under its title, its own icon (`sidebarIcon(_:)`, a badge on it, say), and a `sidebarPanel`: the screen's own choices (beside its
   view they narrowed it), rows the sidebar draws (`SidebarPanelRow`: headings and boxes, set by
   the plugin as they change), so the arrow keys walk them with the others and Return or Space
   flips a box (`SidebarCursor`). While its screen is shown its row is a `DisclosureGroup`
@@ -550,14 +567,41 @@ names a Pro feature. The extension points are generic:
   of sight. ⌘L is the screen's own then (`Screens.goHome`, the view's `screenHomeRequests`:
   its place to start from), and Tab in the sidebar goes on to it (`tabToScreen`). On either request
   the detail column is made first responder first (`DetailResponder`): the sidebar's outline
-  view kept it, and a plugin's `@FocusState` set from the other hosting view did nothing. ⌘0 shows the first screen and puts the keyboard on its sidebar row, as ⌘1–9 of the
+  view kept it, and a plugin's `@FocusState` set from the other hosting view did nothing. ⌘0 (⌘-, ⌘=) shows its screen and puts the keyboard on its sidebar row, as ⌘1–9 of the
   account shown do; its row clicked, or Return on it, gives the screen the keyboard
   (`Screens.focus`, the view's `screenFocusRequests`). Choosing an account, a folder or ⌘1–9
   shows the mail again; the account shown, clicked, comes back as it was. The toolbar keeps
   only what isn't Gmail's (not New Message).
+- Account screens (`Screens.addAccountScreen`, the plugin's `accountScreens(_:)`,
+  `PluginAccountScreen`): a plugin's screen of one account at a time, a row after the
+  account's Gmail folders (`SidebarItem.accountScreen`) under the accounts the plugin lists
+  (`Screens.list`). Listed with or without Gmail's menu (offline, the selected account still
+  unfolds into it). Chosen, its account is selected and the screen shown for it
+  (`AppCoordinator.showAccountScreen`, `Screens.shownAccount`); the account stays unfolded
+  with the row selected, and the rest is as for screens (the mail's actions off, the
+  keyboard on it). Its account or one of its folders clicked shows the mail again.
 - `ScheduledNotices` (Domain port, `UserNotificationCenter`): notifications macOS shows at a
   date, in groups; `AppCoordinator.onScheduledNoticeClick(group:)` says what a click does.
 - `AppCoordinator.openLink`: a plugin's links go to the browser like links from mail.
+  `AppCoordinator.showConversation(threadID:of:)`: a conversation by Gmail's thread id (hex,
+  the API's), its account selected and its page at `#inbox/<id>` (a page made for it loads
+  there).
+- `ActionBarButtons` (Domain, `AppCoordinator.actionBarButtons`; the plugin's
+  `actionBarButtons(_:)`): buttons the page script puts into Gmail's own action bar, after its
+  read/unread button (`readButton`, sized and coloured like it; `Scripts.gmailActionBar`). Each
+  is an id, a title and a 24 × 24 SVG path, all checked (`ActionBarButton`'s init). A press
+  posts the conversations it is about (`actionBar`): the ticked rows of every mail list, else
+  the conversation open, as Gmail's thread ids (`data-legacy-thread-id`, else
+  `thread-f:<decimal>` in hex), filtered by `conversationIDs` (hex, at most 100); none is an
+  `actionFailed` (`actionBar: noConversation`). Registered at launch, before the pages are
+  made (their script carries the buttons). Only Gmail's action bar: buttons elsewhere in the
+  page (beside the list, at its ends) were weighed and dropped as changing Gmail's page more.
+- `PluginUnreachablePage` (`unreachablePage(_:)`): what the detail shows instead of an
+  account's page that couldn't reach Gmail (else `UnreachableView`: Can't Reach Gmail, Try
+  Again). `PagesInteractor.unreachable` holds those accounts: a main page's failed load with
+  an offline error (`NetworkFailure.isOffline`) marks it, a commit clears it; selecting it
+  again tries again (`retryPage`), and so does the network coming back (`NetworkWatch`, an
+  `NWPathMonitor`, → `networkReturned`). Shown only for accounts with a page.
 - Strings: a plugin's `Localizable.strings` are joined to MailDesk's by Pro's build-app.sh, so
   keys must not repeat MailDesk's (Pro's LocalizationTests check).
 

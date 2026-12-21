@@ -40,7 +40,7 @@ extension AccountSidebar {
                 screenDetails[screen.id]
             }
         } icon: {
-            Image(systemName: screen.systemImage)
+            if let icon = screenIcons[screen.id] { icon } else { Image(systemName: screen.systemImage) }
         }
         .padding(.leading, Self.accountInset)
         .listRowBackground(cursorFill(.screen(screen.id)))

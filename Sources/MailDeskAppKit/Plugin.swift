@@ -15,12 +15,58 @@ public protocol MailDeskPlugin {
     func screens(_ resolver: Resolver) throws -> [PluginScreen]
     /// Tabs added to Settings after MailDesk's own.
     func settingsTabs(_ resolver: Resolver) throws -> [PluginSettingsTab]
+    /// Buttons in Gmail's action bar (after its read or unread button), each with what a press
+    /// does with the conversations it was for.
+    func actionBarButtons(_ resolver: Resolver) throws -> [PluginActionBarButton]
+    /// Shown for an account whose page can't reach Gmail, instead of MailDesk's notice; the
+    /// first plugin's that has one.
+    func unreachablePage(_ resolver: Resolver) throws -> PluginUnreachablePage?
+    /// Screens of one account at a time, as rows under the accounts (`Screens.list` says which).
+    func accountScreens(_ resolver: Resolver) throws -> [PluginAccountScreen]
 }
 
 extension MailDeskPlugin {
     public func start(_ resolver: Resolver) throws {}
     public func screens(_ resolver: Resolver) throws -> [PluginScreen] { [] }
     public func settingsTabs(_ resolver: Resolver) throws -> [PluginSettingsTab] { [] }
+    public func actionBarButtons(_ resolver: Resolver) throws -> [PluginActionBarButton] { [] }
+    public func unreachablePage(_ resolver: Resolver) throws -> PluginUnreachablePage? { nil }
+    public func accountScreens(_ resolver: Resolver) throws -> [PluginAccountScreen] { [] }
+}
+
+/// A plugin's button in Gmail's action bar.
+public struct PluginActionBarButton {
+    public let button: ActionBarButton
+    public let pressed: (_ account: UUID, _ conversations: [String]) -> Void
+
+    /// - Parameter pressed: the account whose page it was and Gmail's thread ids (never empty).
+    public init(_ button: ActionBarButton, pressed: @escaping (_ account: UUID, _ conversations: [String]) -> Void) {
+        self.button = button
+        self.pressed = pressed
+    }
+}
+
+/// A plugin's view for an account whose page can't reach Gmail (no connection).
+public struct PluginUnreachablePage {
+    let make: (UUID, @escaping () -> Void) -> AnyView
+
+    /// - Parameter make: the account, and Try Again (its page loads once more).
+    public init(_ make: @escaping (_ account: UUID, _ retry: @escaping () -> Void) -> some View) {
+        self.make = { AnyView(make($0, $1)) }
+    }
+}
+
+/// A plugin's screen of one account at a time, listed under the accounts it names
+/// (`Screens.list`), after their Gmail folders.
+public struct PluginAccountScreen {
+    public let screen: Screen
+    let make: (UUID) -> AnyView
+
+    /// - Parameter view: the account's view (made again for each account).
+    public init(_ screen: Screen, view: @escaping (_ account: UUID) -> some View) {
+        self.screen = screen
+        make = { AnyView(view($0)) }
+    }
 }
 
 /// A plugin's screen and the view drawn for it.
@@ -31,6 +77,8 @@ public struct PluginScreen {
     public let sidebarDetail: AnyView?
     /// Drawn under the screen's sidebar row while the screen is shown, above the accounts.
     public let sidebarPanel: SidebarPanel?
+    /// Drawn as the sidebar row's icon instead of the screen's symbol (with a badge, say).
+    public private(set) var sidebarIcon: AnyView?
 
     public init(_ screen: Screen, view: some View) {
         self.screen = screen
@@ -51,6 +99,13 @@ public struct PluginScreen {
         self.view = AnyView(view)
         self.sidebarDetail = AnyView(sidebarDetail)
         self.sidebarPanel = sidebarPanel
+    }
+
+    /// The screen with its sidebar row's icon drawn by the plugin.
+    public func sidebarIcon(_ icon: some View) -> PluginScreen {
+        var screen = self
+        screen.sidebarIcon = AnyView(icon)
+        return screen
     }
 }
 

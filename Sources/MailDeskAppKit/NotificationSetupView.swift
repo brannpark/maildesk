@@ -62,6 +62,7 @@ struct NotificationSetupGuide: View {
                 Button("Check Again") {
                     Task { await setup.checkAgain() }
                 }
+                .buttonStyle(.dsSecondary)
                 .disabled(setup.checking)
             }
         }
@@ -80,7 +81,7 @@ struct NotificationSetupGuide: View {
                 Text(steps)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(button, action: action)
+                Button(button, action: action).buttonStyle(.ds(.primary, size: .small))
             }
         }
     }

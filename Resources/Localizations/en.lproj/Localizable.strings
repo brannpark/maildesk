@@ -206,3 +206,6 @@
 "Restore Defaults" = "Restore Defaults";
 "Its shortcut %@ is taken by “%@”." = "Its shortcut %@ is taken by “%@”.";
 "Shortcuts taken by another: %lld. Each is marked below." = "Shortcuts taken by another: %lld. Each is marked below.";
+"Can't Reach Gmail" = "Can't Reach Gmail";
+"Check your internet connection. MailDesk tries again when it's back." = "Check your internet connection. MailDesk tries again when it's back.";
+"Try Again" = "Try Again";

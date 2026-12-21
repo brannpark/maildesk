@@ -75,24 +75,19 @@ struct TutorialPanel: View {
             }
             HStack {
                 if !model.isLast {
-                    // Plain text, not a link: the accent colour reads weakly on the dark card, and
-                    // skipping shouldn't stand out more than going on. Primary, not secondary: the
-                    // secondary grey was hard to read on the card's dark material.
+                    // Quiet: skipping shouldn't stand out more than going on.
                     Button("Skip Tutorial") { model.skipTutorial() }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(.primary)
+                        .buttonStyle(.dsQuiet)
                 }
                 Spacer()
                 if model.offersShortcuts {
                     Button("Try the Shortcuts") { model.tryShortcuts() }
+                        .buttonStyle(.dsSecondary)
                 }
                 if model.waitsForKeys {
-                    // Skip Step: the step's own action is pressing its keys, so not the blue
-                    // button. Filled grey, not the default push button (which `.bordered` is on
-                    // macOS too): that one is near black on the dark card.
+                    // Skip Step: the step's own action is pressing its keys, so not the main button.
                     Button(model.nextTitle) { model.next() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.gray)
+                        .buttonStyle(.dsSecondary)
                 } else {
                     // Return does it too (`MailDeskAppDelegate`): the ⏎ says so.
                     Button {
@@ -103,7 +98,7 @@ struct TutorialPanel: View {
                             Image(systemName: "return").font(.caption.weight(.semibold)).opacity(0.8)
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.dsPrimary)
                     .accessibilityLabel(model.nextTitle)
                 }
             }

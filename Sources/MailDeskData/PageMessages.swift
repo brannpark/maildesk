@@ -122,3 +122,26 @@ public struct GmailNotificationMessage: Equatable {
         return GmailNotificationMessage(title: text("title"), body: text("body"), note: id)
     }
 }
+
+/// An extension's button in Gmail's action bar pressed (`Scripts.gmailActionBar`): its id and
+/// the conversations' thread ids. Checked as everything from the page is; the ids themselves
+/// are sorted out by `ActionBarButton.conversationIDs`.
+public struct ActionBarPress: Equatable {
+    public let id: String
+    public let conversations: [String]
+
+    public init(id: String, conversations: [String]) {
+        self.id = id
+        self.conversations = conversations
+    }
+
+    /// nil unless it is the script's press, with an id and a list of texts.
+    public static func parse(_ body: Any?) -> ActionBarPress? {
+        guard let message = body as? [String: Any], message["type"] as? String == "actionBar",
+            let id = message["id"] as? String, (1...ActionBarButton.maxID).contains(id.count),
+            let raw = message["conversations"] as? [Any]
+        else { return nil }
+        let texts = raw.prefix(ActionBarButton.maxConversations * 2).compactMap { $0 as? String }
+        return ActionBarPress(id: id, conversations: texts)
+    }
+}
