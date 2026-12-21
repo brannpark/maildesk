@@ -186,3 +186,26 @@ extension View {
             .animation(.easeOut(duration: 0.12), value: visible)
     }
 }
+
+// MARK: Progress
+
+/// Work going on in the background, said where the user looks for it (a toolbar's right end):
+/// a small spinner and what it does ("Syncing…"), with room inside (macOS 26 puts each toolbar
+/// item in a capsule, and text alone touched its ends). Every screen says it this way, while
+/// what it shows stays: only a web page (Gmail's) is covered while it loads, as it is blank
+/// meanwhile.
+public struct DSProgressLabel: View {
+    let title: LocalizedStringKey
+
+    public init(_ title: LocalizedStringKey) { self.title = title }
+
+    public var body: some View {
+        HStack(spacing: 6) {
+            ProgressView().controlSize(.small)
+            Text(title).font(.callout).foregroundStyle(Palette.secondaryText)
+        }
+        .padding(.horizontal, 10)
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}

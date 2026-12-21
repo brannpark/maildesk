@@ -532,7 +532,9 @@ ticked row, else the first on screen.
   leads to, `.dsSecondary`, `.dsQuiet`, `.dsDestructive`; small, regular, large),
   `DSIconButtonStyle` (`.dsIcon`, round; both draw a ring in `Palette.focus` around the
   button with the keyboard, or the one Return presses where a key monitor takes Return:
-  `dsShowsFocus`), `DSKeyLabel` (a title with its key, "Next J →"),
+  `dsShowsFocus`), `DSKeyLabel` (a title with its key, "Next J →"), `DSProgressLabel` (a spinner and what goes on
+  in the background, at a toolbar's right end; native screens keep what they show while they
+  read again, only Gmail's blank loading page is covered),
   `dsCard` (a surface with an edge and a shadow of its shape, not its content: a content
   shadow over tall web views was worked out on every frame), `dsBar`, `dsFloating`. Public:
   plugins' views use them too. New views use these, not the system's bordered or prominent
