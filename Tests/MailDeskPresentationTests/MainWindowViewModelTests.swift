@@ -155,11 +155,11 @@ struct MainWindowViewModelTests {
         screens.add(Screen(id: "plan", title: "Plan", systemImage: "star"))
         var changes = 0
         let watch = model.objectWillChange.sink { changes += 1 }
-        #expect(model.showsMail && model.canGoToList)
+        #expect(model.showsMail && model.canGoToList && model.canReload)
         screens.show("plan")
         #expect(model.shownScreen?.id == "plan" && model.title == "Plan" && changes == 1)
         // The mail's actions are off over the screen: they'd act on a page out of sight.
-        #expect(!model.showsMail && model.canGoToList)
+        #expect(!model.showsMail && model.canGoToList && model.canReload)
         let calls = page.calls
         model.reload()
         model.goBack()
@@ -169,11 +169,11 @@ struct MainWindowViewModelTests {
         model.focusSearch()
         model.focusMailList()
         #expect(model.shownScreen?.id == "plan" && page.calls == calls)
-        // ⌘L is the screen's own: its start, the keyboard on it.
-        #expect(model.screenHomeRequests == 1)
+        // ⌘L is the screen's own: its start, the keyboard on it; ⌘R reads its data again.
+        #expect(model.screenHomeRequests == 1 && model.screenReloadRequests == 1)
         // Its view is told to take the keyboard.
         screens.focus()
-        #expect(model.screenFocusRequests == 1 && changes == 3)
+        #expect(model.screenFocusRequests == 1 && changes == 4)
         // ⌘1 of the account shown: its mail back, the keyboard on it.
         model.select(index: 0)
         #expect(model.shownScreen == nil && model.mailListFocusRequests == 1 && model.sidebarFocusRequests == 0)

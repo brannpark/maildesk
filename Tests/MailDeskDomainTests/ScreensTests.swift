@@ -22,14 +22,16 @@ struct ScreensTests {
         #expect(screens.shown == plan && changes == 1)
         screens.focus()
         screens.goHome()
-        #expect(screens.focusRequests == 1 && screens.homeRequests == 1)
+        screens.reload()
+        #expect(screens.focusRequests == 1 && screens.homeRequests == 1 && screens.reloadRequests == 1)
         screens.hide()
         screens.hide()
         #expect(screens.shown == nil && changes == 2)
         // Nothing shown takes the keyboard.
         screens.focus()
         screens.goHome()
-        #expect(screens.focusRequests == 1 && screens.homeRequests == 1)
+        screens.reload()
+        #expect(screens.focusRequests == 1 && screens.homeRequests == 1 && screens.reloadRequests == 1)
         watch.cancel()
     }
 

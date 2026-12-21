@@ -28,6 +28,9 @@ public final class MainWindowViewModel: ObservableObject {
         coordinator.screens.$homeRequests.dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &subscriptions)
+        coordinator.screens.$reloadRequests.dropFirst()
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &subscriptions)
         coordinator.pages.$unreachable.removeDuplicates().dropFirst()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &subscriptions)
@@ -54,6 +57,8 @@ public final class MainWindowViewModel: ObservableObject {
     public var screenFocusRequests: Int { coordinator.screens.focusRequests }
     /// For the screen's view: ⌘L over it (`Screens.goHome`).
     public var screenHomeRequests: Int { coordinator.screens.homeRequests }
+    /// For the screen's view: ⌘R over it (`Screens.reload`).
+    public var screenReloadRequests: Int { coordinator.screens.reloadRequests }
 
     private var accounts: AccountsInteractor { coordinator.accounts }
 
@@ -124,6 +129,9 @@ public final class MainWindowViewModel: ObservableObject {
     /// only then, not over an extension's screen, where they acted on a page out of sight.
     public var showsMail: Bool { hasSelectedPage && !showsScreen }
 
+    /// ⌘R reloads the page, or over an extension's screen asks it to read its data again.
+    public var canReload: Bool { showsMail || showsScreen }
+
     /// ⌘L works on the mail and over an extension's screen, which takes it as its own start.
     public var canGoToList: Bool { showsMail || showsScreen }
 
@@ -135,7 +143,10 @@ public final class MainWindowViewModel: ObservableObject {
     /// panel (the reading pane control opens that one).
     public func showAllSettings() { selectedPage?.openMailbox(Self.allSettings) }
     static let allSettings = "#settings/general"
-    public func reload() { mailPage?.reload() }
+    public func reload() {
+        if showsScreen { return coordinator.screens.reload() }
+        mailPage?.reload()
+    }
     public func goBack() { mailPage?.goBack() }
     public func goForward() { mailPage?.goForward() }
     public func goToInbox() { mailPage?.load(GmailLinks.inbox) }

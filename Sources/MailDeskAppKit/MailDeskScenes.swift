@@ -234,7 +234,7 @@ struct MenuCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button("Reload Page") { model.reload() }
                 .shortcut(shortcuts.combo(for: .reload))
-                .disabled(!model.showsMail)
+                .disabled(!model.canReload)
             Button("Back") { model.goBack() }
                 .shortcut(shortcuts.combo(for: .back))
                 .disabled(!model.showsMail)

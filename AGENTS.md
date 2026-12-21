@@ -565,7 +565,9 @@ names a Pro feature. The extension points are generic:
   screen is shown every account is folded, and the menus' actions on the mail (⌘L, ⌘F, ⇧⌘U,
   reload, back, forward, Go to Inbox, the pages: `showsMail`) are off: they acted on a page out
   of sight. ⌘L is the screen's own then (`Screens.goHome`, the view's `screenHomeRequests`:
-  its place to start from), and Tab in the sidebar goes on to it (`tabToScreen`). On either request
+  its place to start from), and Tab in the sidebar goes on to it (`tabToScreen`). ⌘R (Reload
+  Page) is the screen's too: `Screens.reload`, the view's `screenReloadRequests`, to read its
+  data again quietly. On either request
   the detail column is made first responder first (`DetailResponder`): the sidebar's outline
   view kept it, and a plugin's `@FocusState` set from the other hosting view did nothing. ⌘0 (⌘-, ⌘=) shows its screen and puts the keyboard on its sidebar row, as ⌘1–9 of the
   account shown do; its row clicked, or Return on it, gives the screen the keyboard

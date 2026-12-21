@@ -184,4 +184,7 @@ extension EnvironmentValues {
     /// Goes up each time ⌘L (Go to Mail List) is pressed over the screen: its own place to start
     /// from (a calendar's today), the keyboard on it.
     @Entry public var screenHomeRequests = 0
+    /// Goes up each time ⌘R (Reload) is pressed over the screen: it reads its data again,
+    /// quietly (what is shown stays until the new data replaces it).
+    @Entry public var screenReloadRequests = 0
 }

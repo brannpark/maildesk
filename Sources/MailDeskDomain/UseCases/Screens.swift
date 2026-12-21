@@ -38,6 +38,8 @@ public final class Screens: ObservableObject {
     /// Goes up each time ⌘L (Go to Mail List) is pressed over the screen shown: its own place to
     /// start from (a calendar's today), the keyboard on it.
     @Published public private(set) var homeRequests = 0
+    /// Goes up each time ⌘R (Reload) is pressed over the screen shown: it reads its data again.
+    @Published public private(set) var reloadRequests = 0
     private var subscriptions: Set<AnyCancellable> = []
 
     public init(accounts: AccountsInteractor) {
@@ -93,6 +95,11 @@ public final class Screens: ObservableObject {
     /// The screen shown takes the keyboard; without one, nothing happens.
     public func focus() {
         if shownID != nil { focusRequests += 1 }
+    }
+
+    /// ⌘R over the screen shown; without one, nothing happens.
+    public func reload() {
+        if shownID != nil { reloadRequests += 1 }
     }
 
     /// ⌘L over the screen shown; without one, nothing happens.

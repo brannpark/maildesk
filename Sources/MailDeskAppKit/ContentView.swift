@@ -92,6 +92,7 @@ struct ContentView: View {
             }
             .environment(\.screenFocusRequests, model.screenFocusRequests)
             .environment(\.screenHomeRequests, model.screenHomeRequests)
+            .environment(\.screenReloadRequests, model.screenReloadRequests)
             .background { DetailResponder(requests: model.screenFocusRequests + model.screenHomeRequests) }
         } else if let account = model.unreachableAccount {
             if let page = models.unreachablePage {
