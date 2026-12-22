@@ -206,6 +206,15 @@
 "Restore Defaults" = "Restore Defaults";
 "Its shortcut %@ is taken by “%@”." = "Its shortcut %@ is taken by “%@”.";
 "Shortcuts taken by another: %lld. Each is marked below." = "Shortcuts taken by another: %lld. Each is marked below.";
+"These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels." = "These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels.";
+"Remove this key" = "Remove this key";
+"Remove %@" = "Remove %@";
+"Type a Key" = "Type a Key";
+"Add a key" = "Add a key";
+"Back to the screen's keys" = "Back to the screen's keys";
+"Keys with ⌘ or ⌃ are the menus': choose one without them." = "Keys with ⌘ or ⌃ are the menus': choose one without them.";
+"%@ moves between the sidebar and the screen." = "%@ moves between the sidebar and the screen.";
+"A shortcut has %lld keys at most." = "A shortcut has %lld keys at most.";
 "Can't Reach Gmail" = "Can't Reach Gmail";
 "Check your internet connection. MailDesk tries again when it's back." = "Check your internet connection. MailDesk tries again when it's back.";
 "Try Again" = "Try Again";

@@ -206,6 +206,15 @@
 "Restore Defaults" = "デフォルトに戻す";
 "Its shortcut %@ is taken by “%@”." = "ショートカット %1$@ は「%2$@」が使っています。";
 "Shortcuts taken by another: %lld. Each is marked below." = "ほかの項目が使っているショートカット：%lld。下に印があります。";
+"These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels." = "これらのキーは、画面にキーボードがあるときに使えます。+ をクリックしてキーを押すと追加されます。Esc でキャンセルします。";
+"Remove this key" = "このキーを削除";
+"Remove %@" = "%@ を削除";
+"Type a Key" = "キーを入力";
+"Add a key" = "キーを追加";
+"Back to the screen's keys" = "画面のキーに戻す";
+"Keys with ⌘ or ⌃ are the menus': choose one without them." = "⌘ や ⌃ を含むキーはメニュー用です。それらなしで選んでください。";
+"%@ moves between the sidebar and the screen." = "%@ はサイドバーと画面の間の移動に使われます。";
+"A shortcut has %lld keys at most." = "1 つのショートカットに使えるキーは %lld 個までです。";
 "Can't Reach Gmail" = "Gmailに接続できません";
 "Check your internet connection. MailDesk tries again when it's back." = "インターネット接続を確認してください。接続が戻るとMailDeskが再試行します。";
 "Try Again" = "再試行";

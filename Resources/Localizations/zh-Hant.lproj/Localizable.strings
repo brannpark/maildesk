@@ -206,6 +206,15 @@
 "Restore Defaults" = "回復預設值";
 "Its shortcut %@ is taken by “%@”." = "快速鍵 %1$@ 已被「%2$@」使用。";
 "Shortcuts taken by another: %lld. Each is marked below." = "被其他項目使用的快速鍵：%lld 個。已在下方標示。";
+"These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels." = "這些按鍵在畫面取得鍵盤焦點時生效。按一下 + 並按下按鍵即可加入；按 Esc 取消。";
+"Remove this key" = "移除此按鍵";
+"Remove %@" = "移除 %@";
+"Type a Key" = "鍵入按鍵";
+"Add a key" = "加入按鍵";
+"Back to the screen's keys" = "回復為畫面的按鍵";
+"Keys with ⌘ or ⌃ are the menus': choose one without them." = "含 ⌘ 或 ⌃ 的按鍵屬於選單：請選擇不含它們的按鍵。";
+"%@ moves between the sidebar and the screen." = "%@ 用於在側邊欄與畫面之間切換。";
+"A shortcut has %lld keys at most." = "一個快速鍵最多有 %lld 個按鍵。";
 "Can't Reach Gmail" = "無法連線至 Gmail";
 "Check your internet connection. MailDesk tries again when it's back." = "請檢查網際網路連線。連線恢復後，MailDesk 會再次嘗試。";
 "Try Again" = "再試一次";

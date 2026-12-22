@@ -23,6 +23,10 @@ public protocol MailDeskPlugin {
     func unreachablePage(_ resolver: Resolver) throws -> PluginUnreachablePage?
     /// Screens of one account at a time, as rows under the accounts (`Screens.list` says which).
     func accountScreens(_ resolver: Resolver) throws -> [PluginAccountScreen]
+    /// Keys its screens act on while they have the keyboard, listed in Settings › Shortcuts
+    /// under each screen's name, where the user may change them. The screen looks the key
+    /// pressed up in `ScreenShortcutsInteractor` (`KeyCombo(event:)`).
+    func screenShortcuts(_ resolver: Resolver) throws -> [ScreenShortcutGroup]
 }
 
 extension MailDeskPlugin {
@@ -32,6 +36,7 @@ extension MailDeskPlugin {
     public func actionBarButtons(_ resolver: Resolver) throws -> [PluginActionBarButton] { [] }
     public func unreachablePage(_ resolver: Resolver) throws -> PluginUnreachablePage? { nil }
     public func accountScreens(_ resolver: Resolver) throws -> [PluginAccountScreen] { [] }
+    public func screenShortcuts(_ resolver: Resolver) throws -> [ScreenShortcutGroup] { [] }
 }
 
 /// A plugin's button in Gmail's action bar.

@@ -73,6 +73,15 @@ public protocol ShortcutStore: AnyObject {
     func saveShortcutOverrides(_ overrides: [String: String])
 }
 
+/// The keys the user changed for plugins' screens: shortcut (`ScreenShortcut.id`) to its keys
+/// (`KeyCombo.description` each, empty for none). Only what differs from the screen's own is
+/// kept, also for screens not in this build (another edition's), which stay as they were.
+@MainActor
+public protocol ScreenShortcutStore: AnyObject {
+    func screenShortcutOverrides() -> [String: [String]]
+    func saveScreenShortcutOverrides(_ overrides: [String: [String]])
+}
+
 /// Problems the user already reported or dismissed (`ActionFailure.signature`), with the app
 /// version they were seen in: the same problem isn't offered again until a new version.
 @MainActor

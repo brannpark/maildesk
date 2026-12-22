@@ -555,3 +555,10 @@ final class MemoryShortcutStore: ShortcutStore {
     func shortcutOverrides() -> [String: String] { saved }
     func saveShortcutOverrides(_ overrides: [String: String]) { saved = overrides }
 }
+
+@MainActor
+final class MemoryScreenShortcutStore: ScreenShortcutStore {
+    var saved: [String: [String]] = [:]
+    func screenShortcutOverrides() -> [String: [String]] { saved }
+    func saveScreenShortcutOverrides(_ overrides: [String: [String]]) { saved = overrides }
+}

@@ -206,6 +206,15 @@
 "Restore Defaults" = "恢复默认";
 "Its shortcut %@ is taken by “%@”." = "快捷键 %1$@ 已被“%2$@”使用。";
 "Shortcuts taken by another: %lld. Each is marked below." = "被其他项使用的快捷键：%lld 个。已在下方标出。";
+"These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels." = "这些按键在屏幕获得键盘焦点时生效。点按 + 并按下按键即可添加；按 Esc 取消。";
+"Remove this key" = "移除此按键";
+"Remove %@" = "移除 %@";
+"Type a Key" = "键入按键";
+"Add a key" = "添加按键";
+"Back to the screen's keys" = "恢复为屏幕的按键";
+"Keys with ⌘ or ⌃ are the menus': choose one without them." = "含 ⌘ 或 ⌃ 的按键属于菜单：请选择不含它们的按键。";
+"%@ moves between the sidebar and the screen." = "%@ 用于在边栏和屏幕之间切换。";
+"A shortcut has %lld keys at most." = "一个快捷键最多有 %lld 个按键。";
 "Can't Reach Gmail" = "无法连接 Gmail";
 "Check your internet connection. MailDesk tries again when it's back." = "请检查互联网连接。连接恢复后，MailDesk 会再次尝试。";
 "Try Again" = "重试";

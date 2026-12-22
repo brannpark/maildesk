@@ -29,6 +29,7 @@ extension KeyCombo {
             case .space: .space
             case .return: .return
             case .delete: .delete
+            case .forwardDelete: .deleteForward
             case .home: .home
             case .end: .end
             case .pageUp: .pageUp
@@ -46,8 +47,9 @@ extension KeyCombo {
         return result
     }
 
-    /// The key pressed, as a shortcut; nil for one that can't be part of one.
-    init?(event: NSEvent) {
+    /// The key pressed, as a shortcut; nil for one that can't be part of one. Public for
+    /// plugins' screens, which look their keys up by it (`ScreenShortcutsInteractor`).
+    public init?(event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         var modifiers: Modifiers = []
         if flags.contains(.command) { modifiers.insert(.command) }
@@ -72,7 +74,7 @@ extension KeyCombo {
 
     private static let specials: [UInt16: Special] = [
         123: .leftArrow, 124: .rightArrow, 125: .downArrow, 126: .upArrow, 48: .tab, 49: .space, 36: .return,
-        76: .return, 51: .delete, 115: .home, 119: .end, 116: .pageUp, 121: .pageDown,
+        76: .return, 51: .delete, 117: .forwardDelete, 115: .home, 119: .end, 116: .pageUp, 121: .pageDown,
     ]
 
     /// Key codes of a US (ANSI) keyboard.
@@ -138,6 +140,20 @@ struct ShortcutsSettingsView: View {
                 )
                 .foregroundStyle(.secondary)
             }
+            ForEach(model.screenGroups) { group in
+                Section {
+                    ForEach(group.rows) { row in screenRow(row) }
+                } header: {
+                    Text(group.title)
+                } footer: {
+                    if group.id == model.screenGroups.last?.id {
+                        Text(
+                            "These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels."
+                        )
+                        .foregroundStyle(.secondary)
+                    }
+                }
+            }
             if let message = model.message {
                 Text(message).foregroundStyle(.orange)
             }
@@ -148,15 +164,68 @@ struct ShortcutsSettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 600)
-        .onChange(of: model.recording) { _, action in record(action != nil) }
+        .frame(width: 600, height: 600)
+        .onChange(of: model.recording) { _, _ in record(isRecording) }
+        .onChange(of: model.recordingScreen) { _, _ in record(isRecording) }
         .onDisappear {
             model.cancelRecording()
             record(false)
         }
     }
 
-    /// While a shortcut is recorded, every key goes to it (not to the menus).
+    private var isRecording: Bool { model.recording != nil || model.recordingScreen != nil }
+
+    /// A screen's shortcut: each key with its remove button, + to add one, and reset.
+    private func screenRow(_ row: ShortcutsViewModel.ScreenRow) -> some View {
+        LabeledContent {
+            HStack(spacing: 6) {
+                ForEach(row.keys) { chip in
+                    Button {
+                        model.remove(chip.combo, fromScreen: row.id)
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text(verbatim: chip.keys).monospacedDigit()
+                            Image(systemName: "xmark").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .help("Remove this key")
+                    .accessibilityLabel(Text("Remove \(chip.keys)"))
+                }
+                if model.recordingScreen == row.id {
+                    Text("Type a Key").foregroundStyle(.secondary)
+                } else if row.keys.isEmpty {
+                    Text("None").foregroundStyle(.secondary)
+                }
+                Button {
+                    model.startRecording(screen: row.id)
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .disabled(!row.canAdd)
+                .help("Add a key")
+                .accessibilityLabel("Add a key")
+                Button {
+                    model.resetScreen(row.id)
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                }
+                .buttonStyle(.borderless)
+                .help("Back to the screen's keys")
+                .accessibilityLabel("Back to the screen's keys")
+                .opacity(row.isDefault ? 0 : 1)
+                .disabled(row.isDefault)
+            }
+        } label: {
+            Text(row.title)
+            if let clash = row.clash {
+                Label(clash, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
+    /// While a shortcut is recorded, every key goes to it (not to the menus). A screen's key
+    /// may be Delete itself: there only Esc is kept (to cancel).
     private func record(_ on: Bool) {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
@@ -166,6 +235,8 @@ struct ShortcutsSettingsView: View {
             MainActor.assumeIsolated {
                 if bare && event.keyCode == 53 {
                     model.cancelRecording()
+                } else if model.recordingScreen != nil {
+                    model.typedForScreen(KeyCombo(event: event))
                 } else if bare && (event.keyCode == 51 || event.keyCode == 117) {
                     model.removeRecorded()
                 } else {

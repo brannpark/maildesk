@@ -206,6 +206,15 @@
 "Restore Defaults" = "Restaurar padrões";
 "Its shortcut %@ is taken by “%@”." = "O atalho %1$@ é usado por “%2$@”.";
 "Shortcuts taken by another: %lld. Each is marked below." = "Atalhos usados por outro: %lld. Cada um está marcado abaixo.";
+"These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels." = "Estas teclas funcionam quando a tela está com o teclado. Clique em + e pressione uma tecla para adicioná-la; Esc cancela.";
+"Remove this key" = "Remover esta tecla";
+"Remove %@" = "Remover %@";
+"Type a Key" = "Pressione uma tecla";
+"Add a key" = "Adicionar uma tecla";
+"Back to the screen's keys" = "Voltar às teclas da tela";
+"Keys with ⌘ or ⌃ are the menus': choose one without them." = "Teclas com ⌘ ou ⌃ são dos menus: escolha uma sem elas.";
+"%@ moves between the sidebar and the screen." = "%@ alterna entre a barra lateral e a tela.";
+"A shortcut has %lld keys at most." = "Um atalho tem no máximo %lld teclas.";
 "Can't Reach Gmail" = "Não é possível acessar o Gmail";
 "Check your internet connection. MailDesk tries again when it's back." = "Verifique sua conexão com a internet. O MailDesk tentará de novo quando ela voltar.";
 "Try Again" = "Tentar novamente";

@@ -14,7 +14,8 @@ public struct KeyCombo: Hashable, Sendable, CustomStringConvertible {
 
     /// Keys without a printable character.
     public enum Special: String, CaseIterable, Sendable {
-        case leftArrow, rightArrow, upArrow, downArrow, tab, space, `return`, delete, home, end, pageUp, pageDown
+        case leftArrow, rightArrow, upArrow, downArrow, tab, space, `return`, delete, forwardDelete, home, end, pageUp
+        case pageDown
     }
 
     public enum Key: Hashable, Sendable {

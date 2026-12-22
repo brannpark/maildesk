@@ -206,6 +206,15 @@
 "Restore Defaults" = "기본값으로 복원";
 "Its shortcut %@ is taken by “%@”." = "단축키 %1$@은(는) “%2$@”이(가) 쓰고 있습니다.";
 "Shortcuts taken by another: %lld. Each is marked below." = "다른 항목이 쓰고 있는 단축키: %lld개. 아래에 표시되어 있습니다.";
+"These keys work while the screen has the keyboard. Click + and type a key to add it: Esc cancels." = "이 키는 화면에 키보드가 있을 때 동작합니다. +를 클릭하고 키를 누르면 추가됩니다. Esc는 취소합니다.";
+"Remove this key" = "이 키 지우기";
+"Remove %@" = "%@ 지우기";
+"Type a Key" = "키 입력";
+"Add a key" = "키 추가";
+"Back to the screen's keys" = "화면 기본 키로 되돌리기";
+"Keys with ⌘ or ⌃ are the menus': choose one without them." = "⌘나 ⌃가 들어간 키는 메뉴가 씁니다. 이 둘 없이 고르세요.";
+"%@ moves between the sidebar and the screen." = "%@은(는) 사이드바와 화면 사이를 오갈 때 씁니다.";
+"A shortcut has %lld keys at most." = "단축키 하나에는 키를 %lld개까지 지정할 수 있습니다.";
 "Can't Reach Gmail" = "Gmail에 연결할 수 없음";
 "Check your internet connection. MailDesk tries again when it's back." = "인터넷 연결을 확인하세요. 연결이 돌아오면 MailDesk가 다시 시도합니다.";
 "Try Again" = "다시 시도";

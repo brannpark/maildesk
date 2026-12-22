@@ -578,3 +578,42 @@ struct ShortcutStoreTests {
         }
     }
 }
+
+@MainActor
+struct ScreenShortcutStoreTests {
+    @Test func changesComeBackAndNoneRemovesThem() {
+        withScratchDefaults { defaults in
+            let store = DefaultsScreenShortcutStore(defaults: defaults)
+            #expect(store.screenShortcutOverrides().isEmpty)
+            store.saveScreenShortcutOverrides(["s.next": ["j", "shift+space"], "s.trash": []])
+            #expect(store.screenShortcutOverrides() == ["s.next": ["j", "shift+space"], "s.trash": []])
+            store.saveScreenShortcutOverrides([:])
+            #expect(defaults.object(forKey: DefaultsScreenShortcutStore.key) == nil)
+        }
+    }
+
+    @Test func damagedValuesReadAsFarAsTheyMakeSense() {
+        withScratchDefaults { defaults in
+            let store = DefaultsScreenShortcutStore(defaults: defaults)
+            defaults.set("text", forKey: DefaultsScreenShortcutStore.key)
+            #expect(store.screenShortcutOverrides().isEmpty)
+            let long = String(repeating: "x", count: DefaultsScreenShortcutStore.maxLength + 1)
+            let longID = String(repeating: "x", count: DefaultsScreenShortcutStore.maxIDLength + 1)
+            defaults.set(
+                [
+                    "a": ["j", 3, long, ""], "b": "j", "": ["j"], longID: ["j"], "c": [3, long],
+                    "d": Array(repeating: "k", count: 20),
+                ],
+                forKey: DefaultsScreenShortcutStore.key)
+            // "c" held only damaged keys: not saved, rather than none.
+            #expect(
+                store.screenShortcutOverrides() == [
+                    "a": ["j"], "d": Array(repeating: "k", count: ScreenShortcutRules.maxKeys),
+                ])
+            defaults.set(
+                Dictionary(uniqueKeysWithValues: (0..<300).map { ("a\($0)", ["j"]) }),
+                forKey: DefaultsScreenShortcutStore.key)
+            #expect(store.screenShortcutOverrides().count == DefaultsScreenShortcutStore.maxEntries)
+        }
+    }
+}

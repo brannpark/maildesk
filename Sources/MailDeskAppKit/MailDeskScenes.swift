@@ -36,6 +36,7 @@ final class AppServices {
             var tabs: [PluginSettingsTab] = []
             var unreachable: PluginUnreachablePage?
             var accountViews: [String: PluginAccountScreen] = [:]
+            let screenShortcuts: ScreenShortcutsInteractor = try container.resolve()
             for plugin in plugins {
                 // Before the coordinator starts: its first page is made with them.
                 for button in try plugin.actionBarButtons(container) {
@@ -54,6 +55,7 @@ final class AppServices {
                     accountViews[screen.screen.id] = screen
                 }
                 tabs += try plugin.settingsTabs(container)
+                try plugin.screenShortcuts(container).forEach(screenShortcuts.register)
             }
             screenViews = views
             screenDetails = details

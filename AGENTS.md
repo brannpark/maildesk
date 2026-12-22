@@ -216,7 +216,19 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
     Saved values are read one by one; a bad or taken one falls back to the default, or none.
     An action that lost its key that way keeps a `Clash` (the key and who has it), shown on its
     row in Settings and counted above the list, until either of the two changes. The shortcuts
-    tutorial says at its start and end that the menus' keys can be changed there.
+    tutorial says at its start and end that the menus' keys can be changed there. A menu item
+    has one key (macOS shows one), so an action has one.
+  - `ScreenShortcutsInteractor`: plugins' screens' keys (`ScreenShortcutGroup` of
+    `ScreenShortcut`s, registered at launch from the plugin's `screenShortcuts(_:)`), listed in
+    Settings › Shortcuts under each screen's name after the menus'. A shortcut has any number of
+    keys (`ScreenShortcutRules.maxKeys`), each added (typed) or removed on its own, and works
+    only while its screen has the keyboard, so keys without ⌘ or ⌃ are its own: ⌘ and ⌃ are
+    refused (the menus', which work over the screen too; that keeps the two sets apart), as are
+    Tab and ⇧Tab (sidebar ↔ screen) and another shortcut's of the same screen (screens don't
+    share the keyboard: each has its own set). Saved keys are read as the menus' are (bad ones
+    dropped, none readable: the screen's own, a key twice: a `Clash`); what was saved for
+    shortcuts not registered (another edition's) is kept. Resetting always works, as for the
+    menus. The screen looks the key pressed up (`KeyCombo(event:)`, then `shortcut(for:in:)`).
   - `UpdatesInteractor`: new versions. Off until the user agrees: asked once
     (`askedAboutUpdates`), a minute after there is an account and the tutorial is over; then
     `checkForUpdates` (Settings) checks once a day while running, and MailDesk › Check for
@@ -241,7 +253,8 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 ### Data (`Sources/MailDeskData/`)
 
 - `Storage.swift`: the stores over an injected `UserDefaults` (keys `accounts.v1`,
-  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, `checkForUpdates`, `askedAboutUpdates`, `skippedUpdate`, `shortcuts.v1` (only what differs from the defaults), the Settings keys; the element
+  `selectedAccount`, `gmailThemeIsDark`, `gmailNotificationsOn`, `gmailNotificationsFoundOff`, `handledProblems`, `tutorialSeen`, `checkForUpdates`, `askedAboutUpdates`, `skippedUpdate`, `shortcuts.v1` (only what differs from the defaults), `screenShortcuts.v1` (the same for
+  plugins' screens: `{shortcut: [key]}`), the Settings keys; the element
   fingerprints are `gmailPageElements.v1` in `PageElements.swift`). Damaged
   values are read as far as they make sense, never crash.
 - `GmailParsers.swift`: `GmailTitleParser` (`"Inbox (12) - me@x.com - Gmail"`), `AtomFeedParser`
@@ -265,7 +278,7 @@ Dependencies point inwards: Domain knows no other layer, and only the app target
 
 `MainWindowViewModel` (title, theme, toolbar and menu actions, Account menu), `SidebarViewModel`
 (rows, selection, drag mapping, rename), `ReadingPaneViewModel`, `PagerViewModel`, `NotificationSetupViewModel`, `ProblemReportViewModel`, `TutorialViewModel` (its words),
-`SettingsViewModel`, `ShortcutsViewModel` (Settings › Shortcuts: rows by menu, recording, why a key is refused), `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
+`SettingsViewModel`, `ShortcutsViewModel` (Settings › Shortcuts: rows by menu, then by plugin screen with each key a chip to remove and + to add one, recording, why a key is refused), `LoadingCoverViewModel`, and formatting (`UnreadText`, `AvatarStyle`,
 `SpinnerArc`, icons). The sidebar's `AccountGroup`s: each account with its folders (listed for
 every account whose page has Gmail's menu in the sidebar, unfolded for the selected one only;
 folder items carry their account). The view draws the selected account as a `DisclosureGroup`
@@ -505,7 +518,8 @@ ticked row, else the first on screen.
   tutorial tip's Next.
   `MenuCommands`: ⌘N, ⇧⌘N, ⌘R, ⌘[ ⌘], ⇧⌘I, ⌥⌘← ⌥⌘→ (newer/older mail), ⇧⌘U (read/unread), ⌘F (search), ⌘L (mail list), ⌃Tab/⌃⇧Tab, ⌘0 ⌘- ⌘= (plugins' screens), ⌘1–9 (sidebar order); all but those as
   `ShortcutsInteractor` has them (`ShortcutKeys.swift`: `KeyCombo` ↔ SwiftUI and `NSEvent`, the
-  Shortcuts tab, which records a key with a local key monitor: Esc cancels, Delete removes).
+  Shortcuts tab, which records a key with a local key monitor: Esc cancels, Delete removes a
+  menu's key; a screen's key may be Delete itself, so there its chip's ✕ removes it).
   The ⌘F monitor follows Search Mail's key. Settings is a `TabView`: General and Shortcuts.
 - **`ContentView.swift`**: `NavigationSplitView`; `AccountSidebar`, `WebViewHost` (moves the
   selected account's long-lived web view in, never recreates it), and the toolbar (back/forward,
@@ -609,6 +623,10 @@ names a Pro feature. The extension points are generic:
   an offline error (`NetworkFailure.isOffline`) marks it, a commit clears it; selecting it
   again tries again (`retryPage`), and so does the network coming back (`NetworkWatch`, an
   `NWPathMonitor`, → `networkReturned`). Shown only for accounts with a page.
+- `ScreenShortcutGroup` (`screenShortcuts(_:)`): a screen's keys, which the user may change in
+  Settings › Shortcuts (see `ScreenShortcutsInteractor`). The screen asks
+  `ScreenShortcutsInteractor` which shortcut the key pressed is and names its buttons' keys
+  from it, not from keys of its own.
 - Strings: a plugin's `Localizable.strings` are joined to MailDesk's by Pro's build-app.sh, so
   keys must not repeat MailDesk's (Pro's LocalizationTests check).
 

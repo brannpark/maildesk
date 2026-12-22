@@ -40,6 +40,7 @@ struct StorageAssembly: Assembly {
         try container.register(PageElementMemory.self) { _ in DefaultsPageElementMemory(defaults: defaults) }
         try container.register(ProblemReportStore.self) { _ in DefaultsProblemReportStore(defaults: defaults) }
         try container.register(ShortcutStore.self) { _ in DefaultsShortcutStore(defaults: defaults) }
+        try container.register(ScreenShortcutStore.self) { _ in DefaultsScreenShortcutStore(defaults: defaults) }
     }
 }
 
@@ -90,6 +91,8 @@ struct DomainAssembly: Assembly {
             ProblemsInteractor(store: try r.resolve(), version: AboutTheApp.current().version)
         }
         try container.register(ShortcutsInteractor.self) { r in ShortcutsInteractor(store: try r.resolve()) }
+        try container.register(ScreenShortcutsInteractor.self) { r in ScreenShortcutsInteractor(store: try r.resolve())
+        }
         try container.register(AccountsInteractor.self) { r in
             AccountsInteractor(store: try r.resolve(), clock: try r.resolve())
         }
@@ -164,7 +167,9 @@ struct PresentationAssembly: Assembly {
         try container.register(NotificationSetupViewModel.self) { r in
             NotificationSetupViewModel(coordinator: try r.resolve())
         }
-        try container.register(ShortcutsViewModel.self) { r in ShortcutsViewModel(shortcuts: try r.resolve()) }
+        try container.register(ShortcutsViewModel.self) { r in
+            ShortcutsViewModel(shortcuts: try r.resolve(), screens: try r.resolve())
+        }
         try container.register(SettingsViewModel.self) { r in
             SettingsViewModel(
                 preferences: try r.resolve(), coordinator: try r.resolve(), defaultApp: try r.resolve(),

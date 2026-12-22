@@ -271,3 +271,40 @@ public final class DefaultsShortcutStore: ShortcutStore {
         }
     }
 }
+
+/// The keys the user changed for plugins' screens, under `screenShortcuts.v1`: `{shortcut:
+/// [key]}`, all strings (the domain reads them). Damaged values read as none; long or many
+/// entries, and keys past `ScreenShortcutRules.maxKeys`, are dropped.
+@MainActor
+public final class DefaultsScreenShortcutStore: ScreenShortcutStore {
+    static let key = "screenShortcuts.v1"
+    static let maxEntries = 100
+    static let maxIDLength = 80
+    static let maxLength = 40
+
+    private let defaults: UserDefaults
+
+    public init(defaults: UserDefaults) {
+        self.defaults = defaults
+    }
+
+    public func screenShortcutOverrides() -> [String: [String]] {
+        let saved = defaults.dictionary(forKey: Self.key) ?? [:]
+        let pairs = saved.compactMap { id, value -> (String, [String])? in
+            guard let list = value as? [Any], (1...Self.maxIDLength).contains(id.count) else { return nil }
+            let keys = list.compactMap { $0 as? String }.filter { (1...Self.maxLength).contains($0.count) }
+            // A list of nothing but damaged keys isn't "none": it reads as not saved.
+            guard keys.count == list.count || !keys.isEmpty else { return nil }
+            return (id, Array(keys.prefix(ScreenShortcutRules.maxKeys)))
+        }
+        return Dictionary(uniqueKeysWithValues: pairs.sorted { $0.0 < $1.0 }.prefix(Self.maxEntries).map { $0 })
+    }
+
+    public func saveScreenShortcutOverrides(_ overrides: [String: [String]]) {
+        if overrides.isEmpty {
+            defaults.removeObject(forKey: Self.key)
+        } else {
+            defaults.set(overrides, forKey: Self.key)
+        }
+    }
+}
