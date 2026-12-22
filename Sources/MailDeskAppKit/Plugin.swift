@@ -173,6 +173,10 @@ public struct PluginSettingsTab: Identifiable {
 @MainActor
 public enum MailDeskLaunch {
     public static var plugins: [MailDeskPlugin] = []
+    /// Whether the app checks for and offers MailDesk's releases (asked once, Settings, the app
+    /// menu's Check for Updates…). Off for an edition not released there: an update from them
+    /// would replace it with MailDesk.
+    public static var offersUpdates = true
 }
 
 /// An account's colour (`AvatarStyle.colorIndex`), as its avatar has it; for plugins' views.

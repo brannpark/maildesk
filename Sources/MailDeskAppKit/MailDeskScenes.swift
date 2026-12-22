@@ -124,7 +124,9 @@ public final class MailDeskAppDelegate: NSObject, NSApplicationDelegate {
     public func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
             AppServices.shared.coordinator.start()
-            (try? AppServices.shared.container.resolve(UpdatesInteractor.self))?.start()
+            if MailDeskLaunch.offersUpdates {
+                (try? AppServices.shared.container.resolve(UpdatesInteractor.self))?.start()
+            }
             (try? AppServices.shared.container.resolve(CrashWatch.self))?.start()
             for plugin in AppServices.shared.plugins {
                 do { try plugin.start(AppServices.shared.container) } catch {
@@ -216,7 +218,9 @@ struct MenuCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .appInfo) {
-            Button("Check for Updates…") { Task { await settings.checkForUpdatesNow() } }
+            if MailDeskLaunch.offersUpdates {
+                Button("Check for Updates…") { Task { await settings.checkForUpdatesNow() } }
+            }
         }
         CommandGroup(replacing: .help) {
             Button("MailDesk Tour") { model.showTutorial(.tour) }
@@ -341,11 +345,13 @@ struct SettingsView: View {
                 )
                 .foregroundStyle(.secondary)
             }
-            Section {
-                Toggle("Check for updates", isOn: $model.checkForUpdates)
-            } footer: {
-                Text("Once a day MailDesk asks GitHub for the latest version number. Nothing else is sent.")
-                    .foregroundStyle(.secondary)
+            if MailDeskLaunch.offersUpdates {
+                Section {
+                    Toggle("Check for updates", isOn: $model.checkForUpdates)
+                } footer: {
+                    Text("Once a day MailDesk asks GitHub for the latest version number. Nothing else is sent.")
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .formStyle(.grouped)

@@ -568,7 +568,9 @@ names a Pro feature. The extension points are generic:
 - `MailDeskPlugin` (`Plugin.swift`): `assemble(into:)` registers its services after MailDesk's
   own, `start(_:)` runs at launch after the coordinator, `screens(_:)` and `settingsTabs(_:)`
   add views. `MailDeskLaunch.plugins` is set in the executable's `App.init`, before
-  `MailDeskScenes` builds `AppServices`.
+  `MailDeskScenes` builds `AppServices`. `MailDeskLaunch.offersUpdates` (set there too) off
+  leaves out the update check altogether (not asked, no Settings toggle, no Check for
+  Updates…): MailDesk's releases would replace an edition released elsewhere.
 - `Screens` (Domain, `AppCoordinator.screens`): a plugin's screen in the detail instead of
   Gmail, with a sidebar row above the accounts (`SidebarItem.screen`), and in the Account
   menu above them, with ⌘0, ⌘- and ⌘= in order (`screenKeys`: on along the number row after
