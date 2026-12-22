@@ -521,7 +521,7 @@ ticked row, else the first on screen.
   (`.tutorialTip`; Next or Return goes on, a click elsewhere leaves it open; Return is the blue
   button, marked ⏎, on every step that waits for no keys, cards too), the rest as a card over the bottom of the page
   that takes no keys, so the shortcuts it asks for reach the window.
-- **`LoadingView.swift`**: the loading cover and its spinner in the icon's four colours.
+- **`LoadingView.swift`**: the loading cover, with the design system's `DSSpinner`.
 - **`DesignSystem/`**: MailDesk's own surfaces in a light and a dark form (Gmail's page has its
   own theme). `Palette`: surfaces from the back (`backdrop`, `surface`, `raised`, `bar`,
   `control`), `edge`, text in three strengths, `primary`/`onPrimary` and `danger`, `success`,
@@ -534,7 +534,10 @@ ticked row, else the first on screen.
   button with the keyboard, or the one Return presses where a key monitor takes Return:
   `dsShowsFocus`), `DSKeyLabel` (a title with its key, "Next J →"), `DSProgressLabel` (a spinner and what goes on
   in the background, at a toolbar's right end; native screens keep what they show while they
-  read again, only Gmail's blank loading page is covered),
+  read again, only Gmail's blank loading page is covered), `DSSpinner` (a screen's loading,
+  where a view has nothing to show yet: the icon's four colours, `.large` 40 pt or `.regular`
+  24 pt; a spinner beside a control or a line of text stays the system's small `ProgressView`,
+  as the colours drew more eye than the control at that size),
   `dsCard` (a surface with an edge and a shadow of its shape, not its content: a content
   shadow over tall web views was worked out on every frame), `dsBar`, `dsFloating`. Public:
   plugins' views use them too. New views use these, not the system's bordered or prominent
